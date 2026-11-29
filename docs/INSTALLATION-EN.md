@@ -32,7 +32,10 @@ Download **Daytona-Reborn-Setup-x64.exe** from the GitHub release assets. Run it
 
 4. Run the setup script from the project folder.
 
-       powershell -ExecutionPolicy Bypass -File setup.ps1
+       .\setup.cmd
+
+   (or double-click `setup.cmd`: it gets past the Windows block on PowerShell
+   scripts, and writes the full log to `setup.log`.)
 
    First-time setup can take half an hour or longer. Windows can request
    permission to install missing build tools. When setup prints `== Done`,

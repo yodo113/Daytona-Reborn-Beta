@@ -1,7 +1,8 @@
 # One-step setup for Windows 10/11: installs the build prerequisites with
 # winget, then fetches the pinned dependencies and builds (scripts/setup.py).
 #
-#   powershell -ExecutionPolicy Bypass -File setup.ps1 [--msvc] [--test-extras] [--with-mame]
+#   setup.cmd [--msvc] [--test-extras] [--with-mame]   (double-click works too)
+#   or: powershell -ExecutionPolicy Bypass -File setup.ps1 [same options]
 #
 # Installs (skipping what is already there): Git, CMake, Ninja, Python 3 and
 # Visual Studio 2022 Build Tools with the C++ workload and its Clang tools
@@ -13,33 +14,67 @@
 # roms\daytona.zip (Revision A, 1994) to have the game recompiled too.
 
 $ErrorActionPreference = 'Stop'
-Set-Location -Path $PSScriptRoot
+Set-Location -LiteralPath $PSScriptRoot
+
+# Everything shown here also goes to setup.log, so a failed setup can be
+# reported even after this window is closed.
+$logFile = Join-Path $PSScriptRoot 'setup.log'
+try { Start-Transcript -LiteralPath $logFile -Append | Out-Null } catch { $logFile = $null }
+
+# One clean message instead of a PowerShell error dump, then exit.
+# DAYTONA_SETUP_PAUSE=1 (set by the installer) keeps the window open.
+function Stop-Setup([string]$Message, [int]$Code = 1) {
+    Write-Host ''
+    Write-Host "setup failed: $Message" -ForegroundColor Red
+    if ($logFile) { Write-Host "Details: $logFile" }
+    Write-Host "To retry: double-click setup.cmd in $PSScriptRoot"
+    try { Stop-Transcript | Out-Null } catch {}
+    if ($env:DAYTONA_SETUP_PAUSE -eq '1') { Read-Host 'Press Enter to close' | Out-Null }
+    exit $Code
+}
+trap { Stop-Setup $_.Exception.Message }
+
+# Windows PowerShell 5.1 turns any stderr line of a program into a
+# terminating error under 'Stop', even with 2>$null. Probes of external
+# programs run through this so their stderr is just ignored.
+function Invoke-Quiet([scriptblock]$Command) {
+    $ErrorActionPreference = 'Continue'
+    & $Command 2>$null
+}
+
+# Tools installed by winget become visible without opening a new terminal.
+function Update-Path {
+    $env:Path = (@($env:Path) + [Environment]::GetEnvironmentVariable('Path', 'Machine') +
+                 [Environment]::GetEnvironmentVariable('Path', 'User') | Where-Object { $_ }) -join ';'
+}
 
 function Install-Package([string]$Id, [string]$Override = '') {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        Write-Error "Install App Installer from the Microsoft Store to install $Id, then run setup.ps1 again."
+        Stop-Setup "Install App Installer from the Microsoft Store to install $Id, then run setup.cmd again."
     }
-    $listed = winget list --id $Id --exact --accept-source-agreements 2>$null | Select-String -SimpleMatch $Id
+    $listed = Invoke-Quiet { winget list --id $Id --exact --accept-source-agreements } | Select-String -SimpleMatch $Id
     if ($listed) { Write-Host "== $Id already installed"; return }
     Write-Host "== Installing $Id"
     $wingetArgs = @('install', '--id', $Id, '--exact', '--silent', '--accept-package-agreements', '--accept-source-agreements')
     if ($Override) { $wingetArgs += @('--override', $Override) }
-    & winget @wingetArgs
-    if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189) {  # -1978335189: already installed
-        Write-Error "winget could not install $Id (exit $LASTEXITCODE)"
+    Invoke-Quiet { & winget @wingetArgs } | Out-Host
+    # -1978335189: already installed. -1978334967, -1978334966: installed,
+    # restart needed to finish (Visual Studio Build Tools often says so).
+    if ($LASTEXITCODE -notin @(0, 3010, -1978335189, -1978334967, -1978334966)) {
+        Stop-Setup "winget could not install $Id (exit $LASTEXITCODE)"
     }
+    Update-Path
 }
 
 function Find-Python {
     foreach ($name in @('py', 'python')) {
         $candidate = Get-Command $name -ErrorAction SilentlyContinue
         if ($candidate) {
+            # Windows can expose a Store alias even without Python installed.
             try {
-                & $candidate.Source -c "import sys; sys.exit(sys.version_info < (3, 12))" 2>$null
+                Invoke-Quiet { & $candidate.Source -c "import sys; sys.exit(sys.version_info < (3, 12))" } | Out-Null
                 if ($LASTEXITCODE -eq 0) { return $candidate }
-            } catch {
-                # Windows can expose a Store alias even without Python installed.
-            }
+            } catch {}
         }
     }
 }
@@ -100,21 +135,27 @@ if (-not $useMsvc -and -not (Test-VsClang)) {
         }
     }
     if (-not (Test-VsClang)) {
-        Write-Error ("The Clang tools for Visual Studio 2022 are not installed, and setup builds with Clang.`n" +
+        Stop-Setup ("The Clang tools for Visual Studio 2022 are not installed, and setup builds with Clang.`n" +
             "Add them to Visual Studio 2022 in the Visual Studio Installer: Modify > Individual components > " +
             "'C++ Clang Compiler for Windows' and 'MSBuild support for LLVM (clang-cl) toolset', " +
-            "then run setup.ps1 again. Or run setup.ps1 --msvc to build with Microsoft's compiler.")
+            "then run setup.cmd again. Or run setup.cmd --msvc to build with Microsoft's compiler.")
     }
 }
 # setup.py: build with this compiler (and reconfigure a build made with the other).
 $env:M2_COMPILER = if ($useMsvc) { 'msvc' } else { 'clang' }
 
 # Pick up the new tools without opening a new terminal.
-$env:Path = $env:Path + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
-            [Environment]::GetEnvironmentVariable('Path', 'User')
+Update-Path
 
 $python = Find-Python
-if (-not $python) { Write-Error "Python was installed but is not on PATH yet; open a new terminal and run setup.ps1 again." }
+if (-not $python) { Stop-Setup "Python was installed but is not on PATH yet; close this window and run setup.cmd again." }
 
-& $python.Source scripts\setup.py @setupArgs
-exit $LASTEXITCODE
+# setup.py and the tools it runs print progress on stderr: not errors.
+$ErrorActionPreference = 'Continue'
+# Through the pipeline so that setup.log gets the build output too.
+$env:PYTHONUNBUFFERED = '1'
+& $python.Source scripts\setup.py @setupArgs 2>&1 | ForEach-Object { "$_" } | Out-Host
+$code = $LASTEXITCODE
+if ($code -ne 0) { Stop-Setup "the build stopped (exit $code). The lines above say why." $code }
+try { Stop-Transcript | Out-Null } catch {}
+exit 0

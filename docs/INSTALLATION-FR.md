@@ -48,7 +48,10 @@ part.
 
 ## 3. Construire le jeu
 
-    powershell -ExecutionPolicy Bypass -File setup.ps1
+    .\setup.cmd
+
+(ou double-cliquez sur `setup.cmd`. Il contourne le blocage des scripts
+PowerShell de Windows ; le journal complet va dans `setup.log`.)
 
 La première fois, l'installation télécharge les outils nécessaires (CMake,
 Python, Visual Studio Build Tools avec Clang). Windows peut vous demander

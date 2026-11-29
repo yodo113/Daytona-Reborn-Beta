@@ -54,13 +54,15 @@ internal static class Installer
         var start = new ProcessStartInfo();
         start.FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
         start.WorkingDirectory = run;
-        start.Arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File setup.ps1";
+        start.Arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(run, "setup.ps1") + "\"";
         start.UseShellExecute = false;
+        // setup.ps1 waits for Enter after a failure, so its message stays readable.
+        start.EnvironmentVariables["DAYTONA_SETUP_PAUSE"] = "1";
         using (var process = Process.Start(start))
         {
             process.WaitForExit();
             if (process.ExitCode != 0)
-                throw new InvalidOperationException(T("La préparation a échoué. Pour reprendre, ouvrez PowerShell dans ce dossier et relancez setup.ps1.\n", "Setup failed. To retry, open PowerShell in this folder and run setup.ps1.\n") + run);
+                throw new InvalidOperationException(T("La préparation a échoué. Le détail est dans setup.log. Pour reprendre, double-cliquez sur setup.cmd dans ce dossier :\n", "Setup failed. Details are in setup.log. To retry, double-click setup.cmd in this folder:\n") + run);
         }
         string exe = Path.Combine(run, "build-daytona", "Release", "daytona.exe");
         if (!File.Exists(exe)) exe = Path.Combine(run, "build-daytona", "daytona.exe");
