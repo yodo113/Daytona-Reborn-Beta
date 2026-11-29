@@ -50,12 +50,17 @@ public:
         // sky light (ambient occlusion): the share of the light the sky gives (0 = off),
         // how far a sky ray looks for an occluder (camera units), the focal lengths
         float sky = 0.0f, sky_radius = 3.0f;
+        float sky_walls = 0.35f; // the sky light kept on upright faces (1 = as the ground)
         float sun_radius = 0.0f; // the sun's disc, angular radius in radians (0 = hard edges)
         // Light shafts: sunlit air seen between shadows (a tunnel's openings),
         // added to the frame; 0 = off. shaft_dist: how far the eye ray is
         // marched, camera units.
         float shaft = 0.0f, shaft_dist = 60.0f;
         float shaft_phase = 0.0f; // fractional world-space step at the eye
+        uint32_t physical_air = 0, fixed_opaque_begin = ~0u;
+        float min_start = 0.012f; // the sun ray's least start, true camera units (M2_DXR_MIN_START)
+        uint32_t stable = 7; // bit 0 sky rays, bit 1 sun disc: fixed patterns, not tied to the screen
+        float up[3] = {0, 1, 0};
         float focus[2] = {1, 1};
         // the player's car's own camera (its pixels have a negative view z)
         float origin2[2] = {0, 0}, focus2[2] = {1, 1};
@@ -74,6 +79,14 @@ public:
     // submitting the SDL command buffer that drew view_z, before the one that
     // reads the light.
     bool build(const std::vector<float> &xyz, const Shade *shade = nullptr);
+
+    // Pays the driver's one-time ray-tracing start-up before the race (about
+    // 70 ms on NVIDIA at the first 3D frame otherwise, GELS.md 27/11): builds
+    // a one-triangle structure in each slot and runs the shadow and shaft
+    // pipelines (both grids) on small textures of its own, then waits. The
+    // statistics and the texture-RAM copy are forgotten afterwards, so the
+    // frames are unchanged. Returns the milliseconds spent, or -1 on failure.
+    double warm_up();
 
     // "daytona: DXR scene ..." summary (frames, triangles, GPU build time).
     void report() const;

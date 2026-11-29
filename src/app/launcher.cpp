@@ -1,3 +1,4 @@
+#include "choix.h"
 #include "app/launcher.h"
 #include "app/i18n.h"
 #include "app/rom_file.h"
@@ -279,6 +280,17 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
     if (ImGui::BeginTabBar("tabs")) {
         if (ImGui::BeginTabItem(TX("Jeu"))) {
             ImGui::Spacing();
+            const bool fr = i18n::current() == "fr";
+            ImGui::TextUnformatted(fr ? "Panneau de Beginner" : "Beginner billboard");
+            if (ImGui::RadioButton(fr ? "Yeux d'origine" : "Original eyes", !rua::animated) && rua::animated)
+                rua::save_choice(std::filesystem::u8path(Config::pref_dir()), false);
+            ImGui::SameLine();
+            if (ImGui::RadioButton(fr ? "Logo RUA animé" : "Animated RUA logo", rua::animated) && !rua::animated)
+                rua::save_choice(std::filesystem::u8path(Config::pref_dir()), true);
+            ImGui::TextDisabled(fr ? "Animation en rendu matériel Direct3D 12." : "Animation requires the Direct3D 12 hardware renderer.");
+            if (rua::save_failed)
+                ImGui::TextUnformatted(fr ? "Impossible d'enregistrer ce choix." : "Could not save this preference.");
+            ImGui::Separator();
             ImGui::TextUnformatted(TX("Jeu de ROM"));
 #ifdef SDL_PLATFORM_ANDROID
             ImGui::TextWrapped(TX("Parcourir donne accès à votre ZIP/7z. Une copie vérifiée est gardée dans l'application."));
@@ -503,6 +515,15 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                 cfg_.save();
             }
             ImGui::TextDisabled("%s", TXF("Plus de 100 %% : des couleurs plus vives. 100 %% : les couleurs du jeu telles quelles.").c_str());
+            ImGui::BeginDisabled(cfg_.renderer != "hardware");
+            if (ImGui::Checkbox(TX("Affichage HDR10"), &cfg_.hdr10)) cfg_.save();
+            ImGui::EndDisabled();
+            if (!hdr_status_.empty()) {
+                ImGui::SameLine();
+                ImGui::Text(TX("Sortie actuelle : %s"), hdr_status_.c_str());
+            }
+            ImGui::TextDisabled(TX("Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\n"
+                                "S'applique tout de suite ; le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."));
             const int scenery_width = 496 + 2 * rt::GameLoop::wide_margin(cfg_.arcade_43() ? 0.0 : cfg_.aspect_ratio());
             const uint32_t automatic_budget = rt::automatic_scenery_budget(scenery_width, cfg_.draw_distance);
             int budget_mode = cfg_.draw_budget ? 1 : 0;

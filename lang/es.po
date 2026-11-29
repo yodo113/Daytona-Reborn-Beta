@@ -147,8 +147,20 @@ msgstr "Nueva carrera"
 msgid "SOLO   /   JEU LIBRE"
 msgstr "SOLO   /   JUEGO LIBRE"
 
-msgid "SDR   /   %d × %d"
-msgstr "SDR   /   %d × %d"
+msgid "%s   /   %d × %d"
+msgstr "%s   /   %d × %d"
+
+msgid "SDR (HDR10 : Direct3D 12 requis, redémarrer le jeu)"
+msgstr "SDR (HDR10 requiere Direct3D 12; reinicie el juego)"
+
+msgid "SDR (HDR désactivé dans Windows pour cet écran)"
+msgstr "SDR (HDR desactivado en Windows para esta pantalla)"
+
+msgid "SDR (HDR10 refusé par l'écran ou le pilote)"
+msgstr "SDR (HDR10 rechazado por la pantalla o el controlador)"
+
+msgid "SDR (HDR10 indisponible)"
+msgstr "SDR (HDR10 no disponible)"
 
 msgid "Choisissez de nouveau le jeu de ROM avec Parcourir."
 msgstr "Vuelve a seleccionar el conjunto de ROM en Examinar."
@@ -500,6 +512,19 @@ msgstr "100 %% (original)"
 msgid "Plus de 100 %% : des couleurs plus vives. 100 %% : les couleurs du jeu telles quelles."
 msgstr "Por encima de 100 %%: colores más vivos. Al 100 %%: colores originales del juego."
 
+msgid "Affichage HDR10"
+msgstr "Salida HDR10"
+
+msgid "Sortie actuelle : %s"
+msgstr "Salida actual: %s"
+
+msgid ""
+"Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\n"
+"S'applique tout de suite ; le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."
+msgstr ""
+"Para una pantalla configurada en HDR en Windows (renderizado Hardware). El juego usa Direct3D 12 si la API es automática.\n"
+"Se aplica al instante; el menú del juego indica abajo a la derecha si la imagen sale en HDR10 o SDR."
+
 msgid "Personnalisé"
 msgstr "Personalizado"
 
@@ -747,6 +772,18 @@ msgstr "Música"
 msgid "Effets"
 msgstr "Efectos"
 
+msgid "Arcade"
+msgstr "Arcade"
+
+msgid "Saturn / Windows (CD)"
+msgstr "Saturn / Windows (CD)"
+
+msgid "Dreamcast"
+msgstr "Dreamcast"
+
+msgid "Version de la musique"
+msgstr "Versión de la música"
+
 msgid ""
 "L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n"
 "100 %% et 100 %% : le mélange de la carte son de la borne."
@@ -782,24 +819,7 @@ msgid "VRR, 57,52 images/s, chacune tenue 17,38 ms%s"
 msgstr "VRR, 57,52 fotogramas/s, 17,38 ms por fotograma%s"
 
 # Plus utilisés (no longer used):
+#~ msgid "Affichage HDR10 (redémarrer le jeu)"
 #~ msgid ""
-#~ "Images intermédiaires entre celles du jeu. Demande le rendu Matériel et le double\n"
-#~ "tampon. Des voitures adverses peuvent encore trembler ou se dédoubler.\n"
-#~ "Pris en compte au prochain lancement du jeu."
-#~ msgid "PC (origine)"
-#~ msgid ""
-#~ "PC : les couleurs du jeu comme avant (image d'origine).\n"
-#~ "Borne 2,2 à 2,6 : les mêmes couleurs comme sur un écran de borne d'arcade,\n"
-#~ "plus profondes et moins délavées. Conseillé : 2,4."
-
-msgid "Version de la musique"
-msgstr "Versión de la música"
-
-msgid "Arcade"
-msgstr "Arcade"
-
-msgid "Saturn / Windows (CD)"
-msgstr "Saturn / Windows (CD)"
-
-msgid "Dreamcast"
-msgstr "Dreamcast"
+#~ "Pour un écran réglé en HDR dans Windows (rendu Matériel, Direct3D 12).\n"
+#~ "Le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."

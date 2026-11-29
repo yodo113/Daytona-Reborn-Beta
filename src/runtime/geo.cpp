@@ -15,6 +15,8 @@
 #include "runtime/write_provenance.h"
 
 #include <algorithm>
+#include <memory>
+#include <iterator>
 #include <atomic>
 #include <bit>
 #include <cmath>
@@ -456,6 +458,12 @@ static bool far_clip_off() {
 	return off;
 }
 
+static bool split_cut_quads_on() {
+	static const bool on = [] { const char *v = std::getenv("M2_DXR_SPLIT_QUADS"); return !(v && v[0] == '0'); }();
+	return on;
+}
+static int clip_to_planes(const GeoVertex *in, int n, const Geo::plane *planes, int num_planes, GeoVertex *out);
+
 // Ray-traced shadows: the parts of a polygon outside the view, beyond each
 // clip plane in turn (the view's own part is already in the frame). An
 // exact partition: a face kept whole beside its own clipped part is the same
@@ -479,6 +487,21 @@ static void outside_parts(const GeoVertex *whole, int count, const Geo::plane *p
 		n = clip_polygon(rest[cur], n, rest[cur ^ 1], planes[p]);
 		cur ^= 1;
 	}
+}
+
+// `in` clipped by the planes into `out` (8 vertices); the vertex count.
+static int clip_to_planes(const GeoVertex *in, int n, const Geo::plane *planes, int num_planes, GeoVertex *out)
+{
+	GeoVertex buf[2][8];
+	std::copy_n(in, n, buf[0]);
+	int cur = 0;
+	for (int p = 0; p < num_planes && n >= 3; ++p) {
+		if (polygon_inside_plane(buf[cur], n, planes[p])) continue;
+		n = clip_polygon(buf[cur], n, buf[cur ^ 1], planes[p]);
+		cur ^= 1;
+	}
+	if (n > 0) std::copy_n(buf[cur], n, out);
+	return n;
 }
 
 inline bool Geo::check_culling(raster_state *raster, uint32_t attr, float min_z, float max_z)
@@ -518,6 +541,10 @@ static float cut_reach() {
 static bool behind_casters_on() {
 	static const bool on = [] { const char *v = std::getenv("M2_DXR_BEHIND"); return !(v && v[0] == '0'); }();
 	return on;
+}
+static float back_reach() {
+	static const float r = [] { const char *v = std::getenv("M2_DXR_BACK_REACH"); return v && *v ? float(std::atof(v)) : 40.0f; }();
+	return r;
 }
 
 template <unsigned NumVerts>
@@ -1058,7 +1085,7 @@ void Geo::model2_3d_process_polygon(raster_state *raster, uint32_t attr)
 
 	if (capturing_rom_object_)
 		capture_rom_primitive<NumVerts>(*raster, tp, th);
-	if (instance_reference_ || pose_presentation_) {
+	if (!decoding_fixed_scenery_ && (instance_reference_ || pose_presentation_)) {
 		auto &entry = reference_primitives_.emplace_back();
 		entry.rom = capturing_rom_object_;
 		if (entry.rom) {
@@ -1123,6 +1150,8 @@ void Geo::model2_3d_process_polygon(raster_state *raster, uint32_t attr)
 
 	/* update the address */
 	raster->command_buffer[1] += tho * 4;
+	bool near_back;
+	if (decoding_fixed_scenery_) goto update_link;
 
 	/* set the luma value of this polygon */
 	object.luma = (raster->command_buffer[9] >> 15) & 0xff;
@@ -1138,7 +1167,8 @@ void Geo::model2_3d_process_polygon(raster_state *raster, uint32_t attr)
 
 	// Ray-traced shadows: wholly behind the camera, it is still kept apart
 	// as a shadow caster (Geo::shadow_casters), whichever way it faces.
-	if (cull && top_margin_ && max_z < 0 && min_z > -kCasterReach && ((attr >> 8) & 3) != 0 && behind_casters_on())
+	near_back = ((attr >> 17) & 1) == 0 && (raster->command_buffer[9] & 0x00800000) && min_z > 0 && max_z < back_reach();
+	if (cull && top_margin_ && ((max_z < 0 && min_z > -kCasterReach) || near_back) && ((attr >> 8) & 3) != 0 && behind_casters_on())
 	{
 		GeoPoly &caster = shadow_casters_.emplace_back();
 #ifdef M2_FAST_GEO
@@ -1161,6 +1191,7 @@ void Geo::model2_3d_process_polygon(raster_state *raster, uint32_t attr)
 		caster.center[1] = raster->center[raster->center_sel][1];
 		caster.window = raster->cur_window;
 		caster.object_oba = cur_oba;
+		std::copy_n(cur_matrix, 12, caster.object_matrix);
 		caster.mobile_key = current_mobile_key_;
 		caster.object_focus_x = cur_focus_x;
 		caster.object_focus_y = cur_focus_y;
@@ -1242,6 +1273,24 @@ void Geo::model2_3d_process_polygon(raster_state *raster, uint32_t attr)
 			clipped_verts = clip_polygon(verts_in, clipped_verts, verts_out, clip_plane);
 			std::swap(verts_in, verts_out);
 		}
+		// A cut quad, with the shadows on: its two triangles (split_cut_quads_on).
+		GeoVertex second[8];
+		int second_n = 0;
+		const bool split_quad = cut && top_margin_ && NumVerts == 4 && split_cut_quads_on();
+		if (split_quad)
+		{
+			const GeoVertex ta[3] = {object.v[0], object.v[1], object.v[2]};
+			const GeoVertex tb[3] = {object.v[0], object.v[2], object.v[3]};
+			const auto *planes = raster->clip_plane[raster->center_sel];
+			clipped_verts = clip_to_planes(ta, 3, planes, 4, verts_in);
+			second_n = clip_to_planes(tb, 3, planes, 4, second);
+			if (clipped_verts < 3 && second_n >= 3)
+			{
+				std::copy_n(second, second_n, verts_in);
+				clipped_verts = second_n;
+				second_n = 0;
+			}
+		}
 
 		// Ray-traced shadows: a polygon near the camera that the view's edges
 		// cut (a canyon wall or a row of trees running past the car): only its
@@ -1249,8 +1298,10 @@ void Geo::model2_3d_process_polygon(raster_state *raster, uint32_t attr)
 		// the car was lost and the shadow's edge walked ahead of the car, a
 		// "wall of light" (23/11). Its parts outside the view become casters.
 		if (cut && top_margin_ && min_z > -cut_reach() && min_z < cut_reach() && behind_casters_on())
-			outside_parts(object.v, NumVerts, raster->clip_plane[raster->center_sel], 4,
-				[&](const GeoVertex *part, int n) {
+		{
+			const GeoVertex ta[3] = {object.v[0], object.v[1], object.v[2]};
+			const GeoVertex tb[3] = {object.v[0], object.v[2], object.v[3]};
+			auto emit_caster = [&](const GeoVertex *part, int n) {
 					GeoPoly &caster = shadow_casters_.emplace_back();
 					for (int k = 0; k < 4; k++) caster.texheader[k] = object.texheader[k];
 					caster.luma = object.luma;
@@ -1259,12 +1310,24 @@ void Geo::model2_3d_process_polygon(raster_state *raster, uint32_t attr)
 					caster.center[1] = raster->center[raster->center_sel][1];
 					caster.window = raster->cur_window;
 					caster.object_oba = cur_oba;
+					std::copy_n(cur_matrix, 12, caster.object_matrix);
 					caster.mobile_key = current_mobile_key_;
 					caster.object_focus_x = cur_focus_x;
 					caster.object_focus_y = cur_focus_y;
-					caster.num_vertices = uint8_t(n);
+					// Preserve the original emission on fragments clipped by the viewport.
+                    caster.object_command = cur_object_command;
+                    caster.num_vertices = uint8_t(n);
 					for (int k = 0; k < n; k++) caster.v[k] = part[k];
-				});
+				};
+			const auto *planes = raster->clip_plane[raster->center_sel];
+			if (split_quad)
+			{
+				outside_parts(ta, 3, planes, 4, emit_caster);
+				outside_parts(tb, 3, planes, 4, emit_caster);
+			}
+			else
+				outside_parts(object.v, NumVerts, planes, 4, emit_caster);
+		}
 
 		if (clipped_verts > 2)
 		{
@@ -1317,6 +1380,7 @@ void Geo::model2_3d_process_polygon(raster_state *raster, uint32_t attr)
 
 			for (int i = 0; i < clipped_verts; i++)
 				poly->v[i] = verts_in[i];
+			const size_t main_index = polys.size() - 1;
 
 			// (MAME links it into a per-z bucket here; the display list keeps
 			// the order added, from which the bucket order follows.)
@@ -1402,10 +1466,20 @@ void Geo::model2_3d_process_polygon(raster_state *raster, uint32_t attr)
 				for (int i = 0; i < added; i++)
 					if (++raster->poly_list_index >= 32768) throw GeoFatal("SEGA 3D: Max polygon limit exceeded");
 			}
+			// The cut quad's second triangle, as the same polygon otherwise.
+			if (second_n >= 3)
+			{
+				GeoPoly extra = polys[main_index];
+				extra.num_vertices = uint8_t(second_n);
+				for (int k = 0; k < second_n; k++) extra.v[k] = second[k];
+				polys.push_back(extra);
+				if (++raster->poly_list_index >= 32768) throw GeoFatal("SEGA 3D: Max polygon limit exceeded");
+			}
 			after_emit:;
 		}
 	}
 
+	update_link:
 	/* update linking */
 	switch (((attr >> 8) & 3))
 	{
@@ -1629,7 +1703,8 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 			}
 			back_facing = !(dot_product(normal, camera_space[2]) >= 0);
 		}
-		if (replay_casters_ && max_z < 0 && min_z > -kCasterReach && ((entry.attributes >> 8) & 3) != 0) {
+		const bool near_back = (entry.attributes & (1u << 17)) == 0 && back_facing && min_z > 0 && max_z < back_reach();
+		if (replay_casters_ && ((max_z < 0 && min_z > -kCasterReach) || near_back) && ((entry.attributes >> 8) & 3) != 0) {
 			GeoPoly &caster = replay_casters_->emplace_back(); // Geo::shadow_casters, as in the game's frame
 			std::copy(entry.geometry.texture_header.begin(), entry.geometry.texture_header.end(), caster.texheader);
 			caster.luma = entry.luma;
@@ -1637,6 +1712,7 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 			std::copy_n(entry.center, 2, caster.center);
 			caster.window = entry.window;
 			caster.object_oba = entry.oba;
+			std::copy(matrix.begin(), matrix.end(), caster.object_matrix);
 			caster.mobile_key = entry.mobile_key;
 			caster.object_focus_x = entry.focus_x;
 			caster.object_focus_y = entry.focus_y;
@@ -1661,11 +1737,26 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 			clipped = clip_polygon(verts, clipped, out, plane);
 			std::swap(verts, out);
 		}
+		// As in the game's frame: a cut quad, with the shadows on, as its two triangles.
+		GeoVertex second[8];
+		int second_n = 0;
+		const bool split_quad = cut && top_margin_ && count == 4 && split_cut_quads_on();
+		if (split_quad) {
+			const GeoVertex ta[3] = {whole[0], whole[1], whole[2]};
+			const GeoVertex tb[3] = {whole[0], whole[2], whole[3]};
+			const int np = int(entry.planes.size());
+			clipped = clip_to_planes(ta, 3, entry.planes.data(), np, verts);
+			second_n = clip_to_planes(tb, 3, entry.planes.data(), np, second);
+			if (clipped < 3 && second_n >= 3) {
+				std::copy_n(second, second_n, verts);
+				clipped = second_n;
+				second_n = 0;
+			}
+		}
 		// As in the game's frame: cut by the view's edges near the camera, its
 		// parts outside the view become shadow casters (a wall running past the car).
-		if (cut && replay_casters_ && min_z > -cut_reach() && min_z < cut_reach())
-			outside_parts(whole, count, entry.planes.data(), int(entry.planes.size()),
-				[&](const GeoVertex *part, int n) {
+		if (cut && replay_casters_ && min_z > -cut_reach() && min_z < cut_reach()) {
+			auto emit_caster = [&](const GeoVertex *part, int n) {
 					GeoPoly &caster = replay_casters_->emplace_back();
 					std::copy(entry.geometry.texture_header.begin(), entry.geometry.texture_header.end(), caster.texheader);
 					caster.luma = entry.luma;
@@ -1673,12 +1764,24 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 					std::copy_n(entry.center, 2, caster.center);
 					caster.window = entry.window;
 					caster.object_oba = entry.oba;
+					std::copy(matrix.begin(), matrix.end(), caster.object_matrix);
 					caster.mobile_key = entry.mobile_key;
 					caster.object_focus_x = entry.focus_x;
 					caster.object_focus_y = entry.focus_y;
-					caster.num_vertices = uint8_t(n);
+					// Preserve the original emission on fragments clipped by the viewport.
+                    caster.object_command = entry.command;
+                    caster.num_vertices = uint8_t(n);
 					std::copy_n(part, n, caster.v);
-				});
+				};
+			const int np = int(entry.planes.size());
+			if (split_quad) {
+				const GeoVertex ta[3] = {whole[0], whole[1], whole[2]};
+				const GeoVertex tb[3] = {whole[0], whole[2], whole[3]};
+				outside_parts(ta, 3, entry.planes.data(), np, emit_caster);
+				outside_parts(tb, 3, entry.planes.data(), np, emit_caster);
+			} else
+				outside_parts(whole, count, entry.planes.data(), np, emit_caster);
+		}
 		if (clipped < 3) continue;
 		auto &poly = output.emplace_back();
 		poly.reverse = entry.reverse;
@@ -1713,6 +1816,7 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 			poly.source_v[n][4] = source.v;
 		}
 		std::copy_n(verts, clipped, poly.v);
+		const size_t main_index = output.size() - 1;
 		if (entry.rom) { // the same volumetric trees in the replayed (interpolated) scene
 			float src[8][5];
 			for (int n = 0; n < count; ++n)
@@ -1724,6 +1828,12 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 			                  entry.oba, tex_key);
 			append_canyon_support(output, src, count, matrix.data(), entry.focus_x, entry.focus_y, entry.planes.data(), true,
 			                      entry.oba, tex_key);
+		}
+		if (second_n >= 3) { // the cut quad's second triangle
+			GeoPoly extra = output[main_index];
+			extra.num_vertices = uint8_t(second_n);
+			std::copy_n(second, second_n, extra.v);
+			output.push_back(extra);
 		}
 	}
 }
@@ -2151,14 +2261,17 @@ const std::vector<GeoPoly> *Geo::present_pose_pair(uint64_t now_ns, uint64_t del
 		// cars at each presentation (40 cars at the near model: millions of
 		// tests a pass, 22/11). Same choice: the first chassis in that order.
 		struct ChassisAt { double x; size_t order, index; };
-		std::array<std::vector<ChassisAt>, std::size(chassis_parts)> chassis_by_x;
+		// Also carry unkeyed effects emitted at the player's exact chassis origin.
+		// Their animation may select a different mesh every simulation tick.
+		std::array<std::vector<ChassisAt>, std::size(chassis_parts) + 1> chassis_by_x;
 		{
 			size_t order = 0;
 			for (const auto &[key, info] : current_parts) {
 				++order;
 				if (info.count != 1) continue;
 				const auto cp = std::find(std::begin(chassis_parts), std::end(chassis_parts), key[0]);
-				if (cp == std::end(chassis_parts)) continue;
+				const bool player_chassis = key[0] == 0x7d68u && key[1] == 0;
+				if (cp == std::end(chassis_parts) && !player_chassis) continue;
 				chassis_by_x[size_t(cp - std::begin(chassis_parts))].push_back(
 				    {current_scene_[info.index].geometry.model_view[9], order, info.index});
 			}
@@ -2230,7 +2343,21 @@ const std::vector<GeoPoly> *Geo::present_pose_pair(uint64_t now_ns, uint64_t del
 		presented_shaft_route_ = std::lerp(shaft_route_ticks_[previous_stamp_->tick % shaft_route_ticks_.size()],
 		                                  shaft_route_ticks_[current_stamp_->tick % shaft_route_ticks_.size()],
 		                                  blend.alpha);
-	presented_casters_.clear();
+    fixed_scenery_.presented_valid = false;
+    if (!fixed_scenery_.faces.empty()) {
+        for (size_t i = 0; i < current_scene_.size(); ++i) {
+            const auto &obj = current_scene_[i];
+            if (pose_branch_[i] == 1 && !obj.key.part &&
+                std::binary_search(fixed_scenery_.objects.begin(), fixed_scenery_.objects.end(),
+                                   SceneryObject{obj.geometry.geometry[0], 0, 0},
+                                   [](const auto &a, const auto &b) { return a[0] < b[0]; })) {
+                fixed_scenery_.presented_view = sampled_matrices_[i];
+                fixed_scenery_.presented_valid = true;
+                break;
+            }
+        }
+    }
+    presented_casters_.clear();
 	if (top_margin_ && behind_casters_on()) replay_casters_ = &presented_casters_;
 	replay_instance_reference(presented_polys_, true, sampled_matrices_);
 	replay_casters_ = nullptr;
@@ -3263,6 +3390,50 @@ GeoPtr Geo::geo_nop(geo_state *geo, uint32_t opcode, GeoPtr input)
 	return input;
 }
 
+void Geo::set_fixed_scenery(std::vector<SceneryObject> objects)
+{
+    std::sort(objects.begin(), objects.end());
+    objects.erase(std::unique(objects.begin(), objects.end()), objects.end());
+    fixed_scenery_ = {};
+    fixed_scenery_.objects = std::move(objects);
+}
+
+void Geo::decode_fixed_scenery(const geo_state &camera)
+{
+    // The scratch parser reads complete faces before culling, without adding
+    // any objects to the game's display list or modifying its rasterizer.
+    auto scratch_geo = std::make_unique<geo_state>(camera);
+    auto scratch_raster = std::make_unique<raster_state>(*camera.raster);
+    scratch_geo->raster = scratch_raster.get();
+    std::fill_n(scratch_geo->matrix, 12, 0.0f);
+    scratch_geo->matrix[0] = scratch_geo->matrix[4] = scratch_geo->matrix[8] = 1.0f;
+    scratch_geo->focus.x = scratch_geo->focus.y = 1.0f;
+    decoding_fixed_scenery_ = true;
+    for (const auto &[oba, tpa, tha] : fixed_scenery_.objects) {
+        rom_object_.mode = uint8_t(camera.mode & 3);
+        rom_object_.primitives.clear();
+        capturing_rom_object_ = true;
+        scratch_raster->cur_command = 0;
+        scratch_raster->command_index = 0;
+        model2_3d_push(scratch_raster.get(), 1);
+        model2_3d_push(scratch_raster.get(), tpa);
+        model2_3d_push(scratch_raster.get(), tha);
+        GeoPtr source{camera.polygon_rom, camera.polygon_rom_mask + 1, oba & camera.polygon_rom_mask};
+        constexpr uint32_t max_links = 30000; // parsing stops at the object's terminator
+        switch (rom_object_.mode) {
+        case 0: geo_parse_np_ns(scratch_geo.get(), source, max_links); break;
+        case 1: geo_parse_np_s(scratch_geo.get(), source, max_links); break;
+        case 2: geo_parse_nn_ns(scratch_geo.get(), source, max_links); break;
+        case 3: geo_parse_nn_s(scratch_geo.get(), source, max_links); break;
+        }
+        std::copy_if(rom_object_.primitives.begin(), rom_object_.primitives.end(),
+                     std::back_inserter(fixed_scenery_.faces),
+                     [](const auto &face) { return ((face.attributes >> 8) & 3) != 0; });
+    }
+    capturing_rom_object_ = false;
+    decoding_fixed_scenery_ = false;
+}
+
 /* Command 01: Object Data */
 GeoPtr Geo::geo_object_data(geo_state *geo, uint32_t opcode, GeoPtr input)
 {
@@ -3278,6 +3449,15 @@ GeoPtr Geo::geo_object_data(geo_state *geo, uint32_t opcode, GeoPtr input)
 	uint32_t  tha = *input++;     /* Texture Header Address */
 	uint32_t  oba = *input++;     /* Object Address */
 	uint32_t  obc = *input++;     /* Object Count */
+
+    if (!fixed_scenery_.camera_valid &&
+        std::binary_search(fixed_scenery_.objects.begin(), fixed_scenery_.objects.end(),
+                           SceneryObject{oba, tpa, tha})) {
+        if (fixed_scenery_.faces.empty()) decode_fixed_scenery(*geo);
+        std::copy_n(geo->matrix, 12, fixed_scenery_.world_to_view.begin());
+        fixed_scenery_.view_light = {geo->light.x, geo->light.y, geo->light.pz};
+        fixed_scenery_.camera_valid = true;
+    }
 
 	GeoPtr obp;                /* Object Pointer */
 
@@ -3964,6 +4144,7 @@ GeoPtr Geo::geo_process_command(geo_state *geo, uint32_t opcode, GeoPtr input, b
 
 void Geo::parse(uint32_t read_start)
 {
+    fixed_scenery_.camera_valid = false;
     const char *writer_trace = write_provenance_ ? std::getenv("M2_WRITE_TRACE") : nullptr;
     const auto *traced_provenance = writer_trace && *writer_trace ? write_provenance_ : nullptr;
 	if (camera_lineage_) camera_lineage_->begin_scene();

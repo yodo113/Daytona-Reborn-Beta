@@ -133,11 +133,27 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, const char *message
     draw->AddLine(px(left,bottom), px(w-left,bottom), color({0.72f,0.85f,0.91f,0.38f}), scale);
     text(body_, 13, left, bottom+12*scale, subdued, TX("SOLO   /   JEU LIBRE"));
     const auto ratio = ImGui::GetIO().DisplayFramebufferScale;
-    const std::string display = TXF("SDR   /   %d × %d", int(w*ratio.x), int(h*ratio.y));
-    text(body_, 13, w-left-150*scale, bottom+12*scale, cream, display.c_str());
+    const std::string display = TXF("%s   /   %d × %d", hdr10_status_text(hdr_, hdr_requested_, hdr_reason_),
+                                    int(w*ratio.x), int(h*ratio.y));
+    ImGui::PushFont(body_, 13*scale);
+    const float display_w = ImGui::CalcTextSize(display.c_str()).x;
+    ImGui::PopFont();
+    text(body_, 13, std::min(w-left-150*scale, w-left-display_w), bottom+12*scale, cream, display.c_str());
     ImGui::End();
     ImGui::PopStyleVar(3);
     return action;
+}
+
+const char *hdr10_status_text(bool active, bool requested, const std::string &reason) {
+    if (active) return "HDR10";
+    if (!requested) return "SDR";
+    if (reason.find("Direct3D 12") != std::string::npos)
+        return TX("SDR (HDR10 : Direct3D 12 requis, redémarrer le jeu)");
+    if (reason.find("not in HDR") != std::string::npos)
+        return TX("SDR (HDR désactivé dans Windows pour cet écran)");
+    if (reason.find("refused") != std::string::npos)
+        return TX("SDR (HDR10 refusé par l'écran ou le pilote)");
+    return TX("SDR (HDR10 indisponible)");
 }
 
 } // namespace app

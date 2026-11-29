@@ -2,6 +2,7 @@
 #include "app/gpu/dxr_scene.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -17,6 +18,8 @@
 using Microsoft::WRL::ComPtr;
 #endif
 
+#include "normales.h"
+static constexpr bool geometric_light(){return true;}
 namespace app {
 
 #if M2_DXR
@@ -192,7 +195,7 @@ bool DxrScene::init(SDL_GPUDevice *dev) {
     }
     D3D12_COMPUTE_PIPELINE_STATE_DESC cp{};
     cp.pRootSignature = impl->shadow_root.Get();
-    cp.CS = {k_cs_shadow_dxil, sizeof k_cs_shadow_dxil};
+    cp.CS = {standard_contact, sizeof standard_contact};
     if (FAILED(impl->device->CreateComputePipelineState(&cp, IID_PPV_ARGS(&impl->shadow_pipe)))) {
         error_ = "shadow compute pipeline";
         return false;
@@ -203,6 +206,9 @@ bool DxrScene::init(SDL_GPUDevice *dev) {
         return false;
     }
     cp.CS = {k_cs_shadow_large_dxil, sizeof k_cs_shadow_large_dxil};
+    if(geometric_light()){
+        cp.CS={cs_norm,sizeof cs_norm};
+    }
     if (SUCCEEDED(impl->device->CreateComputePipelineState(&cp, IID_PPV_ARGS(&impl->shadow_large_pipe)))) {
         cp.CS = {k_cs_shafts_large_dxil, sizeof k_cs_shafts_large_dxil};
         impl->device->CreateComputePipelineState(&cp, IID_PPV_ARGS(&impl->shafts_large_pipe));
@@ -248,7 +254,10 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
     const UINT64 vertex_offset = 256;
     const UINT64 cut_offset = align(vertex_offset + UINT64(triangles) * 9 * sizeof(float));
     const UINT64 record_offset = align(cut_offset + UINT64(cut) * 9 * sizeof(float));
-    const UINT64 upload_size = record_offset + UINT64(cut) * 8 * sizeof(uint32_t);
+    const size_t source_words=texram_ready && shade->cutout_records ? shade->cutout_records->size() : 0;
+    const bool vehicle_info=triangles && cut<0xfffffu && source_words==size_t(cut)*8+8*((triangles+63)/64);
+    const size_t record_words=vehicle_info?source_words:size_t(cut)*8;
+    const UINT64 upload_size = record_offset + record_words * sizeof(uint32_t);
     if (!slot.upload || slot.upload_cap < upload_size) {
         const UINT64 grown = std::max<UINT64>(upload_size, slot.upload_cap * 2);
         slot.upload = make_buffer(d.device.Get(), grown, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ,
@@ -315,8 +324,8 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
     std::memcpy(mapped + vertex_offset, xyz.data(), size_t(triangles) * 9 * sizeof(float));
     if (cut) {
         std::memcpy(mapped + cut_offset, shade->cutout_xyz->data(), size_t(cut) * 9 * sizeof(float));
-        std::memcpy(mapped + record_offset, shade->cutout_records->data(), size_t(cut) * 8 * sizeof(uint32_t));
     }
+    if(record_words)std::memcpy(mapped + record_offset,shade->cutout_records->data(),record_words*sizeof(uint32_t));
     slot.upload->Unmap(0, nullptr);
 
     // texture RAM, when it changed since the last copy (the queue runs the
@@ -384,7 +393,7 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
         cpu.ptr += SIZE_T(2 * index) * d.descriptor_size;
         gpu.ptr += UINT64(2 * index) * d.descriptor_size;
         D3D12_SHADER_RESOURCE_VIEW_DESC srv{};
-        srv.Format = DXGI_FORMAT_R32_FLOAT;
+        srv.Format = view_z->GetDesc().Format;
         srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
         srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
         srv.Texture2D.MipLevels = 1;
@@ -414,7 +423,12 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
         struct {
             uint32_t size[2];
             float to_screen[2], origin[2], strength, bias, sun[3], sky, focus[2], sky_radius, sun_radius;
-            float shaft, shaft_dist, origin2[2], focus2[2], shaft_phase;
+            float shaft, shaft_dist, origin2[2], focus2[2], shaft_phase, sky_walls;
+            uint32_t physical_air;
+            float up[3];
+            uint32_t fixed_opaque_begin;
+            uint32_t stable;
+            float min_start;
         } params{{uint32_t(shade->width), uint32_t(shade->height)},
                  {shade->to_screen[0], shade->to_screen[1]},
                  {shade->origin[0], shade->origin[1]},
@@ -429,9 +443,12 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
                  shade->shaft_dist,
                  {shade->origin2[0], shade->origin2[1]},
                  {shade->focus2[0], shade->focus2[1]},
-                 shade->shaft_phase};
-        static_assert(sizeof params == 23 * 4, "dxr_shadow.hlsl Params");
-        list->SetComputeRoot32BitConstants(0, 23, &params, 0);
+                 shade->shaft_phase,
+                 shade->sky_walls, shade->physical_air,
+                 {shade->up[0], shade->up[1], shade->up[2]}, shade->fixed_opaque_begin,
+                 shade->stable | (vehicle_info ? (cut+1u)<<12 : 0u), shade->min_start};
+        static_assert(sizeof params == 31 * 4, "dxr_shadow.hlsl Params");
+        list->SetComputeRoot32BitConstants(0, 31, &params, 0);
         list->SetComputeRootShaderResourceView(1, slot.tlas->GetGPUVirtualAddress());
         list->SetComputeRootDescriptorTable(2, gpu);
         // texture RAM and cut-out records (any valid address when there are none: never read)
@@ -445,7 +462,7 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
         const bool shafts = shade->shaft > 0.0f &&
                             ensure_uav(d.device.Get(), d.haze, d.haze_cap, UINT64(lo_w) * lo_h * 4,
                                        D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        if (!shafts) params.shaft = 0.0f, list->SetComputeRoot32BitConstants(0, 23, &params, 0);
+        if (!shafts) params.shaft = 0.0f, list->SetComputeRoot32BitConstants(0, 31, &params, 0);
         // any valid address when there are no shafts: never read then
         list->SetComputeRootUnorderedAccessView(5, d.haze ? d.haze->GetGPUVirtualAddress() : slot.scratch->GetGPUVirtualAddress());
         if (shafts) {
@@ -476,6 +493,66 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
     d.queue->Signal(d.fence.Get(), slot.done);
     slot.timed = true;
     return shade ? shading : true;
+}
+
+double DxrScene::warm_up() {
+    if (!impl_) return -1;
+    Impl &d = *impl_;
+    const auto start = std::chrono::steady_clock::now();
+    // stand-ins for the frame's view z and light, in SDL's sampled state as build() expects
+    auto make_texture = [&](DXGI_FORMAT format, D3D12_RESOURCE_FLAGS flags) {
+        D3D12_HEAP_PROPERTIES heap{};
+        heap.Type = D3D12_HEAP_TYPE_DEFAULT;
+        D3D12_RESOURCE_DESC desc{};
+        desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+        desc.Width = 64;
+        desc.Height = 64;
+        desc.DepthOrArraySize = 1;
+        desc.MipLevels = 1;
+        desc.Format = format;
+        desc.SampleDesc.Count = 1;
+        desc.Flags = flags;
+        ComPtr<ID3D12Resource> texture;
+        d.device->CreateCommittedResource(
+            &heap, D3D12_HEAP_FLAG_NONE, &desc,
+            D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, nullptr,
+            IID_PPV_ARGS(&texture));
+        return texture;
+    };
+    ComPtr<ID3D12Resource> view_z = make_texture(DXGI_FORMAT_R32_FLOAT, D3D12_RESOURCE_FLAG_NONE);
+    ComPtr<ID3D12Resource> light = make_texture(DXGI_FORMAT_R8G8_UNORM, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+    if (!view_z || !light) return -1;
+    const std::vector<float> triangle{0, 0, 1, 1, 0, 1, 0, 1, 1};
+    const std::vector<uint32_t> records(8, 0);
+    const std::vector<uint32_t> sheet(0x80000, 0);
+    Shade shade;
+    shade.view_z = view_z.Get();
+    shade.light = light.Get();
+    shade.width = shade.height = 64;
+    shade.sky = 0.45f;
+    shade.shaft = 0.2f;
+    shade.cutout_xyz = &triangle; // the non-opaque geometry and its texel test
+    shade.cutout_records = &records;
+    shade.tex0 = shade.tex1 = sheet.data();
+    // one build per slot, so each has its buffers; both shadow grids
+    bool ok = true;
+    for (int k = 0; k < kSlots; ++k) {
+        shade.large_supersampled = k == 1;
+        shade.tex_generation = uint64_t(k) + 1;
+        ok = build(triangle, &shade) && ok;
+    }
+    if (d.fence->GetCompletedValue() < d.fence_value) {
+        d.fence->SetEventOnCompletion(d.fence_value, d.event);
+        WaitForSingleObject(d.event, 5000);
+    }
+    // forget the warm-up: the statistics, and the texture RAM (the first frame copies its own)
+    d.frames = d.triangles = d.cutouts = d.timed_frames = d.failures = d.shaded = 0;
+    d.gpu_ms_sum = d.gpu_ms_max = 0;
+    d.gpu_ms_all.clear();
+    for (auto &slot : d.slots) slot.timed = false;
+    d.texram_generation = ~0ull;
+    if (!ok) return -1;
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
 }
 
 void DxrScene::shutdown() {
@@ -528,6 +605,7 @@ bool DxrScene::init(SDL_GPUDevice *) {
     return false;
 }
 bool DxrScene::build(const std::vector<float> &, const Shade *) { return false; }
+double DxrScene::warm_up() { return -1; }
 void DxrScene::report() const {}
 void DxrScene::shutdown() {}
 

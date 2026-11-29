@@ -1,4 +1,4 @@
-# Daytona Arcade Native beta 0.11
+# Daytona Arcade Native beta 0.13
 
 Daytona Arcade Native runs *Daytona USA* (Sega Model 2, Revision A, 1994)
 as native code on Windows. It builds on alphanu1's
@@ -8,6 +8,10 @@ You need 64-bit Windows 10 or 11, an internet connection for first-time setup
 and about 10 GB of free space. A Direct3D 12 graphics card is recommended for
 the visual enhancements. You also need your own Revision A ROM set. The
 project does not include ROMs or a prebuilt game.
+
+## Windows installer
+
+Download **Daytona-Reborn-Setup-x64.exe** from the GitHub release assets. Run it and select your own Revision A archive. The installer downloads missing build tools and builds the game on your PC. Leave the setup window open. When it finishes, use the **Daytona Reborn 0.13** shortcut on your desktop. The following instructions cover building the same version manually.
 
 ## Install and build
 

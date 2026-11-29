@@ -6,7 +6,7 @@
 // screen = origin + x / z). A pixel's point is rebuilt from its view z and
 // its screen position; `sun` is the light vector already scaled the same way.
 
-#define ROOT "RootConstants(num32BitConstants=23, b0), SRV(t0), DescriptorTable(SRV(t1), UAV(u0)), SRV(t2), SRV(t3), UAV(u1)"
+#define ROOT "RootConstants(num32BitConstants=31, b0), SRV(t0), DescriptorTable(SRV(t1), UAV(u0)), SRV(t2), SRV(t3), UAV(u1)"
 
 // Cut-out triangles (renderer 3: fir trees, fences) are the structure's
 // second, non-opaque geometry: a ray passes where their texel is the
@@ -64,6 +64,12 @@ struct Params {
     float2 origin2;
     float2 focus2;
     float shaft_phase; // fraction of a sample step travelled by the camera
+    float sky_walls;
+    uint physical_air;
+    float3 up;
+    uint fixed_opaque_begin;
+    uint stable;
+    float min_start;
 };
 ConstantBuffer<Params> p : register(b0);
 RaytracingAccelerationStructure scene : register(t0);
@@ -105,7 +111,9 @@ groupshared float z_block[8][8];   // its view z
 // it), then rays over the hemisphere, cosine-weighted and rotated per block,
 // leaving from just above the surface; a ray blocked within sky_radius sees
 // no sky. 1 = all the sky.
-float sky_at(int2 c, float z, float3 at_true, uint grid_shift, uint rays) {
+// The surface's normal at a pixel, from its neighbours' points (the nearer
+// one on each axis, so an edge does not bend it), towards the eye; 0 if none.
+float3 surface_normal(int2 c, float z, float3 at_true) {
     // signed: a neighbour on the player's car is rebuilt with its camera
     const float zl = view_z[c - int2(1, 0)], zr = view_z[c + int2(1, 0)];
     const float zu = view_z[c - int2(0, 1)], zd = view_z[c + int2(0, 1)];
@@ -116,15 +124,20 @@ float sky_at(int2 c, float z, float3 at_true, uint grid_shift, uint rays) {
         ? true_point(c + int2(0, 1), zd) - at_true
         : at_true - true_point(c - int2(0, 1), abs(zu) > 1e-6 ? zu : 1e-6);
     float3 n = normalize(cross(dx, dy));
-    if (!all(isfinite(n))) return 1.0;
-    if (dot(n, at_true) > 0.0) n = -n; // towards the eye
+    if (!all(isfinite(n))) return 0.0;
+    return dot(n, at_true) > 0.0 ? -n : n; // towards the eye
+}
+
+float sky_at(int2 c, float z, float3 at_true, uint grid_shift, uint rays) {
+    const float3 n = surface_normal(c, z, at_true);
+    if (all(n == 0.0)) return 1.0;
     const float3 scale = float3(p.focus, 1.0);
     // the rebuilt point can sit just under its surface: leave from above it
     const float3 from = (at_true + n * max(0.004 * z, 0.02)) * scale;
     const float3 t = normalize(abs(n.y) < 0.9 ? cross(n, float3(0, 1, 0)) : cross(n, float3(1, 0, 0)));
     const float3 b = cross(n, t);
     const uint hash = (uint(c.x >> grid_shift) * 73856093u) ^ (uint(c.y >> grid_shift) * 19349663u);
-    const float spin = float(hash & 1023u) / 1024.0 * 6.2831853;
+    const float spin = (p.stable & 1u) ? 0.0 : float(hash & 1023u) / 1024.0 * 6.2831853;
     uint open = 0;
     [unroll] for (uint k = 0; k < rays; ++k) {
         const float r = sqrt((float(k) + 0.5) / float(rays));
@@ -132,26 +145,51 @@ float sky_at(int2 c, float z, float3 at_true, uint grid_shift, uint rays) {
         const float3 d = t * (r * cos(a)) + b * (r * sin(a)) + n * sqrt(1.0 - r * r);
         if (!blocked(from, d * p.sky_radius * scale, 0.0, 1.0)) ++open;
     }
-    return float(open) / float(rays);
+    const float seen = float(open) / float(rays);
+    const float flat = max(smoothstep(0.3, 0.9, n.y), smoothstep(0.0, 0.5, -n.y));
+    const float upright = lerp(p.sky_walls, 1.0, flat);
+    return 1.0 - (1.0 - seen) * upright;
 }
 
 // The sun at a point: 1 lit, p.strength in shadow. The sun is a disc, not a
 // point: two rays towards points of it (rotated with `noise`) give the soft
 // edge an occluder's shadow has, wider the farther the occluder.
-float sun_at(float3 at_true, float z, float noise) {
+float sun_at(int2 c, float3 at_true, float z, float noise) {
     const float3 scale = float3(p.focus, 1.0);
-    const float3 at = at_true * scale;
-    if (p.sun_radius <= 0.0) return blocked(at, p.sun, p.bias * z, 1e7) ? p.strength : 1.0;
+    // The ray leaves from just above the surface along its normal (bit 2 of
+    // `stable`, M2_DXR_NORMAL_OFFSET=0 turns it off): along the sun alone, a
+    // start rebuilt from the depth could stay under a road face where the
+    // road meets the sun at a slant, and shade itself in ripples behind the
+    // car (29/11, all three courses).
+    float3 start = at_true;
+    if (p.stable & 4u) {
+        const float3 n = surface_normal(c, z, at_true);
+        if (any(n != 0.0)) start += n * max(p.bias * z, p.min_start);
+    }
+    const float3 at = start * scale;
+    if (p.sun_radius <= 0.0)
+        return blocked(at, p.sun, max(p.bias * z, p.min_start / max(length(p.sun / scale), 1e-6)), 1e7) ? p.strength : 1.0;
     const float3 s0 = normalize(p.sun / scale); // the true direction
     const float3 u = normalize(abs(s0.y) < 0.9 ? cross(s0, float3(0, 1, 0)) : cross(s0, float3(1, 0, 0)));
     const float3 v = cross(s0, u);
     const float tan_r = tan(p.sun_radius);
     float lit = 0.0;
+    if (p.stable & 2u) {
+        // two fixed points of the disc, opposite at half its radius: a stable
+        // penumbra in three steps, at the cost of the two noisy rays (four
+        // cost 6.3 -> 8.0 ms p99 on Beginner, 28/11: too near 8.3 ms a frame)
+        [unroll] for (uint k = 0; k < 2; ++k) {
+            const float a = float(k) * 3.14159265;
+            const float3 d = normalize(s0 + (u * cos(a) + v * sin(a)) * (0.5 * tan_r)) * scale;
+            lit += blocked(at, d, max(p.bias * z / max(length(d), 1e-6) * length(p.sun), p.min_start), 1e7) ? p.strength : 1.0;
+        }
+        return lit * 0.5;
+    }
     [unroll] for (uint k = 0; k < 2; ++k) {
         const float a = (noise + 0.5 * float(k)) * 6.2831853;
         const float r = tan_r * sqrt(frac(noise * 1.618034 + 0.5 * float(k)));
         const float3 d = normalize(s0 + (u * cos(a) + v * sin(a)) * r) * scale;
-        lit += blocked(at, d, p.bias * z / max(length(d), 1e-6) * length(p.sun), 1e7) ? p.strength : 1.0;
+        lit += blocked(at, d, max(p.bias * z / max(length(d), 1e-6) * length(p.sun), p.min_start), 1e7) ? p.strength : 1.0;
     }
     return lit * 0.5;
 }
@@ -169,7 +207,7 @@ groupshared float sun_block[8][8]; // the sun once per 2x2 block, as the sky
 // the shade adds nothing. Scaled by how deep the ray went (full from 0.4
 // shaft_dist).
 static const uint kShaftSteps = 12;
-RWStructuredBuffer<float> haze_lo : register(u1); // the shafts, one per light-shaft sample cell
+RWStructuredBuffer<uint> haze_lo : register(u1); // the shafts, one per light-shaft sample cell
 float shafts_at(int2 c, float z) {
     const float far_z = z > 0.0 ? min(z, p.shaft_dist) : p.shaft_dist;
     const float3 dir = true_point(c, 1.0); // the eye ray, z = 1
@@ -197,6 +235,58 @@ float shafts_at(int2 c, float z) {
     return p.shaft * forward * min(4.0 * f * (1.0 - f) * far_z / (0.4 * p.shaft_dist), 1.0);
 }
 
+// Dust density decreases with the distance below static overhead geometry.
+float sheltered_density(float3 origin, float3 up) {
+    RayDesc ray;
+    ray.Origin = origin;
+    ray.Direction = up;
+    ray.TMin = 0.01;
+    ray.TMax = 24.0;
+    RayQuery<RAY_FLAG_FORCE_NON_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> query;
+    query.TraceRayInline(scene, RAY_FLAG_NONE, 0xff, ray);
+    while (query.Proceed()) {
+        if (query.CandidateGeometryIndex() == 0 &&
+            query.CandidatePrimitiveIndex() >= p.fixed_opaque_begin)
+            query.CommitNonOpaqueTriangleHit();
+    }
+    if (query.CommittedStatus() != COMMITTED_TRIANGLE_HIT) return 0.0;
+    return 1.0 - smoothstep(12.0, 24.0, query.CommittedRayT());
+}
+
+float2 sheltered_air(int2 c, float z) {
+    if (z == 0.0 || p.fixed_opaque_begin == 0xffffffffu) return 0.0;
+    const float3 endpoint = true_point(c, z);
+    const float3 scale = float3(p.focus, 1.0);
+    const float3 sun = normalize(p.sun / scale);
+    const float3 up = normalize(p.up) * scale;
+    const uint steps = 12;
+    const float3 step = endpoint * scale / float(steps);
+    const float step_length = length(endpoint) / float(steps);
+    const float phase = 0.8775 / pow(1.1225 - 0.7 * dot(normalize(endpoint), sun), 1.5);
+    float transmission = 1.0, scattered = 0.0;
+    [loop] for (uint i = 0; i < steps; ++i) {
+        const float3 at = (float(i) + 0.5) * step;
+        const float density = sheltered_density(at, up);
+        if (density == 0.0) continue;
+        const float segment = exp(-0.005 * p.shaft * density * step_length);
+        if (!blocked(at, sun * scale, 0.001, 1e7))
+            scattered += transmission * (1.0 - segment);
+        transmission *= segment;
+    }
+    return float2(0.65 * phase * scattered, 1.0 - transmission);
+}
+
+float2 air_cell(uint index) {
+    const uint pair = haze_lo[index];
+    if (p.physical_air == 2) return float2(f16tof32(pair & 0xffff), f16tof32(pair >> 16));
+    return float2(asfloat(pair), 0.0);
+}
+
+float2 compose_air(float surface, float2 air, float lit) {
+    if (p.physical_air == 2) return float2(surface * (1.0 - air.y), air.x);
+    return float2(surface, air.x * (1.0 - lit));
+}
+
 void shade_pixel(uint3 id, uint3 local, uint pixel_scale, uint shaft_stride, uint sky_rays) {
     const uint2 base = id.xy * pixel_scale;
     const int2 c = int2(min(base + pixel_scale - 1u, p.size - 1u));
@@ -209,19 +299,19 @@ void shade_pixel(uint3 id, uint3 local, uint pixel_scale, uint shaft_stride, uin
     if (all((local.xy & 1u) == 0u)) {
         const int2 b = int2(local.xy >> 1);
         z_block[b.y][b.x] = pixel_scale == 1 ? z : z_signed;
-        sun_block[b.y][b.x] = z > 0.0 ? sun_at(at_true, z, ign(int2(id.xy >> 1))) : 1.0;
+        sun_block[b.y][b.x] = z > 0.0 ? sun_at(c, at_true, z, ign(int2(id.xy >> 1))) : 1.0;
         if (p.sky > 0.0) sky_block[b.y][b.x] = z > 0.0 ? sky_at(c, z, at_true, pixel_scale, sky_rays) : 1.0;
     }
     GroupMemoryBarrierWithGroupSync();
     // Reconstruct the light shafts from the grid with bilinear filtering.
-    float haze = 0.0;
+    float2 haze = 0.0;
     if (p.shaft > 0.0) {
         const uint2 lo = (p.size + shaft_stride - 1u) / shaft_stride;
         const float2 g = clamp((float2(base) + 0.5 * float(pixel_scale)) / float(shaft_stride) - 0.5, 0.0, float2(lo - 1u));
         const uint2 g0 = uint2(g), g1 = min(g0 + 1u, lo - 1u);
         const float2 w = g - float2(g0);
-        const float a = lerp(haze_lo[g0.y * lo.x + g0.x], haze_lo[g0.y * lo.x + g1.x], w.x);
-        const float b = lerp(haze_lo[g1.y * lo.x + g0.x], haze_lo[g1.y * lo.x + g1.x], w.x);
+        const float2 a = lerp(air_cell(g0.y * lo.x + g0.x), air_cell(g0.y * lo.x + g1.x), w.x);
+        const float2 b = lerp(air_cell(g1.y * lo.x + g0.x), air_cell(g1.y * lo.x + g1.x), w.x);
         haze = lerp(a, b, w.y);
     }
     if (!inside) return;
@@ -241,10 +331,10 @@ void shade_pixel(uint3 id, uint3 local, uint pixel_scale, uint shaft_stride, uin
                 weight += w;
             }
     }
-    const float sun = weight > 0.0 ? sun_sum / weight : z > 0.0 ? sun_at(at_true, z, ign(c)) : 1.0;
+    const float sun = weight > 0.0 ? sun_sum / weight : z > 0.0 ? sun_at(c, at_true, z, ign(c)) : 1.0;
     const float sky = p.sky <= 0.0 ? 1.0 : weight > 0.0 ? sky_sum / weight : sky_block[b.y][b.x];
     const float lit = saturate((sun - p.strength) / max(1.0 - p.strength, 1e-3));
-    const float2 packed = z > 0.0 ? float2(sun * (1.0 - p.sky + p.sky * sky), haze * (1.0 - lit))
+    const float2 packed = z > 0.0 ? compose_air(sun * (1.0 - p.sky + p.sky * sky), haze, lit)
                                   : float2(1.0, 0.0);
     if (pixel_scale == 1) {
         light[c] = packed;
@@ -266,10 +356,10 @@ void shade_pixel(uint3 id, uint3 local, uint pixel_scale, uint shaft_stride, uin
             } else {
                 const float other_z = abs(other);
                 const float3 at_other = true_point(q, other);
-                const float sun_other = sun_at(at_other, other_z, ign(q));
+                const float sun_other = sun_at(q, at_other, other_z, ign(q));
                 const float sky_other = p.sky > 0.0 ? sky_at(q, other_z, at_other, 2, sky_rays) : 1.0;
                 const float lit_other = saturate((sun_other - p.strength) / max(1.0 - p.strength, 1e-3));
-                light[q] = float2(sun_other * (1.0 - p.sky + p.sky * sky_other), haze * (1.0 - lit_other));
+                light[q] = compose_air(sun_other * (1.0 - p.sky + p.sky * sky_other), haze, lit_other);
             }
         }
 }
@@ -290,7 +380,14 @@ void write_shafts(uint3 id, uint stride) {
     const uint2 lo = (p.size + stride - 1u) / stride;
     if (any(id.xy >= lo)) return;
     const int2 c = min(int2(id.xy * stride + stride / 2u), int2(p.size) - 1);
-    haze_lo[id.y * lo.x + id.x] = shafts_at(c, abs(view_z[c]));
+    uint packed;
+    if (p.physical_air == 2) {
+        const float2 air = sheltered_air(c, view_z[c]);
+        packed = f32tof16(air.x) | (f32tof16(air.y) << 16);
+    } else {
+        packed = asuint(shafts_at(c, abs(view_z[c])));
+    }
+    haze_lo[id.y * lo.x + id.x] = packed;
 }
 
 [RootSignature(ROOT)]

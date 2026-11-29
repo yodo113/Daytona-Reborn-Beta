@@ -23,12 +23,14 @@ using MusicPaths = std::array<const char *, 4>;
 inline constexpr MusicPaths music_paths(MusicVersion version, int slot) {
     if (slot < 0 || slot >= 3) return {};
     constexpr std::array<MusicPaths, 3> cd{{
-        {"saturn/07-lets-go-away.wav", "saturn/07.wav", "windows/07-lets-go-away.wav", "windows/07.wav"},
+        // Beginner The King of Speed, Advanced Let's Go Away, Expert Sky High
+        // (as the cabinet; the two first were swapped until 27/11, FireworkUK).
         {"saturn/06-the-king-of-speed.wav", "windows/06-the-king-of-speed.wav"},
+        {"saturn/07-lets-go-away.wav", "saturn/07.wav", "windows/07-lets-go-away.wav", "windows/07.wav"},
         {"saturn/08-sky-high.wav", "windows/08-sky-high.wav"},
     }};
     constexpr std::array<MusicPaths, 3> dreamcast{{
-        {"dreamcast/adxb_055.wav"}, {"dreamcast/adxb_063.wav"}, {"dreamcast/adxb_060.wav"},
+        {"dreamcast/adxb_063.wav"}, {"dreamcast/adxb_055.wav"}, {"dreamcast/adxb_060.wav"},
     }};
     if (version == MusicVersion::SaturnWindows) return cd[slot];
     if (version == MusicVersion::Dreamcast) return dreamcast[slot];

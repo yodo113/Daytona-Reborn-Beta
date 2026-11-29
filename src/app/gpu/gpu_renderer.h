@@ -29,6 +29,11 @@
 namespace app {
 
 class GpuRenderer {
+    std::array<float,3> sun_direction_{};
+    float sun_disc_limit_ = 0;
+public:
+    void set_surface_sun(const std::array<float,3>& light, float diameter_degrees);
+
 public:
     // Creates the pipelines for drawing into textures of `format`. False (with
     // error()) if the GPU or its shader format is not usable.
@@ -54,6 +59,10 @@ public:
     // Polygons that only cast shadows (rt::Geo::shadow_casters: behind the
     // camera, never drawn), added to the triangles of the next render.
     void set_shadow_casters(const std::vector<rt::GeoPoly> *casters) { casters_ = casters; }
+    void set_fixed_scenery(const rt::Geo::FixedScenery *scenery, bool interpolated) {
+        fixed_scenery_ = scenery;
+        if (scenery) fixed_view_ = interpolated ? scenery->presented_view : scenery->world_to_view;
+    }
 
     // Ray-traced sun shadows (app/gpu/dxr.hlsl). Once enabled, each render
     // also writes the view z of the polygon that won each pixel (0 where a
@@ -79,12 +88,16 @@ public:
     const ShadowFrame *shadow_frame() const { return shadow_ready_ ? &shadow_frame_ : nullptr; }
     // diagnostic: the frame's cameras (origin x y, focus x y, window: polygons)
     const std::vector<std::pair<std::array<float, 5>, uint32_t>> &shadow_cameras() const { return cameras_; }
+    uint32_t fixed_opaque_begin() const { return fixed_opaque_begin_; }
     uint32_t shadow_main_camera() const { return main_camera_; }
     bool apply_shadow(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target);
 
 private:
+    uint32_t fixed_opaque_begin_ = ~0u;
     std::vector<float> *triangles_ = nullptr;
     const std::vector<rt::GeoPoly> *casters_ = nullptr;
+    std::array<float, 12> fixed_view_{};
+    const rt::Geo::FixedScenery *fixed_scenery_ = nullptr;
     bool shadows_ = false, shadow_ready_ = false;
     SDL_GPUTextureFormat frame_format_ = SDL_GPU_TEXTUREFORMAT_INVALID;
     SDL_GPUGraphicsPipeline *z_pipe_ = nullptr, *z_front_pipe_ = nullptr, *z_quad_pipe_ = nullptr,
@@ -93,7 +106,7 @@ private:
     ShadowFrame shadow_frame_;
     int frame_w_ = 0, frame_h_ = 0;
     std::vector<std::pair<std::array<float, 5>, uint32_t>> cameras_; // origin x, y, focus x, y, window: polygons
-    struct ShadowPoly { uint32_t first, count, batch, camera, tri_first, tri_count; bool cutout; }; // per drawn polygon
+    struct ShadowPoly { uint32_t first, count, batch, camera, tri_first, tri_count; bool cutout, decal = false, fixed = false; }; // per drawn polygon
     struct ZDraw { uint32_t first, count, batch; };                                    // view z pass runs
     std::vector<ShadowPoly> shadow_polys_;
     std::vector<float> cutout_xyz_;        // cut-out triangles, 9 floats each

@@ -1,8 +1,8 @@
 # Daytona USA static recompilation
 
-**Français : [installer et jouer](docs/INSTALLATION-FR.md) · [notes de la bêta 0.11](docs/NOTES-BETA-FR.md)**
+**Français : [installer et jouer](docs/INSTALLATION-FR.md) · [nouveautés de la bêta 0.13 et guide HDR10](docs/NOUVEAUTES-013-FR.md)**
 
-**English: [install and play](docs/INSTALLATION-EN.md) · [beta 0.11 notes](docs/NOTES-BETA-EN.md)**
+**English: [install and play](docs/INSTALLATION-EN.md) · [beta 0.13 changes and HDR10 guide](docs/CHANGES-013-EN.md)**
 
 Daytona USA (Sega Model 2) rebuilt as native code: the game's i960 program
 and the TGP program it uploads are statically recompiled to portable C++,

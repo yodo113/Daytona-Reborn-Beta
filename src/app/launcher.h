@@ -39,6 +39,7 @@ public:
     void set_ffb_device(const char *kind) { ffb_device_ = kind; } // what force feedback is playing on
     void set_link_status(const std::string &s) { link_status_ = s; } // link play, for the Game tab
     void set_pacing_status(const std::string &s) { pacing_status_ = s; } // frame pacing now, for the Game tab
+    void set_hdr_status(const std::string &s) { hdr_status_ = s; } // HDR10 or SDR (why), under the box
 
 private:
     void check_rom();
@@ -46,6 +47,7 @@ private:
     static void SDLCALL dialog_done(void *self, const char *const *files, int filter);
 
     Config &cfg_;
+    std::string hdr_status_;
     SDL_Window *window_;
     std::vector<rt::RomCheck> checks_;
     bool rom_ok_ = false;

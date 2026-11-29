@@ -305,7 +305,26 @@ if(EXISTS ${GEN_DIR}/gen_table.cpp AND EXISTS ${TGP_GEN} AND EXISTS ${SND_GEN})
         endif()
         target_link_libraries(daytona PRIVATE runtime imgui gpurender ${M2_SDL_TARGET})
         if(WIN32)
+            enable_language(RC)
+            target_sources(daytona PRIVATE assets/windows/daytona.rc)
+            target_include_directories(daytona PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/assets/windows")
             target_link_libraries(daytona PRIVATE ws2_32) # link play's sockets
+        endif()
+        if(WIN32)
+            find_package(Python3 REQUIRED COMPONENTS Interpreter)
+            set(billboard_asset "${CMAKE_SOURCE_DIR}/assets/billboard/rua-96.rgba.zlib")
+            set(billboard_unpack "${CMAKE_SOURCE_DIR}/scripts/unpack_billboard.py")
+            add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/assets/rua-96.bin"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/assets"
+                COMMAND Python3::Interpreter "${billboard_unpack}" "${billboard_asset}"
+                        "${CMAKE_CURRENT_BINARY_DIR}/assets/rua-96.bin"
+                DEPENDS "${billboard_unpack}" "${billboard_asset}" VERBATIM)
+            add_custom_target(daytona_billboard ALL
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:daytona>"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/assets/rua-96.bin"
+                        "$<TARGET_FILE_DIR:daytona>/rua-96.bin"
+                DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/assets/rua-96.bin" VERBATIM)
+            add_dependencies(daytona daytona_billboard)
         endif()
         # Interface languages (app/i18n.h): lang/<code>.po next to the game
         add_custom_command(TARGET daytona POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory

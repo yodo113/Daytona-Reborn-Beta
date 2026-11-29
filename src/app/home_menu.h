@@ -2,6 +2,8 @@
 
 #include "runtime/race_request.h"
 
+#include <string>
+
 struct ImFont;
 
 namespace app {
@@ -16,6 +18,13 @@ public:
         mode_ = request.mode;
     }
     Action draw(bool has_race, bool loading, const char *message, float opacity);
+    // The output actually in use, shown at the bottom right (HDR10 or SDR,
+    // with why when HDR10 was asked for).
+    void set_hdr(bool hdr, bool requested, const std::string &reason) {
+        hdr_ = hdr;
+        hdr_requested_ = requested;
+        hdr_reason_ = reason;
+    }
     rt::RaceCourse course() const { return course_; }
     rt::StartRaceRequest request() const { return {course_, transmission_, mode_}; }
 
@@ -26,6 +35,11 @@ private:
     rt::RaceTransmission transmission_ = rt::RaceTransmission::Automatic;
     rt::RaceMode mode_ = rt::RaceMode::Normal;
     ImFont *display_ = nullptr, *body_ = nullptr;
+    bool hdr_ = false, hdr_requested_ = false;
+    std::string hdr_reason_;
 };
+
+// "HDR10", "SDR", or "SDR (why)" when HDR10 was asked for; translated.
+const char *hdr10_status_text(bool active, bool requested, const std::string &reason);
 
 } // namespace app

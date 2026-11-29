@@ -147,8 +147,20 @@ msgstr "New race"
 msgid "SOLO   /   JEU LIBRE"
 msgstr "SOLO   /   FREE PLAY"
 
-msgid "SDR   /   %d × %d"
-msgstr "SDR   /   %d × %d"
+msgid "%s   /   %d × %d"
+msgstr "%s   /   %d × %d"
+
+msgid "SDR (HDR10 : Direct3D 12 requis, redémarrer le jeu)"
+msgstr "SDR (HDR10 needs Direct3D 12; restart the game)"
+
+msgid "SDR (HDR désactivé dans Windows pour cet écran)"
+msgstr "SDR (HDR is off in Windows for this display)"
+
+msgid "SDR (HDR10 refusé par l'écran ou le pilote)"
+msgstr "SDR (HDR10 refused by the display or the driver)"
+
+msgid "SDR (HDR10 indisponible)"
+msgstr "SDR (HDR10 unavailable)"
 
 msgid "Choisissez de nouveau le jeu de ROM avec Parcourir."
 msgstr "Choose the ROM set again with Browse."
@@ -486,12 +498,7 @@ msgid ""
 "Borne 2,2 à 2,6 : les couleurs du jeu comme sur l'écran à tube de la borne,\n"
 "plus profondes et moins délavées. Conseillé : 2,4 (réglage par défaut).\n"
 "PC : les mêmes couleurs avec la courbe d'un écran de PC, plus claires."
-msgstr ""
-"Cabinet 2.2 to 2.6: the game's colours as on the cabinet's tube screen,
-"
-"deeper and less washed out. Recommended: 2.4 (the default).
-"
-"PC: the same colours through a PC screen's curve, lighter."
+msgstr "Cabinet 2.2 to 2.6: the game's colours as on the cabinet's tube screendeeper and less washed out. Recommended: 2.4 (the default)PC: the same colours through a PC screen's curve, lighter."
 
 msgid "Saturation des couleurs (redémarrer le jeu)"
 msgstr "Colour saturation (restart the game)"
@@ -501,6 +508,19 @@ msgstr "100 %% (original)"
 
 msgid "Plus de 100 %% : des couleurs plus vives. 100 %% : les couleurs du jeu telles quelles."
 msgstr "Above 100 %%: livelier colours. 100 %%: the game's colours as they are."
+
+msgid "Affichage HDR10"
+msgstr "HDR10 output"
+
+msgid "Sortie actuelle : %s"
+msgstr "Current output: %s"
+
+msgid ""
+"Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\n"
+"S'applique tout de suite ; le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."
+msgstr ""
+"For a display set to HDR in Windows (Hardware renderer). The game uses Direct3D 12 when the API is automatic.\n"
+"Applies at once; the game menu shows at the bottom right whether the picture is HDR10 or SDR."
 
 msgid "Personnalisé"
 msgstr "Custom"
@@ -749,6 +769,18 @@ msgstr "Music"
 msgid "Effets"
 msgstr "Effects"
 
+msgid "Arcade"
+msgstr "Arcade"
+
+msgid "Saturn / Windows (CD)"
+msgstr "Saturn / Windows (CD)"
+
+msgid "Dreamcast"
+msgstr "Dreamcast"
+
+msgid "Version de la musique"
+msgstr "Music version"
+
 msgid ""
 "L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n"
 "100 %% et 100 %% : le mélange de la carte son de la borne."
@@ -784,20 +816,7 @@ msgid "VRR, 57,52 images/s, chacune tenue 17,38 ms%s"
 msgstr "VRR, 57.52 frames/s, each held 17.38 ms%s"
 
 # Plus utilisés (no longer used):
-#~ msgid "PC (origine)"
+#~ msgid "Affichage HDR10 (redémarrer le jeu)"
 #~ msgid ""
-#~ "PC : les couleurs du jeu comme avant (image d'origine).\n"
-#~ "Borne 2,2 à 2,6 : les mêmes couleurs comme sur un écran de borne d'arcade,\n"
-#~ "plus profondes et moins délavées. Conseillé : 2,4."
-
-msgid "Version de la musique"
-msgstr "Music version"
-
-msgid "Arcade"
-msgstr "Arcade"
-
-msgid "Saturn / Windows (CD)"
-msgstr "Saturn / Windows (CD)"
-
-msgid "Dreamcast"
-msgstr "Dreamcast"
+#~ "Pour un écran réglé en HDR dans Windows (rendu Matériel, Direct3D 12).\n"
+#~ "Le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."

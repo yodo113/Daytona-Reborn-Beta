@@ -147,8 +147,20 @@ msgstr "سباق جديد"
 msgid "SOLO   /   JEU LIBRE"
 msgstr "فردي   /   لعب مجاني"
 
-msgid "SDR   /   %d × %d"
-msgstr "SDR   /   %d × %d"
+msgid "%s   /   %d × %d"
+msgstr "%s   /   %d × %d"
+
+msgid "SDR (HDR10 : Direct3D 12 requis, redémarrer le jeu)"
+msgstr "SDR (يتطلب HDR10 واجهة Direct3D 12؛ أعد تشغيل اللعبة)"
+
+msgid "SDR (HDR désactivé dans Windows pour cet écran)"
+msgstr "SDR (HDR معطّل في Windows لهذه الشاشة)"
+
+msgid "SDR (HDR10 refusé par l'écran ou le pilote)"
+msgstr "SDR (رفضت الشاشة أو برنامج التشغيل HDR10)"
+
+msgid "SDR (HDR10 indisponible)"
+msgstr "SDR (HDR10 غير متاح)"
 
 msgid "Choisissez de nouveau le jeu de ROM avec Parcourir."
 msgstr "اختر مجموعة ROM مجددا من زر استعراض."
@@ -500,6 +512,19 @@ msgstr "100 %% (أصلي)"
 msgid "Plus de 100 %% : des couleurs plus vives. 100 %% : les couleurs du jeu telles quelles."
 msgstr "فوق 100 %% تصبح الألوان أكثر حيوية. عند 100 %% تبقى ألوان اللعبة الأصلية."
 
+msgid "Affichage HDR10"
+msgstr "إخراج HDR10"
+
+msgid "Sortie actuelle : %s"
+msgstr "الإخراج الحالي: %s"
+
+msgid ""
+"Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\n"
+"S'applique tout de suite ; le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."
+msgstr ""
+"لشاشة مضبوطة على HDR في Windows (العرض بالعتاد). تستخدم اللعبة Direct3D 12 عندما تكون الواجهة تلقائية.\n"
+"يُطبَّق فورًا؛ وتبيّن قائمة اللعبة أسفل اليمين ما إذا كانت الصورة HDR10 أو SDR."
+
 msgid "Personnalisé"
 msgstr "مخصص"
 
@@ -747,6 +772,18 @@ msgstr "الموسيقى"
 msgid "Effets"
 msgstr "المؤثرات"
 
+msgid "Arcade"
+msgstr "الأركيد"
+
+msgid "Saturn / Windows (CD)"
+msgstr "ساتورن / ويندوز (قرص CD)"
+
+msgid "Dreamcast"
+msgstr "دريم كاست"
+
+msgid "Version de la musique"
+msgstr "إصدار الموسيقى"
+
 msgid ""
 "L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n"
 "100 %% et 100 %% : le mélange de la carte son de la borne."
@@ -782,24 +819,7 @@ msgid "VRR, 57,52 images/s, chacune tenue 17,38 ms%s"
 msgstr "VRR، 57.52 إطارا في الثانية، مدة الإطار 17.38 ms%s"
 
 # Plus utilisés (no longer used):
+#~ msgid "Affichage HDR10 (redémarrer le jeu)"
 #~ msgid ""
-#~ "Images intermédiaires entre celles du jeu. Demande le rendu Matériel et le double\n"
-#~ "tampon. Des voitures adverses peuvent encore trembler ou se dédoubler.\n"
-#~ "Pris en compte au prochain lancement du jeu."
-#~ msgid "PC (origine)"
-#~ msgid ""
-#~ "PC : les couleurs du jeu comme avant (image d'origine).\n"
-#~ "Borne 2,2 à 2,6 : les mêmes couleurs comme sur un écran de borne d'arcade,\n"
-#~ "plus profondes et moins délavées. Conseillé : 2,4."
-
-msgid "Version de la musique"
-msgstr "إصدار الموسيقى"
-
-msgid "Arcade"
-msgstr "الأركيد"
-
-msgid "Saturn / Windows (CD)"
-msgstr "ساتورن / ويندوز (قرص CD)"
-
-msgid "Dreamcast"
-msgstr "دريم كاست"
+#~ "Pour un écran réglé en HDR dans Windows (rendu Matériel, Direct3D 12).\n"
+#~ "Le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."

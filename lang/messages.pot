@@ -148,7 +148,19 @@ msgstr ""
 msgid "SOLO   /   JEU LIBRE"
 msgstr ""
 
-msgid "SDR   /   %d × %d"
+msgid "%s   /   %d × %d"
+msgstr ""
+
+msgid "SDR (HDR10 : Direct3D 12 requis, redémarrer le jeu)"
+msgstr ""
+
+msgid "SDR (HDR désactivé dans Windows pour cet écran)"
+msgstr ""
+
+msgid "SDR (HDR10 refusé par l'écran ou le pilote)"
+msgstr ""
+
+msgid "SDR (HDR10 indisponible)"
 msgstr ""
 
 msgid "Choisissez de nouveau le jeu de ROM avec Parcourir."
@@ -452,6 +464,17 @@ msgstr ""
 msgid "Plus de 100 %% : des couleurs plus vives. 100 %% : les couleurs du jeu telles quelles."
 msgstr ""
 
+msgid "Affichage HDR10"
+msgstr ""
+
+msgid "Sortie actuelle : %s"
+msgstr ""
+
+msgid ""
+"Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\n"
+"S'applique tout de suite ; le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."
+msgstr ""
+
 msgid "Personnalisé"
 msgstr ""
 
@@ -667,6 +690,18 @@ msgstr ""
 msgid "Effets"
 msgstr ""
 
+msgid "Arcade"
+msgstr ""
+
+msgid "Saturn / Windows (CD)"
+msgstr ""
+
+msgid "Dreamcast"
+msgstr ""
+
+msgid "Version de la musique"
+msgstr ""
+
 msgid ""
 "L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n"
 "100 %% et 100 %% : le mélange de la carte son de la borne."
@@ -697,16 +732,4 @@ msgid "calé, %.2f images/s, une image %s%s%s"
 msgstr ""
 
 msgid "VRR, 57,52 images/s, chacune tenue 17,38 ms%s"
-msgstr ""
-
-msgid "Version de la musique"
-msgstr ""
-
-msgid "Arcade"
-msgstr ""
-
-msgid "Saturn / Windows (CD)"
-msgstr ""
-
-msgid "Dreamcast"
 msgstr ""

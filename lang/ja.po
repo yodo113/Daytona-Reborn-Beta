@@ -147,8 +147,20 @@ msgstr "新しいレース"
 msgid "SOLO   /   JEU LIBRE"
 msgstr "ソロ   /   フリープレイ"
 
-msgid "SDR   /   %d × %d"
-msgstr "SDR   /   %d × %d"
+msgid "%s   /   %d × %d"
+msgstr "%s   /   %d × %d"
+
+msgid "SDR (HDR10 : Direct3D 12 requis, redémarrer le jeu)"
+msgstr "SDR（HDR10 には Direct3D 12 が必要。ゲームを再起動してください）"
+
+msgid "SDR (HDR désactivé dans Windows pour cet écran)"
+msgstr "SDR（Windows でこのディスプレイの HDR がオフ）"
+
+msgid "SDR (HDR10 refusé par l'écran ou le pilote)"
+msgstr "SDR（ディスプレイまたはドライバーが HDR10 を拒否）"
+
+msgid "SDR (HDR10 indisponible)"
+msgstr "SDR（HDR10 は使用できません）"
 
 msgid "Choisissez de nouveau le jeu de ROM avec Parcourir."
 msgstr "「参照」からROMセットを選び直してください。"
@@ -500,6 +512,19 @@ msgstr "100 %%（オリジナル）"
 msgid "Plus de 100 %% : des couleurs plus vives. 100 %% : les couleurs du jeu telles quelles."
 msgstr "100 %%を超えると色が鮮やかになり、100 %%では元の色合いになります。"
 
+msgid "Affichage HDR10"
+msgstr "HDR10 出力"
+
+msgid "Sortie actuelle : %s"
+msgstr "現在の出力：%s"
+
+msgid ""
+"Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\n"
+"S'applique tout de suite ; le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."
+msgstr ""
+"Windows で HDR に設定したディスプレイ向け（ハードウェア描画）。API が自動のときは Direct3D 12 を使用します。\n"
+"すぐに反映されます。ゲームメニューの右下に、映像が HDR10 か SDR かを表示します。"
+
 msgid "Personnalisé"
 msgstr "カスタム"
 
@@ -747,6 +772,18 @@ msgstr "音楽"
 msgid "Effets"
 msgstr "効果音"
 
+msgid "Arcade"
+msgstr "アーケード"
+
+msgid "Saturn / Windows (CD)"
+msgstr "セガサターン / Windows（CD）"
+
+msgid "Dreamcast"
+msgstr "ドリームキャスト"
+
+msgid "Version de la musique"
+msgstr "音楽のバージョン"
+
 msgid ""
 "L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n"
 "100 %% et 100 %% : le mélange de la carte son de la borne."
@@ -782,24 +819,7 @@ msgid "VRR, 57,52 images/s, chacune tenue 17,38 ms%s"
 msgstr "VRR、57.52フレーム/秒、各フレーム17.38 ms%s"
 
 # Plus utilisés (no longer used):
+#~ msgid "Affichage HDR10 (redémarrer le jeu)"
 #~ msgid ""
-#~ "Images intermédiaires entre celles du jeu. Demande le rendu Matériel et le double\n"
-#~ "tampon. Des voitures adverses peuvent encore trembler ou se dédoubler.\n"
-#~ "Pris en compte au prochain lancement du jeu."
-#~ msgid "PC (origine)"
-#~ msgid ""
-#~ "PC : les couleurs du jeu comme avant (image d'origine).\n"
-#~ "Borne 2,2 à 2,6 : les mêmes couleurs comme sur un écran de borne d'arcade,\n"
-#~ "plus profondes et moins délavées. Conseillé : 2,4."
-
-msgid "Version de la musique"
-msgstr "音楽のバージョン"
-
-msgid "Arcade"
-msgstr "アーケード"
-
-msgid "Saturn / Windows (CD)"
-msgstr "セガサターン / Windows（CD）"
-
-msgid "Dreamcast"
-msgstr "ドリームキャスト"
+#~ "Pour un écran réglé en HDR dans Windows (rendu Matériel, Direct3D 12).\n"
+#~ "Le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."

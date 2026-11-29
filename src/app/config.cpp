@@ -49,6 +49,7 @@ void Config::read(std::istream &f) {
         else if (k == "interpolate") interpolate = v == "1";
         else if (k == "cars_near_model") cars_near_model = v == "1";
         else if (k == "sun_shadows") sun_shadows = v == "1";
+        else if (k == "hdr10") hdr10 = v == "1";
         else if (k == "sky_light") sky_light = v == "1";
         else if (k == "sun_height") {
             const int value = std::atoi(v.c_str());
@@ -141,6 +142,7 @@ void Config::write(std::ostream &f) const {
     f << "interpolate=" << (interpolate ? 1 : 0) << "\n";
     f << "cars_near_model=" << (cars_near_model ? 1 : 0) << "\n";
     f << "sun_shadows=" << (sun_shadows ? 1 : 0) << "\n";
+    f << "hdr10=" << (hdr10 ? 1 : 0) << "\n";
     f << "sun_height=" << sun_height << "\n";
     f << "sky_light=" << (sky_light ? 1 : 0) << "\n";
     f << "display_gamma=" << display_gamma << "\n";

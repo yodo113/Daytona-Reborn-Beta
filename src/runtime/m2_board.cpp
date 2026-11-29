@@ -246,6 +246,35 @@ void M2Board::irq_update() {
         }
 }
 
+void M2Board::load_canyon_fixed_scenery() {
+    static const bool enabled = [] {
+        const char *setting = std::getenv("M2_CANYON_FIXED_DXR");
+        return std::strcmp(M2_ROMSET, "daytona") == 0 &&
+               (!setting || std::strcmp(setting, "0") != 0);
+    }();
+    if (!enabled) return;
+
+    // Revision A. The routine at 0x17a80 indexes this table with the 16x16
+    // cells. Decode the complete table once, before the visible selection.
+    const uint32_t table = read_byte(0x501460) == 2 ? read_dword(0x501420) : 0;
+    if (table == fixed_scenery_table_) return;
+    fixed_scenery_table_ = table;
+    std::vector<Geo::SceneryObject> objects;
+    constexpr uint32_t first = 0x0283fbb4, end = 0x0284f4ec;
+    if (table >= 0x02000000 && table <= 0x04000000 - 256 * 4 && !(table & 3)) {
+        for (uint32_t cell = 0; cell < 256; ++cell) {
+            uint32_t list = read_dword(table + 4 * cell);
+            for (; list >= first && list <= end - 16 && !(list & 3); list += 16) {
+                const uint32_t oba = read_dword(list);
+                if (!oba) break;
+                if ((oba & 0x01800000) == 0x00800000)
+                    objects.push_back({oba, read_dword(list + 4), read_dword(list + 8)});
+            }
+        }
+    }
+    geo_->set_fixed_scenery(std::move(objects));
+}
+
 void M2Board::vblank_start() {
     // 60 Hz mode or an even frame: the geometrizer starts a new frame
     if ((videocontrol_ & 1) == 0 || (frame_ & 1) == 0) {
@@ -262,6 +291,7 @@ void M2Board::vblank_start() {
         if (geo_->overlay_role_probe().active())
             geo_->overlay_role_probe().begin_parse(frame_);
         geo_->set_tick(frame_);
+        load_canyon_fixed_scenery();
         geo_->parse(tgp_.geo_read_start());
         video_->frame_start();
     }

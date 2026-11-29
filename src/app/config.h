@@ -48,6 +48,8 @@ struct Config {
     bool scenery_3d = false;   // fir trees in volume, filled stands, Dinosaur Canyon piers (next start)
     bool interpolate = false;  // pose smoothing between game frames, as --interpolate-poses (next start)
     bool cars_near_model = false; // every opponent drawn with its near model (next start)
+    // HDR10 output (Direct3D 12, a display set to HDR in Windows), as --hdr10 (next start)
+    bool hdr10 = false;
     bool sun_shadows = false;  // ray-traced sun shadows (Direct3D 12, ray tracing tier 1.1; next start)
     bool sky_light = false;    // with the shadows: the sky's light, hidden under and between things (next start)
     int sun_height = 0;        // the shadows' sun above the horizon, degrees (10..80); 0 = the game's own

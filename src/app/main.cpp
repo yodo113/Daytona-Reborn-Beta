@@ -1,3 +1,5 @@
+#include "choix.h"
+#include "rua.h"
 // daytona: the recompiled game with its launcher, in one window. SDL3 for the
 // window, input and GPU (SDL_GPU: Vulkan or Direct3D 12 on Windows, Vulkan
 // on Linux, Metal on macOS); Dear ImGui for the launcher. The game runs on
@@ -37,6 +39,11 @@
 #include "app/link_socket.h"
 #include "app/gpu/dxr_scene.h"
 #include "app/gpu/gpu_renderer.h"
+#ifdef M2_RAY_TRACING
+#include <future>
+#include <SDL3/SDL.h>
+#include "app/gpu/vehicle_window_light.h"
+#endif
 #include "app/launcher.h"
 #include "app/i18n.h"
 #include "app/native_audio.h"
@@ -449,6 +456,7 @@ int main(int argc, char **argv) {
     open_log();
     app::Config cfg;
     cfg.load();
+    rua::load_choice(std::filesystem::u8path(app::Config::pref_dir()));
     app::i18n::set(cfg.language.empty() ? app::i18n::system_default() : cfg.language); // before the fonts
     app::i18n::translate = &app::i18n::tr; // controls and force feedback labels
     app::i18n::translate_logical = &app::i18n::logical; // pacing status, formatted in the launcher
@@ -604,6 +612,8 @@ int main(int argc, char **argv) {
     }
 
 #ifndef M2_MOBILE
+    // The launcher's "Affichage HDR10" (hdr10=1), as --hdr10; captures stay SDR.
+    if (cfg.hdr10 && !raster_capture && !capture_home) hdr10 = true;
     if (raster_capture && (cfg.renderer != "hardware" || !start_solo || !max_frames ||
                            hdr10 || capture_home || hardware_trace_path || present_trace_path)) {
         std::fprintf(stderr, "daytona: raster capture requires hardware, SDR and a bounded solo race\n");
@@ -702,10 +712,27 @@ int main(int argc, char **argv) {
     cfg.fullscreen = true;
 #endif
     if (!cfg.gpu.empty()) SDL_SetHint(SDL_HINT_GPU_DRIVER, cfg.gpu.c_str());
+#if !defined(M2_MOBILE) && defined(_WIN32)
+    if (hdr10 && cfg.gpu.empty()) SDL_SetHint(SDL_HINT_GPU_DRIVER, "direct3d12");
+#endif
     if (cfg.legacy_logitech_wheels) { // before the joysticks start: SDL reads it when it finds the devices
         SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_LG4FF, "0");
         std::fprintf(stderr, "daytona: Logitech wheels through the system's driver\n");
     }
+#if !defined(M2_MOBILE) && defined(_WIN32)
+    // M2_JOYSTICK_DIRECTINPUT=0 (option, 28/11): no DirectInput devices. After
+    // any device change (a wireless pad waking, a USB headset), SDL lists every
+    // DirectInput device again on the main thread: a 142 ms frame at Expert
+    // (PRECHAUFFAGE.md). XInput pads and the Logitech wheels through SDL's own
+    // driver (the default, not the legacy option) stay; other DirectInput-only
+    // wheels and their force feedback do not.
+    if (const char *v = std::getenv("M2_JOYSTICK_DIRECTINPUT"); v && v[0] == '0') {
+        if (cfg.legacy_logitech_wheels)
+            std::fprintf(stderr, "daytona: M2_JOYSTICK_DIRECTINPUT=0 ignored: the legacy Logitech wheels need DirectInput\n");
+        else
+            SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, "0");
+    }
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail("SDL_Init");
     if (!SDL_InitSubSystem(SDL_INIT_HAPTIC)) std::fprintf(stderr, "daytona: no force feedback (%s)\n", SDL_GetError());
     Audio audio;
@@ -747,7 +774,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < SDL_GetNumGPUDrivers(); ++i)
         SDL_Log("GPU backend: %s", SDL_GetGPUDriver(i));
     SDL_GPUDevice *dev = app::create_gpu_device();
-    if (!dev && !cfg.gpu.empty()) {
+    if (!dev && (!cfg.gpu.empty() || SDL_GetHint(SDL_HINT_GPU_DRIVER))) {
         // The chosen API is not available here (Vulkan on a Mac without MoltenVK): use the automatic choice.
         std::fprintf(stderr, "daytona: %s; falling back to automatic\n", SDL_GetError());
         SDL_ResetHint(SDL_HINT_GPU_DRIVER);
@@ -793,8 +820,12 @@ int main(int argc, char **argv) {
     if (display_adjusted)
         std::printf("daytona: display curve gamma %.2f (0 = sRGB), saturation %.2f (%s)\n", display_gamma,
                     display_saturation, sdr_curve_ready ? "SDR pass ready" : "SDR pass unavailable; HDR10 only");
-    const bool follow_hdr = hdr10 && !capture_home && gpu_driver &&
-                            std::strcmp(gpu_driver, "direct3d12") == 0;
+    // HDR10 follows the launcher's box while the game runs (Direct3D 12 only).
+    const bool hdr_capable = !capture_home && !raster_capture && gpu_driver &&
+                             std::strcmp(gpu_driver, "direct3d12") == 0;
+    bool follow_hdr = hdr10 && hdr_capable;
+    bool hdr_cfg_seen = cfg.hdr10;
+    std::string hdr_reason = hdr10 && !hdr_capable ? "needs Direct3D 12" : "";
     auto update_hdr_output = [&](const char *event, bool window_hdr_changed = false) {
         const SDL_DisplayID display = SDL_GetDisplayForWindow(window);
         const SDL_PropertiesID props = display ? SDL_GetDisplayProperties(display) : 0;
@@ -822,7 +853,8 @@ int main(int argc, char **argv) {
 #endif
         const bool supported = follow_hdr && SDL_WindowSupportsGPUSwapchainComposition(
             dev, window, SDL_GPU_SWAPCHAINCOMPOSITION_HDR10_ST2084);
-        const auto choice = app::choose_hdr10(true, supported, display_hdr, gpu_driver);
+        const auto choice = app::choose_hdr10(follow_hdr, supported, display_hdr, gpu_driver);
+        hdr_reason = hdr10 && !hdr_capable ? "needs Direct3D 12" : choice.reason;
         const bool want_hdr = choice.composition == app::Hdr10Composition::Hdr10St2084;
         if (want_hdr && !hdr_active && !hdr_present.init()) {
             SDL_Log("HDR10 compose setup failed, using SDR: %s", SDL_GetError());
@@ -848,16 +880,19 @@ int main(int argc, char **argv) {
         }
         const char *name = display ? SDL_GetDisplayName(display) : nullptr;
         const auto format = SDL_GetGPUSwapchainTextureFormat(dev, window);
-        std::printf("daytona: %s, display %s id %u, display HDR %s, active output %s, "
+        std::printf("daytona: %s, display %s id %u, display HDR %s, active output %s (%s), "
                     "swapchain SDL_GPUTextureFormat=%u%s, HDR state source %s\n",
                     event, name ? name : "unknown", static_cast<unsigned>(display),
-                    display_hdr ? "on" : "off", hdr_active ? "HDR10_ST2084" : "SDR",
+                    display_hdr ? "on" : "off", hdr_active ? "HDR10_ST2084" : "SDR", hdr_reason.c_str(),
                     static_cast<unsigned>(format),
                     format == app::Hdr10Present::output_format ? " (R10G10B10A2_UNORM)" : "",
                     hdr_source);
         return true;
     };
-    if (hdr10 && !capture_home) {
+    if (hdr10 && !capture_home && !hdr_capable)
+        std::printf("daytona: HDR10 requested, but the GPU driver is %s: SDR (Direct3D 12 needed)\n",
+                    gpu_driver ? gpu_driver : "unknown");
+    if (hdr10 && hdr_capable) {
         SDL_SyncWindow(window);
         if (!update_hdr_output("HDR10 startup")) return fail("restore SDR swapchain");
         std::printf("daytona: HDR10 paper white %.5g cd/m2\n", paper_white);
@@ -945,6 +980,10 @@ int main(int argc, char **argv) {
     float dxr_sun_size = 0.53f;
     // light shafts: sunlit air between shadows (M2_DXR_SHAFTS strength, 0 = off,
     // M2_DXR_SHAFT_DIST how far the eye ray is marched, camera units)
+    static const bool shelter_air = [] {
+        const char *mode = std::getenv("M2_CANYON_PHYSICAL_AIR");
+        return !mode || std::strcmp(mode, "shelter") == 0;
+    }();
     float dxr_shafts = 0.2f, dxr_shaft_dist = 60.0f; // with the shadows; 0.8, then 0.4 until 24/11: a veil that moved with the car; weighted by the angle to the sun
     int dxr_sun_height = cfg.sun_height; // degrees, 0 = the game's own (M2_DXR_SUN_HEIGHT overrides)
     bool dxr_sun_fixed = false;
@@ -973,6 +1012,19 @@ int main(int argc, char **argv) {
                 dxr_sun_fixed = std::sscanf(v, "%f,%f,%f", &dxr_sun_override[0], &dxr_sun_override[1],
                                             &dxr_sun_override[2]) == 3;
             std::printf("daytona: DXR scene on (ray tracing tier 1.1), shadows %s\n", dxr_shadows ? "on" : "off");
+            // The driver's ray-tracing start-up, paid here while loading rather
+            // than at the first 3D frame (a ~70 ms freeze at the start, GELS.md
+            // 27/11). M2_DXR_WARMUP=0 leaves it to the first frame (comparisons).
+            const char *warm_env = std::getenv("M2_DXR_WARMUP");
+            if (!(warm_env && warm_env[0] == '0')) {
+                const double warm_ms = dxr_scene.warm_up();
+                std::printf("daytona: DXR warm-up %.1f ms\n", warm_ms);
+                if (const char *path = std::getenv("M2_DXR_SCENE_REPORT"); path && *path)
+                    if (std::FILE *f = std::fopen(path, "a")) {
+                        std::fprintf(f, "daytona: DXR warm-up %.1f ms\n", warm_ms);
+                        std::fclose(f);
+                    }
+            }
         } else {
             std::fprintf(stderr, "daytona: DXR scene unavailable: %s\n", dxr_scene.error().c_str());
         }
@@ -1135,6 +1187,7 @@ int main(int argc, char **argv) {
             return false;
         }
         const auto accepted = game->request_race(request);
+        rua::beginner = request.course == rt::RaceCourse::Beginner;
         if (accepted != rt::RaceStartResult::Accepted) {
             // No accepted PC session: the diagnostic launcher must not resume
             // this fresh game either. Close audio before discarding its owner.
@@ -1258,7 +1311,43 @@ int main(int argc, char **argv) {
         bool hdr_window_changed = false;
 #endif
         SDL_Event e;
+#ifndef M2_MOBILE
+        // Diagnostic: M2_INPUT_STALL_LOG=FILE logs each event pump longer than
+        // M2_INPUT_STALL_MS (20) and the controllers added or removed, to find
+        // what makes SDL list the devices again in a race (28/11, 142 ms).
+        static std::FILE *stall_log = [] {
+            const char *p = std::getenv("M2_INPUT_STALL_LOG");
+            std::FILE *f = p && *p ? std::fopen(p, "a") : nullptr;
+            if (f) std::fprintf(f, "# daytona start, ticks_ms=%llu\n", (unsigned long long)SDL_GetTicks());
+            return f;
+        }();
+        static const double stall_ms = [] {
+            const char *v = std::getenv("M2_INPUT_STALL_MS");
+            return v && *v ? std::atof(v) : 20.0;
+        }();
+        if (stall_log) {
+            const Uint64 t0 = SDL_GetPerformanceCounter();
+            SDL_PumpEvents();
+            const double ms = double(SDL_GetPerformanceCounter() - t0) * 1000.0 / double(SDL_GetPerformanceFrequency());
+            if (ms >= stall_ms) {
+                std::fprintf(stall_log, "%llu ms: pump %.1f ms (game frame %llu)\n", (unsigned long long)SDL_GetTicks(), ms,
+                             game ? (unsigned long long)game->board().frame() : 0ull);
+                std::fflush(stall_log);
+            }
+        }
+#endif
         while (SDL_PollEvent(&e)) {
+#ifndef M2_MOBILE
+            if (stall_log && (e.type == SDL_EVENT_JOYSTICK_ADDED || e.type == SDL_EVENT_JOYSTICK_REMOVED ||
+                              e.type == SDL_EVENT_GAMEPAD_ADDED || e.type == SDL_EVENT_GAMEPAD_REMOVED)) {
+                const bool added = e.type == SDL_EVENT_JOYSTICK_ADDED || e.type == SDL_EVENT_GAMEPAD_ADDED;
+                const char *name = SDL_GetJoystickNameForID(e.jdevice.which);
+                std::fprintf(stall_log, "%llu ms: %s %s %u \"%s\"\n", (unsigned long long)SDL_GetTicks(),
+                             e.type == SDL_EVENT_GAMEPAD_ADDED || e.type == SDL_EVENT_GAMEPAD_REMOVED ? "gamepad" : "joystick",
+                             added ? "added" : "removed", unsigned(e.jdevice.which), name ? name : "?");
+                std::fflush(stall_log);
+            }
+#endif
 #ifndef M2_MOBILE
             if (follow_hdr && (e.type == SDL_EVENT_WINDOW_DISPLAY_CHANGED ||
                                e.type == SDL_EVENT_WINDOW_HDR_STATE_CHANGED) &&
@@ -1330,6 +1419,24 @@ int main(int argc, char **argv) {
             capture_status = 1;
             break;
         }
+#endif
+#ifndef M2_MOBILE
+        if (cfg.hdr10 != hdr_cfg_seen) {
+            hdr_cfg_seen = cfg.hdr10;
+            if (!capture_home && !raster_capture) {
+                hdr10 = cfg.hdr10;
+                follow_hdr = hdr10 && hdr_capable;
+                if (hdr_capable) {
+                    if (!update_hdr_output(hdr10 ? "HDR10 turned on" : "HDR10 turned off")) {
+                        running = false;
+                        std::fprintf(stderr, "daytona: could not restore the SDR swapchain\n");
+                    }
+                } else {
+                    hdr_reason = hdr10 ? "needs Direct3D 12" : "";
+                }
+            }
+        }
+        launcher.set_hdr_status(app::hdr10_status_text(hdr_active, hdr10, hdr_reason));
 #endif
 #ifdef M2_MOBILE
         if (in_launcher) touch.clear();
@@ -1429,7 +1536,8 @@ int main(int argc, char **argv) {
                                       cfg.renderer == "hardware" && gpu.ok();
             game->board().track_shaft_route(track_shafts);
 #endif
-            for (int frames = pacer.frames(now); frames > 0; --frames) {
+            const int due = pacer.frames(now);
+            for (int frames = due; frames > 0; --frames) {
                 rt::Inputs inputs = cfg.controls.sample(SDL_GetKeyboardState(nullptr), devices);
 #ifndef M2_MOBILE
                 if (solo) inputs = {}; // the runtime owns native startup inputs
@@ -1662,6 +1770,9 @@ int main(int argc, char **argv) {
             pose_polys = game->board().present_pose_scene(uint64_t(std::max(pose_sample_ns, 0.0)), 0);
             if (!pose_polys) ++pose_fallbacks; // the game's own latest tick instead
         }
+        const auto poster_ns = SDL_GetTicksNS();
+        constexpr uint64_t poster_period_ns = 960000000ull;
+        rua::phase = unsigned((poster_ns % poster_period_ns) * 96 / poster_period_ns);
         const bool hardware_rasterized = hardware && (new_frame || pose_polys || last_render_was_pose);
 #else
         const bool hardware_rasterized = hardware && new_frame;
@@ -1717,8 +1828,61 @@ int main(int argc, char **argv) {
                 // the DXR pass must run after it and before what reads it.
                 SDL_GPUCommandBuffer *frame_cmd = dxr_shadows ? SDL_AcquireGPUCommandBuffer(dev) : nullptr;
                 gpu.set_shadow_casters(&game->board().shadow_casters(pose_polys != nullptr)); // behind the camera
+                const auto &fixed_scenery = game->board().fixed_scenery();
+                const bool use_fixed = dxr_shadows && fixed_scenery.camera_valid &&
+                                      !fixed_scenery.faces.empty() && (!pose_polys || fixed_scenery.presented_valid);
+                gpu.set_fixed_scenery(use_fixed ? &fixed_scenery : nullptr, pose_polys != nullptr);
+                const auto &render_view = pose_polys && fixed_scenery.presented_valid ?
+                                          fixed_scenery.presented_view : fixed_scenery.world_to_view;
+                auto light = dxr_sun_fixed ? dxr_sun_override : game->board().light();
+                if (use_fixed && pose_polys && fixed_scenery.presented_valid &&
+                    fixed_scenery.camera_valid && !dxr_sun_fixed) {
+                    const auto &native = fixed_scenery.world_to_view;
+                    const auto direction = light;
+                    light = {0, 0, 0};
+                    for (int col = 0; col < 3; ++col) {
+                        const int i = 3 * col;
+                        const float world = native[i] * direction[0] + native[i+1] * direction[1] + native[i+2] * direction[2];
+                        for (int row = 0; row < 3; ++row) light[row] += render_view[i+row] * world;
+                    }
+                }
+                if (dxr_sun_height > 0) {
+                    // the game's direction, another height: keep the horizontal
+                    // part, set the angle above it. Up is taken as the camera's y
+                    // (a level camera; banked turns tilt it a little).
+                    const float h = std::hypot(light[0], light[2]);
+                    if (h > 1e-6f) {
+                        const float e = float(dxr_sun_height) * 3.14159265f / 180.0f;
+                        light = {light[0] / h * std::cos(e), -std::sin(e), light[2] / h * std::cos(e)};
+                    }
+                }
+                gpu.set_surface_sun(light, dxr_sun_size);
+                const auto* lit_polys = pose_polys;
+#ifdef M2_RAY_TRACING
+                // Build from the player's own scenery off the presentation thread.
+                // A completed field can be used only with its original object list.
+                static std::future<local_sky::Field> pending_field;
+                static local_sky::Field field;
+                static std::vector<rt::GeoPoly> window_lit;
+                if (pending_field.valid() &&
+                    pending_field.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                    field = pending_field.get();
+                if (use_fixed && field.objects != fixed_scenery.objects && !pending_field.valid()) {
+                    const auto directory = std::filesystem::u8path(app::Config::pref_dir());
+                    pending_field = std::async(std::launch::async, [scenery = fixed_scenery, directory]() {
+                        local_sky::Field result;
+                        result.reset(scenery, directory);
+                        return result;
+                    });
+                }
+                if (use_fixed && field.objects == fixed_scenery.objects) {
+                    window_lit = pose_polys ? *pose_polys : game->board().video().gpu_polys();
+                    local_sky::illuminate(window_lit, render_view, field, true);
+                    lit_polys = &window_lit;
+                }
+#endif
                 if (!gpu.render(frame_cmd ? frame_cmd : cmd, raster_target, screen_w, H, game->board().video(),
-                                1, int(w * aa), int(h * aa), aa > 1, pose_polys)) {
+                                1, int(w * aa), int(h * aa), aa > 1, lit_polys)) {
                     if (frame_cmd) SDL_SubmitGPUCommandBuffer(frame_cmd);
                     SDL_SubmitGPUCommandBuffer(cmd);
                     return fail("native resolution render");
@@ -1750,20 +1914,14 @@ int main(int argc, char **argv) {
                         shade.tex0 = frame->tex0;
                         shade.tex1 = frame->tex1;
                         shade.tex_generation = frame->tex_generation;
+                        static const float bias_override = [] {
+                            const char *v = std::getenv("M2_DXR_BIAS");
+                            return v && *v ? float(std::atof(v)) : -1.0f;
+                        }();
+                        if (bias_override >= 0.0f) shade.bias = bias_override;
                         // towards the sun in the polygons' scaled camera space:
                         // the game's light vector is where the light goes (it
                         // points down, y -0.94 on Beginner), so the opposite
-                        auto light = dxr_sun_fixed ? dxr_sun_override : game->board().light();
-                        if (dxr_sun_height > 0) {
-                            // the game's direction, another height: keep the horizontal
-                            // part, set the angle above it. Up is taken as the camera's y
-                            // (a level camera; banked turns tilt it a little).
-                            const float h = std::hypot(light[0], light[2]);
-                            if (h > 1e-6f) {
-                                const float e = float(dxr_sun_height) * 3.14159265f / 180.0f;
-                                light = {light[0] / h * std::cos(e), -std::sin(e), light[2] / h * std::cos(e)};
-                            }
-                        }
                         const float sun[3] = {-light[0] * frame->focus[0], -light[1] * frame->focus[1], -light[2]};
                         const float length = std::sqrt(sun[0] * sun[0] + sun[1] * sun[1] + sun[2] * sun[2]);
                         if (length > 0) {
@@ -1800,11 +1958,39 @@ int main(int argc, char **argv) {
                                 }
                             shade.strength = dxr_strength;
                             shade.sky = dxr_sky;
+                            // M2_DXR_SKY_WALLS: the sky light's share on walls (0.35);
+                            // 0 keeps it whole, as before (27/11)
+                            static const float sky_walls = [] {
+                                const char *v = std::getenv("M2_DXR_SKY_WALLS");
+                                if (!v || !*v) return 0.35f;
+                                const float f = float(std::atof(v));
+                                return f <= 0.0f ? 1.0f : std::min(f, 1.0f);
+                            }();
+                            shade.sky_walls = sky_walls;
+                            // M2_DXR_SKY_WORLD=0 / M2_DXR_SUN_WORLD=0: the sky's rays, the
+                            // sun's disc rotated with the screen again, as before 28/11
+                            static const uint32_t stable = [] {
+                                const char *sky = std::getenv("M2_DXR_SKY_WORLD"), *sun = std::getenv("M2_DXR_SUN_WORLD");
+                                const char *normal = std::getenv("M2_DXR_NORMAL_OFFSET"); // 0: the sun ray leaves along the sun only
+                                return uint32_t((sky && sky[0] == '0') ? 0 : 1) | uint32_t((sun && sun[0] == '0') ? 0 : 2) |
+                                       uint32_t((normal && normal[0] == '0') ? 0 : 4);
+                            }();
+                            shade.stable = stable;
+                            // M2_DXR_MIN_START: the sun ray's least start (0.012 true units; 0 = as before 29/11)
+                            static const float min_start = [] {
+                                const char *v = std::getenv("M2_DXR_MIN_START");
+                                return v && *v ? std::max(float(std::atof(v)), 0.0f) : 0.012f;
+                            }();
+                            shade.min_start = min_start;
                             shade.sky_radius = dxr_sky_radius;
                             shade.sun_radius = dxr_sun_size * 0.5f * 3.14159265f / 180.0f;
                             shade.shaft = dxr_shafts;
                             shade.shaft_dist = dxr_shaft_dist;
-                            if (shade.shaft > 0.0f) {
+                            shade.physical_air = use_fixed && shelter_air ? 2u : 0u;
+                            shade.fixed_opaque_begin = gpu.fixed_opaque_begin();
+                            if (fixed_scenery.camera_valid)
+                                std::copy_n(render_view.begin() + 3, 3, shade.up);
+                            if (!shade.physical_air && shade.shaft > 0.0f) {
                                 const double steps = game->board().shaft_route(pose_polys != nullptr) * 12.0 / shade.shaft_dist;
                                 shade.shaft_phase = float(steps - std::floor(steps));
                             }
@@ -1891,6 +2077,7 @@ int main(int argc, char **argv) {
             ImGui::NewFrame();
 #ifndef M2_MOBILE
             if (draw_home) {
+                home_menu.set_hdr(hdr_active, hdr10, hdr_reason);
                 switch (home_menu.draw(pc_race, solo, home_message.c_str(), 1.f)) {
                 case app::HomeMenu::Play: begin_solo(home_menu.request()); break;
                 case app::HomeMenu::Resume: in_launcher = false; break;
@@ -2117,9 +2304,26 @@ int main(int argc, char **argv) {
                 return v ? std::strtoull(v, nullptr, 10) : 0ull;
             }();
             static unsigned long long capture_count = 0;
+            // M2_CAPTURE_GAME_FRAME=1: counted in game frames (the board's), not
+            // presented ones, so two replays capture the same moments (27/11).
+            static const bool capture_game_frame = [] {
+                const char *v = std::getenv("M2_CAPTURE_GAME_FRAME");
+                return v && v[0] == '1';
+            }();
+            static unsigned long long capture_last = ~0ull;
             bool submitted;
-            if (capture_every && capture_dir && *capture_dir && swap && shown && hardware_rasterized &&
-                ++capture_count >= capture_from && capture_count % capture_every == 0) {
+            bool capture_now = false;
+            if (capture_every && capture_dir && *capture_dir && swap && shown && hardware_rasterized) {
+                if (capture_game_frame) {
+                    capture_count = game->board().frame();
+                    capture_now = capture_count != capture_last && capture_count >= capture_from &&
+                                  capture_count % capture_every == 0;
+                    if (capture_now) capture_last = capture_count;
+                } else {
+                    capture_now = ++capture_count >= capture_from && capture_count % capture_every == 0;
+                }
+            }
+            if (capture_now) {
                 const bool native = raster_target && shown == raster_target;
                 char path[600];
                 std::snprintf(path, sizeof path, "%s/f%07llu.bmp", capture_dir, capture_count);

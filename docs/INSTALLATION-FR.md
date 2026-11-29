@@ -7,8 +7,7 @@ d'alphanu1, et y ajoute un menu PC, l'écran large, une distance d'affichage
 allongée et un décor en volume.
 
 **Aucune donnée du jeu n'est fournie.** Le jeu est reconstruit sur votre
-ordinateur, à partir de **votre propre copie** de la ROM. C'est pour cette
-raison qu'il n'y a pas d'exécutable à télécharger.
+ordinateur, à partir de **votre propre copie** de la ROM. Pour Windows x64, téléchargez **Daytona-Reborn-Setup-x64.exe** dans les pièces jointes de la bêta 0.13 sur GitHub. Ouvrez l’installateur et sélectionnez votre archive Revision A. La préparation initiale télécharge les outils nécessaires et construit le jeu. Gardez la fenêtre de préparation ouverte. À la fin, utilisez le raccourci **Daytona Reborn 0.13** sur le bureau. Les étapes ci-dessous permettent de construire manuellement la même version depuis les sources.
 
 ## Ce qu'il vous faut
 

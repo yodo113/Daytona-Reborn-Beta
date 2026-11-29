@@ -250,6 +250,19 @@ public:
     void set_tick(uint64_t tick) { tick_ = tick; }
     void set_mobile_key_trace(std::FILE *file) { mobile_key_trace_ = file; }
 
+    using SceneryObject = std::array<uint32_t, 3>; // object, texture points and headers
+    struct FixedScenery {
+        std::vector<SceneryObject> objects;
+        std::vector<RomObjectPrimitive> faces;
+        std::array<float, 12> world_to_view{};
+        std::array<float, 3> view_light{};
+        std::array<float, 12> presented_view{};
+        bool presented_valid = false;
+        bool camera_valid = false;
+    };
+    void set_fixed_scenery(std::vector<SceneryObject> objects);
+    const FixedScenery &fixed_scenery() const { return fixed_scenery_; }
+
     void enable_pose_presentation() {
         if (track_shaft_route_ && !pose_presentation_) discard_pose_history();
         pose_presentation_ = recalculate_facing_ = true;
@@ -435,6 +448,9 @@ private:
     uint32_t *buffer_;
     raster_state raster_;
     geo_state geo_;
+    FixedScenery fixed_scenery_;
+    bool decoding_fixed_scenery_ = false;
+    void decode_fixed_scenery(const geo_state &camera);
 
     GeoPtr buf(uint32_t i) { return GeoPtr{buffer_, 0x8000, i}; }
     bool check_culling(raster_state *raster, uint32_t attr, float min_z, float max_z);

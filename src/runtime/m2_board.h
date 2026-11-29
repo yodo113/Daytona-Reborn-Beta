@@ -128,6 +128,7 @@ public:
     }
     void discard_pose_history() { geo_->discard_pose_history(); }
     std::array<float, 3> light() const { return geo_->light(); } // Geo::light
+    const Geo::FixedScenery &fixed_scenery() const { return geo_->fixed_scenery(); }
     const std::vector<GeoPoly> *present_pose_scene(uint64_t now_ns, uint64_t delay_ns) {
         return geo_->present_pose_scene(now_ns, delay_ns);
     }
@@ -163,6 +164,8 @@ public:
 
 private:
     SceneryState scenery_;
+    uint32_t fixed_scenery_table_ = 0;
+    void load_canyon_fixed_scenery();
     enum Kind : uint8_t { Unmapped, Rom, Ram, Tex, Dev };
     struct Page {
         Kind kind = Unmapped;

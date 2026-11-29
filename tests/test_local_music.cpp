@@ -31,8 +31,8 @@ int main() {
     };
     check(app::music_slot(7) == 0 && app::music_slot(4) == 1 && app::music_slot(9) == 2, "circuit mapping");
     check(app::music_slot(8) == -1 && app::music_slot(1) == -1, "unmapped tracks default to Arcade");
-    check(std::string_view(app::music_paths(MusicVersion::Dreamcast, 0)[0]) == "dreamcast/adxb_055.wav" &&
-          std::string_view(app::music_paths(MusicVersion::Dreamcast, 1)[0]) == "dreamcast/adxb_063.wav" &&
+    check(std::string_view(app::music_paths(MusicVersion::Dreamcast, 0)[0]) == "dreamcast/adxb_063.wav" &&
+          std::string_view(app::music_paths(MusicVersion::Dreamcast, 1)[0]) == "dreamcast/adxb_055.wav" &&
           std::string_view(app::music_paths(MusicVersion::Dreamcast, 2)[0]) == "dreamcast/adxb_060.wav",
           "verified Dreamcast files");
 
@@ -44,8 +44,8 @@ int main() {
     const fs::path root = "local_music_test_" + std::to_string(SDL_GetTicksNS());
     fs::create_directories(root / "saturn");
     fs::create_directories(root / "windows");
-    const auto good = root / "windows/06-the-king-of-speed.wav";
-    const auto bad = root / "saturn/06-the-king-of-speed.wav";
+    const auto good = root / "windows/07-lets-go-away.wav";
+    const auto bad = root / "saturn/07-lets-go-away.wav";
     {
         std::ofstream invalid(bad, std::ios::binary);
         invalid << "invalid";

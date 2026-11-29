@@ -1,3 +1,4 @@
+#include "app/choix.h"
 #include "app/gpu/gpu_renderer.h"
 
 #include "app/gpu/m2_polygon_material.h"
@@ -11,11 +12,83 @@
 #include <limits>
 #include <numeric>
 
+#include "normales.h"
+#include "poster_bytecode.h"
+#include "app/rua.h"
+#include <cstdio>
+namespace {
+SDL_GPUBuffer *poster_buffer = nullptr;
+bool load_poster(SDL_GPUDevice *dev) {
+    const char *dir = SDL_GetBasePath();
+    if (!dir) return false;
+    size_t size = 0;
+    auto *bytes = SDL_LoadFile((std::string(dir) + "rua-96.bin").c_str(), &size);
+    if (!bytes || size != 96u*87381u*4u) { SDL_free(bytes); return false; }
+    SDL_GPUBufferCreateInfo bi{};
+    bi.usage = SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;
+    bi.size = static_cast<Uint32>(size);
+    poster_buffer = SDL_CreateGPUBuffer(dev,&bi);
+    SDL_GPUTransferBufferCreateInfo ti{};
+    ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    ti.size = bi.size;
+    auto *stage = SDL_CreateGPUTransferBuffer(dev,&ti);
+    void *mapped = stage ? SDL_MapGPUTransferBuffer(dev,stage,false) : nullptr;
+    bool ok = false;
+    if (mapped) {
+        std::memcpy(mapped,bytes,size);
+        SDL_UnmapGPUTransferBuffer(dev,stage);
+        auto *cmd = poster_buffer ? SDL_AcquireGPUCommandBuffer(dev) : nullptr;
+        if (cmd) {
+            auto *cp = SDL_BeginGPUCopyPass(cmd);
+            SDL_GPUTransferBufferLocation from{stage,0};
+            SDL_GPUBufferRegion to{poster_buffer,0,bi.size};
+            SDL_UploadToGPUBuffer(cp,&from,&to,false);
+            SDL_EndGPUCopyPass(cp);
+            ok = SDL_SubmitGPUCommandBuffer(cmd);
+        }
+    }
+    if (stage) SDL_ReleaseGPUTransferBuffer(dev,stage);
+    SDL_free(bytes);
+    return ok;
+}
+}
+static constexpr bool geometric_light(){return true;}
 namespace app {
 
 namespace {
 
 inline uint16_t le16(const uint8_t *base, uint32_t index) { return uint16_t(base[index * 2] | base[index * 2 + 1] << 8); }
+
+// The player's car: a keyed mobile part outside the opponents' slots
+// (MobileIdentity: body 0x7d68, glass 0x7d94, wheels 0x78b4, 0x810c...), on
+// Revision A. Its camera is no test: on Beginner the main one draws it.
+inline bool player_car(const rt::GeoPoly &poly) { return poly.mobile_key.part && !poly.mobile_key.slot; }
+inline bool road_decal(const rt::GeoPoly &poly) {
+    static const bool on = [] { const char *v = std::getenv("M2_DXR_DECALS"); return !(v && v[0] == '0'); }();
+    if (!on || poly.texheader[2] != 0x1a18 || poly.texheader[3] != 0x8f00) return false;
+    if (poly.num_vertices < 3 || poly.object_focus_x <= 0.0f || poly.object_focus_y <= 0.0f) return false;
+    float p[3][3];
+    for (int k = 0; k < 3; ++k)
+        p[k][0] = poly.v[k].x / poly.object_focus_x, p[k][1] = poly.v[k].y / poly.object_focus_y, p[k][2] = poly.v[k].p[0];
+    const float a[3] = {p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]};
+    const float b[3] = {p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]};
+    const float n[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    const float len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    if (!(len > 0.0f) || std::fabs(n[1]) <= 0.85f * len) return false;
+    // the eye above its plane (normal turned up): a far mark can project
+    // above the screen centre, so its corners' heights are no test
+    const float up = n[1] > 0.0f ? 1.0f : -1.0f;
+    return up * (n[0] * p[0][0] + n[1] * p[0][1] + n[2] * p[0][2]) < 0.0f;
+}
+inline bool keep_game_shadow() {
+    static const bool keep = [] { const char *v = std::getenv("M2_DXR_KEEP_GAME_SHADOW"); return v && v[0] == '1'; }();
+    return keep;
+}
+// M2_DXR_CAR_GLASS=0: the player's car's cut-outs (windows) stay holes for the sun.
+inline bool car_glass_on() {
+    static const bool on = [] { const char *v = std::getenv("M2_DXR_CAR_GLASS"); return !(v && v[0] == '0'); }();
+    return on;
+}
 
 constexpr uint32_t kSheetWords = 0x80000;                 // one texture sheet (VideoMem tex0, tex1)
 constexpr uint32_t kTexramBytes = kSheetWords * 4 * 2;    // both sheets
@@ -53,16 +126,30 @@ SDL_GPUShader *GpuRenderer::shader(const unsigned char *spv, size_t spv_len, con
     return s;
 }
 
+void GpuRenderer::set_surface_sun(const std::array<float,3>& light, float diameter_degrees) {
+    for (size_t axis = 0; axis < light.size(); ++axis)
+        sun_direction_[axis] = -light[axis];
+    sun_disc_limit_ = std::hypot(light[0],light[1],light[2]) * std::sin(diameter_degrees * 0.00872664626f);
+}
+
 bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
     dev_ = dev;
     frame_format_ = format;
+    auto formats = SDL_GetGPUShaderFormats(dev_);
+    bool use_poster = (formats & SDL_GPU_SHADERFORMAT_DXIL) && !(formats & SDL_GPU_SHADERFORMAT_SPIRV);
+    if (use_poster && !load_poster(dev_)) {
+        if (poster_buffer) SDL_ReleaseGPUBuffer(dev_,poster_buffer);
+        poster_buffer = nullptr;
+        use_poster = false;
+        SDL_Log("RUA artwork unavailable; displaying the original billboard.");
+    }
     for (int i = 0; i < 256; i++) // the rasterizer's gamma (MAME video_start)
         gamma_[i] = uint8_t(std::max((double(i) - 64.0) * 255.0 / 191.0, 0.0));
 
     SDL_GPUShader *vs_poly = shader(k_vs_poly_spv, sizeof k_vs_poly_spv, k_vs_poly_dxil, sizeof k_vs_poly_dxil,
                                     k_vs_poly_msl, "vs_poly", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
-    SDL_GPUShader *ps_poly = shader(k_ps_poly_spv, sizeof k_ps_poly_spv, k_ps_poly_dxil, sizeof k_ps_poly_dxil,
-                                    k_ps_poly_msl, "ps_poly", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 4);
+    SDL_GPUShader *ps_poly = shader(k_ps_poly_spv, sizeof k_ps_poly_spv, use_poster?poster_shader:filtered_dxil, use_poster?sizeof poster_shader:sizeof filtered_dxil,
+                                    k_ps_poly_msl, "ps_poly", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, use_poster ? 5 : 4);
     SDL_GPUShader *vs_quad = shader(k_vs_quad_spv, sizeof k_vs_quad_spv, k_vs_quad_dxil, sizeof k_vs_quad_dxil,
                                     k_vs_quad_msl, "vs_quad", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
     SDL_GPUShader *ps_quad = shader(k_ps_quad_spv, sizeof k_ps_quad_spv, k_ps_quad_dxil, sizeof k_ps_quad_dxil,
@@ -189,6 +276,7 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
 
 void GpuRenderer::shutdown() {
     if (!dev_) return;
+    if (poster_buffer) { SDL_ReleaseGPUBuffer(dev_,poster_buffer); poster_buffer=nullptr; }
     if (poly_pipe_) SDL_ReleaseGPUGraphicsPipeline(dev_, poly_pipe_), poly_pipe_ = nullptr;
     for (SDL_GPUGraphicsPipeline **p : {&quad_pipe_, &back_pipe_, &front_pipe_})
         if (*p) SDL_ReleaseGPUGraphicsPipeline(dev_, *p), *p = nullptr;
@@ -267,6 +355,9 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
                         const std::vector<rt::GeoPoly> &polys) {
     verts_.clear();
     batches_.clear();
+    fixed_opaque_begin_ = ~0u;
+    std::vector<unsigned char> vehicle_by_source;
+    std::vector<unsigned> vehicle_indices;
     if (triangles_) triangles_->clear();
     cameras_.clear();
     shadow_polys_.clear();
@@ -306,6 +397,13 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         if (poly.window > windows || poly.num_vertices < 3) continue;
         const int renderer = (poly.texheader[0] >> 13) & 3;
         if (renderer == 1) continue; // translucent solid: the rasterizer draws nothing
+        // Leave the world visible through the race-condition display. The frame,
+        // markers, text and all world geometry have independent draws.
+        if (poly.object_oba==0x8d5f9cu && poly.texheader[0]==0x8000 &&
+            poly.texheader[2]==0 && poly.texheader[3]==0x0040) continue;
+        if (triangles_ && poly.object_oba == 0x8d7ab7u && renderer == 0 && poly.texheader[2] == 0 &&
+            poly.texheader[3] == 0x0040 && !keep_game_shadow())
+            continue;
         // Diagnostic (3D tree study): cut-out textured scenery polygons
         // (renderer 3, a ROM object, not a car part). M2_CUTOUT_TRACE=FILE logs
         // one line per such polygon (object, texture words, object-space
@@ -398,6 +496,16 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             material.info[2] = poly.luma;
         }
 
+        const auto oba = poly.object_oba;
+        const auto tex = poly.texheader[2];
+        const bool poster = rua::beginner && poster_buffer && !poly.mobile_key.part &&
+            poly.texheader[0]==0x4412 && poly.texheader[1]==0 && poly.texheader[3]==0x0b00 &&
+            ((oba==0x8d5c9b && tex==0x0a18) || (oba==0x8d5cc4 && tex==0x0a1c) ||
+             (oba==0x8d5ced && tex==0x0b18));
+        if (poster && rua::animated) {
+            material.info[0] |= 1u << 30;
+            material.info[1] = rua::phase;
+        }
         // model2_3d_project, then a fan from vertex 0 (the polygon is convex)
         PolyVertex v[8];
         for (int k = 0; k < poly.num_vertices; k++) {
@@ -424,14 +532,14 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
                 ++it->second;
                 camera_index = uint32_t(it - cameras_.begin());
             }
-            // Cut-out textures (renderer 3: fir trees, fences) go apart, with
-            // their texture coordinates, so a ray passes through the holes.
-            const bool cutout = renderer == 3 && !poly.local_texture;
+            const bool cutout = renderer == 3 && !poly.local_texture && !(player_car(poly) && car_glass_on());
             std::vector<float> &xyz = cutout ? cutout_xyz_ : *triangles_;
             const uint32_t tri_first = uint32_t(xyz.size() / 9);
-            for (int k = 1; camera_index != ~0u && k + 1 < poly.num_vertices; k++) {
+            const bool reflection = poly.object_oba == 4 && poly.texheader[0] == 0x4409 && poly.texheader[2] == 0x1b98;
+            const bool decal = cutout && road_decal(poly);
+            for (int k = 1; camera_index != ~0u && !reflection && !decal && k + 1 < poly.num_vertices; k++) {
                 if (cutout) {
-                    cutout_records_.insert(cutout_records_.end(), {material.info[0], material.info[1]});
+                    cutout_records_.insert(cutout_records_.end(), {material.info[0] | (geometric_light() && poly.mobile_key.part ? 0x80000000u : 0u), material.info[1]});
                     for (int corner : {0, k, k + 1}) // u, v as m2.hlsl ps_poly reads them: p[1..2] / 8 * 256
                         for (float t : {poly.v[corner].p[1] * 32.0f, poly.v[corner].p[2] * 32.0f}) {
                             uint32_t bits;
@@ -444,11 +552,46 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
                     xyz.insert(xyz.end(), {g.x, g.y, g.p[0]});
                 }
             }
+            const bool fixed = fixed_scenery_ && !(poly.texheader[2] == 0x1a18 && poly.texheader[3] == 0x8f00) && !poly.object_direct &&
+                std::equal(fixed_view_.begin(), fixed_view_.end(), poly.object_matrix) &&
+                std::binary_search(fixed_scenery_->objects.begin(), fixed_scenery_->objects.end(),
+                                   rt::Geo::SceneryObject{poly.object_oba, 0, 0},
+                                   [](const auto &a, const auto &b) { return a[0] < b[0]; });
+            if (!cutout) vehicle_by_source.insert(vehicle_by_source.end(),xyz.size()/9-tri_first,poly.mobile_key.part != 0);
             shadow_polys_.push_back({uint32_t(verts_.size()), uint32_t(3 * (poly.num_vertices - 2)),
                                      uint32_t(batches_.size() - 1), camera_index, tri_first,
-                                     uint32_t(xyz.size() / 9) - tri_first, cutout});
+                                     uint32_t(xyz.size() / 9) - tri_first, cutout, decal, fixed});
         }
         for (int k = 1; k + 1 < poly.num_vertices; k++) {
+            // Store the true view-space plane of each triangle in two octahedral coordinates.
+            if(geometric_light() && triangles_ && poly.object_focus_x>0 && poly.object_focus_y>0){
+                const auto pos=[&](int j){
+                    const auto& q=poly.v[j];
+                    return std::array<double,3>{q.x/poly.object_focus_x,q.y/poly.object_focus_y,q.p[0]};
+                };
+                auto point=pos(0),a=pos(k),b=pos(k+1);
+                for(int j=0;j<3;++j){a[j]-=point[j];b[j]-=point[j];}
+                double x=a[1]*b[2]-a[2]*b[1], y=a[2]*b[0]-a[0]*b[2], z=a[0]*b[1]-a[1]*b[0];
+                double norm=std::abs(x)+std::abs(y)+std::abs(z);
+                unsigned packed=0;
+                bool away = false;
+                if(std::isfinite(norm)&&norm>1e-12){
+                    const double side = x*point[0]+y*point[1]+z*point[2] > 0 ? -1.0 : 1.0;
+                    const double toward_sun = side * (x*sun_direction_[0]+y*sun_direction_[1]+z*sun_direction_[2]);
+                    away = (renderer != 3 || poly.local_texture) && !rt::Geo::hud_overlay_address(poly.object_oba) &&
+                           toward_sun < -sun_disc_limit_ * std::hypot(x,y,z);
+                    if(x*point[0]+y*point[1]+z*point[2]>0)norm=-norm;
+                    x/=norm;y/=norm;z/=norm;
+                    if(z<0){double ox=x;x=std::copysign(1-std::abs(y),x);y=std::copysign(1-std::abs(ox),y);}
+                    auto byte=[](double c){return unsigned(std::lround(std::clamp(c,-1.0,1.0)*127+127));};
+                    packed=1+byte(x)+256*byte(y);
+                }
+                for (int j : {0,k,k+1}) {
+                    v[j].more[1] = (v[j].more[1] & 65535u) | (packed << 16);
+                    constexpr unsigned away_flag = 1u << 25;
+                    v[j].info[0] = (v[j].info[0] & ~away_flag) | (away ? away_flag : 0u);
+                }
+            }
             verts_.push_back(v[0]);
             verts_.push_back(v[k]);
             verts_.push_back(v[k + 1]);
@@ -521,10 +664,16 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
                             cutout_records_.begin() + 8 * kept_cut);
             kept_cut += s.tri_count;
         } else {
+            if (s.tri_count && vehicle_by_source[s.tri_first])
+                for(unsigned j=0;j<s.tri_count;++j) vehicle_indices.push_back(unsigned(kept+j));
             keep(*triangles_, kept, s.tri_first, s.tri_count, rescale[s.camera]);
             kept += s.tri_count;
         }
-        add_run(role == 2 ? car_z_draws_ : z_draws_, s);
+        // A road decal leaves the view z to the road under it: its own depth,
+        // on or just under the asphalt, sent the sky light's rays into the
+        // road (dark specks along the tyre marks, Canyon 0'30"07, 27/11).
+        if (!s.decal) add_run(role == 2 ? car_z_draws_ : z_draws_, s);
+        if (role == 1 && s.fixed) continue;
     }
     triangles_->resize(9 * kept);
     cutout_xyz_.resize(9 * kept_cut);
@@ -535,23 +684,39 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         const auto &main_key = cameras_[main_camera_].first;
         for (const rt::GeoPoly &poly : *casters_) {
             if (poly.num_vertices < 3) continue;
+            if (fixed_scenery_ && !(poly.texheader[2] == 0x1a18 && poly.texheader[3] == 0x8f00) &&
+                std::equal(fixed_view_.begin(), fixed_view_.end(), poly.object_matrix) &&
+                std::binary_search(fixed_scenery_->objects.begin(), fixed_scenery_->objects.end(),
+                                   rt::Geo::SceneryObject{poly.object_oba, 0, 0},
+                                   [](const auto &a, const auto &b) { return a[0] < b[0]; }))
+                continue;
             const int renderer = (poly.texheader[0] >> 13) & 3;
             if (renderer == 1) continue;
             const std::array<float, 5> camera{float(crtc_x + poly.center[0]), float((384 - poly.center[1]) + crtc_y),
                                               poly.object_focus_x, poly.object_focus_y, float(poly.window)};
-            if (camera[0] != main_key[0] || camera[1] != main_key[1] || camera[4] != main_key[4] ||
-                camera[2] <= 0.0f || camera[3] <= 0.0f || rt::Geo::hud_overlay_address(poly.object_oba))
-                continue;
+            if (camera[2] <= 0.0f || camera[3] <= 0.0f || rt::Geo::hud_overlay_address(poly.object_oba)) continue;
             const float fx = main_key[2] / camera[2], fy = main_key[3] / camera[3];
-            if (std::fabs(fx - 1.0f) >= 0.02f || std::fabs(fy - 1.0f) >= 0.02f) continue;
-            const bool cutout = renderer == 3 && !poly.local_texture;
+            bool in_front = true;
+            for (int k = 0; k < poly.num_vertices; k++) in_front = in_front && poly.v[k].p[0] > 0.0f;
+            const bool player = player_car(poly);
+            const bool outside_view = !player && poly.object_command != 0 && poly.source_num_vertices==0;
+            if (in_front && !outside_view) {
+                // a back face near the camera (Geo back_reach): the player's car's
+                // only, whichever camera draws it, solid even where it is a window
+                if (!player) continue;
+            } else if (camera[0] != main_key[0] || camera[1] != main_key[1] || camera[4] != main_key[4] ||
+                       std::fabs(fx - 1.0f) >= 0.02f || std::fabs(fy - 1.0f) >= 0.02f) {
+                continue;
+            }
+            const bool cutout = renderer == 3 && !poly.local_texture && (!in_front || outside_view) && !(player && car_glass_on());
+            if (cutout && road_decal(poly)) continue;
             std::vector<float> &xyz = cutout ? cutout_xyz_ : *triangles_;
             if (cutout) {
                 const uint16_t color = le16(mem.palram, m2gpu::polygon_palette_index(poly.texheader[3]));
                 const auto material = m2gpu::pack_polygon_material(
                     poly.texheader[0], poly.texheader[1], poly.texheader[2], poly.luma, poly.texlod, lod_bias, color);
                 for (int k = 1; k + 1 < poly.num_vertices; k++) {
-                    cutout_records_.insert(cutout_records_.end(), {material.info[0], material.info[1]});
+                    cutout_records_.insert(cutout_records_.end(), {material.info[0] | (geometric_light() && poly.mobile_key.part ? 0x80000000u : 0u), material.info[1]});
                     for (int corner : {0, k, k + 1})
                         for (float t : {poly.v[corner].p[1] * 32.0f, poly.v[corner].p[2] * 32.0f}) {
                             uint32_t bits;
@@ -562,10 +727,73 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             }
             for (int k = 1; k + 1 < poly.num_vertices; k++)
                 for (int corner : {0, k, k + 1}) {
+                    if (!cutout && corner==0 && poly.mobile_key.part) vehicle_indices.push_back(unsigned(xyz.size()/9));
                     const rt::GeoVertex &g = poly.v[corner];
                     xyz.insert(xyz.end(), {g.x * fx, g.y * fy, g.p[0]});
                 }
         }
+    }
+    if (fixed_scenery_ && main_camera_ != ~0u) {
+        fixed_opaque_begin_ = uint32_t(triangles_->size() / 9);
+        const auto &camera = cameras_[main_camera_].first;
+        const auto &m = fixed_view_;
+        for (const rt::RomObjectPrimitive &face : fixed_scenery_->faces) {
+            const auto &header = face.texture_header;
+            const unsigned renderer = (header[0] >> 13) & 3;
+            if (header[2] == 0x1a18 && header[3] == 0x8f00) continue; // Keep tyre marks on the normal decal path.
+            if (renderer == 1) continue; // the normal DXR path skips these surfaces
+            const bool cutout = renderer == 3;
+            auto &xyz = cutout ? cutout_xyz_ : *triangles_;
+            const uint16_t color = le16(mem.palram, m2gpu::polygon_palette_index(header[3]));
+            const auto material = m2gpu::pack_polygon_material(header[0], header[1], header[2], 0, 0,
+                                                                lod_bias, color);
+            for (unsigned k = 1; k + 1 < face.vertex_count; ++k) {
+                if (cutout) cutout_records_.insert(cutout_records_.end(), {material.info[0], material.info[1]});
+                for (const unsigned corner : {0u, k, k + 1}) {
+                    const auto &v = face.vertices[corner];
+                    const auto &[x, y, z] = v.position;
+                    xyz.insert(xyz.end(), {(x * m[0] + y * m[3] + z * m[6] + m[9]) * camera[2],
+                                           (x * m[1] + y * m[4] + z * m[7] + m[10]) * camera[3],
+                                           x * m[2] + y * m[5] + z * m[8] + m[11]});
+                    if (cutout)
+                        for (const float uv : {v.u * 32.0f, v.v * 32.0f}) {
+                            uint32_t bits;
+                            std::memcpy(&bits, &uv, sizeof(bits));
+                            cutout_records_.push_back(bits);
+                        }
+                }
+            }
+        }
+    }
+    if(geometric_light() && main_camera_!=~0u){
+        auto& records=cutout_records_;const auto& xyz=cutout_xyz_;
+        const auto& camera=cameras_[main_camera_].first;
+    for(size_t j=0;j<records.size()/8;++j){
+        const size_t offset=9*j;
+        const bool mobile=(records[8*j]&0x80000000u)!=0;
+        records[8*j]&=0x007fffffu;
+        records[8*j+1]&=0x07ff07ffu;
+        if(mobile){ records[8*j+1] |= 0x80000000u; continue; }
+        double a[3],b[3];for(int c=0;c<3;c++){
+            const double scale=c<2?camera[c+2]:1;
+            a[c]=(xyz[offset+3+c]-xyz[offset+c])/scale;b[c]=(xyz[offset+6+c]-xyz[offset+c])/scale;
+        }
+        double x=a[1]*b[2]-a[2]*b[1],y=a[2]*b[0]-a[0]*b[2],z=a[0]*b[1]-a[1]*b[0];
+        const double norm=std::abs(x)+std::abs(y)+std::abs(z);
+        if(!std::isfinite(norm)||norm<1e-10)continue;
+        x/=norm;y/=norm;z/=norm;
+        if(z<0){double ox=x;x=std::copysign(1-std::abs(y),x);y=std::copysign(1-std::abs(ox),y);}
+        auto byte=[](double v){return unsigned(std::lround(std::clamp(v,-1.0,1.0)*127.0+127.0));};
+        const unsigned iy=byte(y);
+        records[8*j]|=0x80000000u|(byte(x)<<23);
+        records[8*j+1]|=((iy&31u)<<11)|((iy>>5)<<27);
+    }
+        const size_t start=records.size();
+        const size_t groups=(triangles_->size()/9+63)/64;
+        records.resize(start+8*groups,0);
+        for(unsigned index:vehicle_indices)
+            records[start+8*(index/64)+(index%64)/32] |= 1u<<(index%32);
+
     }
 }
 
@@ -774,8 +1002,8 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
         SDL_BindGPUGraphicsPipeline(pass, poly_pipe_);
         SDL_GPUBufferBinding vb{vbuf_, 0};
         SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
-        SDL_GPUBuffer *storage[4] = {texram_, luma_, xlat_, opponent_atlas_ ? opponent_atlas_ : texram_};
-        SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, 4);
+        SDL_GPUBuffer *storage[5] = {texram_, luma_, xlat_, opponent_atlas_ ? opponent_atlas_ : texram_, poster_buffer};
+        SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, poster_buffer ? 5 : 4);
         for (const Batch &b : batches_) {
             if (!b.count) continue;
             const int x0 = b.clip.x * pixel_w / w;
@@ -885,8 +1113,8 @@ bool GpuRenderer::enable_shadows() {
     };
     SDL_GPUShader *vs_poly = dxil(k_vs_poly_dxil, sizeof k_vs_poly_dxil, "vs_poly", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 0);
     SDL_GPUShader *vs_quad = dxil(k_vs_quad_dxil, sizeof k_vs_quad_dxil, "vs_quad", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 0);
-    SDL_GPUShader *ps_z = dxil(k_ps_view_z_dxil, sizeof k_ps_view_z_dxil, "ps_view_z", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0);
-    SDL_GPUShader *ps_z2 = dxil(k_ps_view_z2_dxil, sizeof k_ps_view_z2_dxil, "ps_view_z2", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0);
+    SDL_GPUShader *ps_z = dxil(geometric_light()?ps_view_z_geometry:k_ps_view_z_dxil, geometric_light()?sizeof ps_view_z_geometry:sizeof k_ps_view_z_dxil, "ps_view_z", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0);
+    SDL_GPUShader *ps_z2 = dxil(geometric_light()?ps_view_z2_geometry:k_ps_view_z2_dxil, geometric_light()?sizeof ps_view_z2_geometry:sizeof k_ps_view_z2_dxil, "ps_view_z2", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0);
     SDL_GPUShader *ps_front = dxil(k_ps_front_z_dxil, sizeof k_ps_front_z_dxil, "ps_front_z",
                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 2);
     SDL_GPUShader *ps_quad = dxil(k_ps_quad_z_dxil, sizeof k_ps_quad_z_dxil, "ps_quad_z", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1, 0);
@@ -894,7 +1122,7 @@ bool GpuRenderer::enable_shadows() {
     const bool shaders = vs_poly && vs_quad && ps_z && ps_front && ps_quad && ps_shade;
 
     SDL_GPUColorTargetDescription z_color{};
-    z_color.format = SDL_GPU_TEXTUREFORMAT_R32_FLOAT;
+    z_color.format = geometric_light()?SDL_GPU_TEXTUREFORMAT_R32G32_FLOAT:SDL_GPU_TEXTUREFORMAT_R32_FLOAT;
     SDL_GPUVertexBufferDescription pvb{0, sizeof(PolyVertex), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
     SDL_GPUVertexAttribute pattr[6] = {
         {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, Uint32(offsetof(PolyVertex, x))},
@@ -1005,7 +1233,7 @@ bool GpuRenderer::ensure_shadow_targets(int pixel_w, int pixel_h) {
         return texture;
     };
     // both stay in SDL's default state for a sampled texture (all shader resource)
-    view_z_ = make(SDL_GPU_TEXTUREFORMAT_R32_FLOAT, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
+    view_z_ = make(geometric_light()?SDL_GPU_TEXTUREFORMAT_R32G32_FLOAT:SDL_GPU_TEXTUREFORMAT_R32_FLOAT, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
                    shadow_frame_.view_z);
     light_ = make(SDL_GPU_TEXTUREFORMAT_R8G8_UNORM, // light, light shafts
                   SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE, shadow_frame_.light);
