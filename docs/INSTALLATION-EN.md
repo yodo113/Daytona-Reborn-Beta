@@ -39,7 +39,7 @@ Download **Daytona-Reborn-Setup-x64.exe** from the GitHub release assets. Run it
 
 ## Install and build
 
-1. If Git is missing, run `winget install Git.Git` in PowerShell and open
+1. If Git is missing, run `winget install --id Git.Git --exact --source winget` in PowerShell and open
    a new PowerShell window.
 2. Download this beta.
 

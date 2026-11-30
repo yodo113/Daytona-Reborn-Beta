@@ -46,7 +46,7 @@ Pour terminer l’installation de la **0.13** avec son raccourci Bureau, rouvrez
    sont refusées, même renommées.
 4. **Git**. Dans PowerShell :
 
-       winget install Git.Git
+       winget install --id Git.Git --exact --source winget
 
    Fermez ensuite PowerShell et rouvrez-le.
 

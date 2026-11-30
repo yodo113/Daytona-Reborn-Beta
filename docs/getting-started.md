@@ -27,7 +27,7 @@ builds it. You run one command; it takes a while the first time.
 
 3. **Git**, to download the project. Setup installs everything else.
 
-   - Windows: `winget install Git.Git` in PowerShell, or
+   - Windows: `winget install --id Git.Git --exact --source winget` in PowerShell, or
      <https://git-scm.com>.
    - macOS: type `git` in Terminal and accept the offer to install the
      command line tools.
