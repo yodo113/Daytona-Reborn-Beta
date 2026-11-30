@@ -19,6 +19,7 @@ public:
     explicit Hdr10Present(SDL_GPUDevice *device, float paper_white = kHdr10PaperWhiteNits,
                           float display_gamma = 0.0f, bool sdr = false, float display_saturation = 1.0f)
         : device_(device), uniforms_{paper_white, display_gamma, display_saturation, 0.0f}, sdr_(sdr) {}
+    void set_shadow_depth(int percent) { uniforms_.shadow_depth = float(percent) * 0.01f; }
     float display_gamma() const { return uniforms_.display_gamma; }
     Hdr10Present(const Hdr10Present &) = delete;
     Hdr10Present &operator=(const Hdr10Present &) = delete;
@@ -107,7 +108,7 @@ private:
         float paper_white;
         float display_gamma;
         float display_saturation;
-        float padding;
+        float shadow_depth;
     };
     SDL_GPUDevice *device_;
     Uniforms uniforms_;

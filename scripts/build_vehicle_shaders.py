@@ -15,6 +15,14 @@ ENTRIES = [
     ("normales.h", "standard_contact", "vehicle_contact.hlsl", "cs_shadow", "cs_6_5"),
     ("normales.h", "cs_norm", "vehicle_contact.hlsl", "cs_shadow_large", "cs_6_5"),
     ("poster_bytecode.h", "poster_shader", "billboard.hlsl", "ps_poly", "ps_6_0"),
+    ("cache_blob.h", "cache_shader", "wall_mips.hlsl", "ps_poly", "ps_6_0"),
+    ("masque.h", "fil_z0", "fil_z0.hlsl", "ps_view_z", "ps_6_0"),
+    ("masque.h", "fil_z1", "fil_z1.hlsl", "ps_view_z2", "ps_6_0"),
+    ("filtre_blob.h", "filtre_standard", "filtre_standard.hlsl", "cs_shadow", "cs_6_5"),
+    ("couche_scene.h", "couche_scene", "couche_scene.hlsl", "cs_shadow_large", "cs_6_5"),
+    ("base_scene.h", "base_scene", "base_scene.hlsl", "cs_shadow_large", "cs_6_5"),
+    ("air_blob.h", "air_cs_shafts", "scenery_air.hlsl", "cs_shafts", "cs_6_5"),
+    ("air_blob.h", "air_cs_shafts_large", "scenery_air.hlsl", "cs_shafts_large", "cs_6_5"),
 ]
 
 def main():

@@ -1,4 +1,4 @@
-# One-step setup for Windows 10/11: installs the build prerequisites with
+﻿# One-step setup for Windows 10/11: installs the build prerequisites with
 # winget, then fetches the pinned dependencies and builds (scripts/setup.py).
 #
 #   setup.cmd [--msvc] [--test-extras] [--with-mame]   (double-click works too)
@@ -21,11 +21,19 @@ Set-Location -LiteralPath $PSScriptRoot
 $logFile = Join-Path $PSScriptRoot 'setup.log'
 try { Start-Transcript -LiteralPath $logFile -Append | Out-Null } catch { $logFile = $null }
 
-# One clean message instead of a PowerShell error dump, then exit.
-# DAYTONA_SETUP_PAUSE=1 (set by the installer) keeps the window open.
+$daytonaVersion = if ($env:DAYTONA_VERSION) { $env:DAYTONA_VERSION } else { '0.14' }
+$french = (Get-UICulture).TwoLetterISOLanguageName -eq 'fr'
+function T([string]$Fr, [string]$En) { if ($french) { $Fr } else { $En } }
+
+# Exit codes read by the installer: 10 WinGet missing, 11 a tool could not be
+# downloaded or installed, 12 Windows must restart first. Other: build error.
+# One clean message instead of a PowerShell error dump, then exit. The reason
+# also goes to setup-result.txt for the installer.
+# DAYTONA_SETUP_PAUSE=1 (set by setup.cmd) keeps the window open.
 function Stop-Setup([string]$Message, [int]$Code = 1) {
     Write-Host ''
     Write-Host "setup failed: $Message" -ForegroundColor Red
+    try { Set-Content -LiteralPath (Join-Path $PSScriptRoot 'setup-result.txt') -Value $Message -Encoding UTF8 } catch {}
     if ($logFile) { Write-Host "Details: $logFile" }
     Write-Host "To retry: double-click setup.cmd in $PSScriptRoot"
     try { Stop-Transcript | Out-Null } catch {}
@@ -50,18 +58,27 @@ function Update-Path {
 
 function Install-Package([string]$Id, [string]$Override = '') {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        Stop-Setup "Install App Installer from the Microsoft Store to install $Id, then run setup.cmd again."
+        Stop-Setup (T "WinGet manque pour installer $Id. Installez le « Programme d'installation d'application » de Microsoft (Microsoft Store, ou https://aka.ms/getwinget), puis relancez." `
+                      "WinGet is missing to install $Id. Install Microsoft App Installer (Microsoft Store, or https://aka.ms/getwinget), then run setup again.") 10
     }
-    $listed = Invoke-Quiet { winget list --id $Id --exact --accept-source-agreements } | Select-String -SimpleMatch $Id
+    $listed = Invoke-Quiet { winget list --id $Id --exact --source winget --accept-source-agreements } | Select-String -SimpleMatch $Id
     if ($listed) { Write-Host "== $Id already installed"; return }
     Write-Host "== Installing $Id"
-    $wingetArgs = @('install', '--id', $Id, '--exact', '--silent', '--accept-package-agreements', '--accept-source-agreements')
+    # --source winget: on a fresh Windows the msstore source can fail (0x8A15003B)
+    # and then winget refuses to choose, even for packages only in winget.
+    $wingetArgs = @('install', '--id', $Id, '--exact', '--source', 'winget', '--silent', '--accept-package-agreements', '--accept-source-agreements')
     if ($Override) { $wingetArgs += @('--override', $Override) }
     Invoke-Quiet { & winget @wingetArgs } | Out-Host
-    # -1978335189: already installed. -1978334967, -1978334966: installed,
+    # -1978335189: already installed. 3010, -1978334967 (0x8A150109): installed,
     # restart needed to finish (Visual Studio Build Tools often says so).
-    if ($LASTEXITCODE -notin @(0, 3010, -1978335189, -1978334967, -1978334966)) {
-        Stop-Setup "winget could not install $Id (exit $LASTEXITCODE)"
+    # -1978334966 (0x8A15010A): NOT installed, restart Windows then retry.
+    if ($LASTEXITCODE -eq -1978334966) {
+        Stop-Setup (T "$Id demande de redémarrer Windows avant de pouvoir s'installer. Redémarrez, puis relancez." `
+                      "$Id needs Windows to restart before it can install. Restart, then run setup again.") 12
+    }
+    if ($LASTEXITCODE -notin @(0, 3010, -1978335189, -1978334967)) {
+        Stop-Setup (T "winget n'a pas pu installer $Id (code $LASTEXITCODE). Vérifiez la connexion Internet, puis réessayez." `
+                      "winget could not install $Id (exit $LASTEXITCODE). Check the Internet connection, then try again.") 11
     }
     Update-Path
 }
@@ -157,5 +174,25 @@ $env:PYTHONUNBUFFERED = '1'
 & $python.Source scripts\setup.py @setupArgs 2>&1 | ForEach-Object { "$_" } | Out-Host
 $code = $LASTEXITCODE
 if ($code -ne 0) { Stop-Setup "the build stopped (exit $code). The lines above say why." $code }
+
+# With a Revision A ROM, finish the install here, so that setup.cmd alone
+# also ends with a working shortcut. An earlier shortcut stays untouched
+# until this point.
+$rom = @('roms\daytona.zip', 'roms\daytona.7z') | ForEach-Object { Join-Path $PSScriptRoot $_ } |
+       Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if ($rom) {
+    $ErrorActionPreference = 'Stop'
+    $game = @('build-daytona\Release\daytona.exe', 'build-daytona\daytona.exe') | ForEach-Object { Join-Path $PSScriptRoot $_ } |
+            Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $game) { Stop-Setup (T 'Jeu introuvable après la compilation.' 'Game missing after build.') }
+    $shortcutPath = Join-Path ([Environment]::GetFolderPath('Desktop')) "Daytona Reborn $daytonaVersion.lnk"
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
+    $shortcut.TargetPath = $game
+    $shortcut.Arguments = "--rom `"$rom`""
+    $shortcut.WorkingDirectory = $PSScriptRoot
+    $shortcut.Save()
+    Set-Content -LiteralPath (Join-Path $PSScriptRoot 'install-complete.txt') -Value "$daytonaVersion $game" -Encoding UTF8
+    Write-Host (T "== Jeu prêt : raccourci $shortcutPath" "== Game ready: shortcut $shortcutPath")
+}
 try { Stop-Transcript | Out-Null } catch {}
 exit 0

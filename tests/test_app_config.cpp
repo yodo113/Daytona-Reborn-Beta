@@ -1,6 +1,8 @@
 // Persisted scenery settings round-trip through the same format as launcher.ini.
 // Streams keep tests isolated from the user's live profile.
 #include "app/config.h"
+#include "app/dvc.h"
+#include "app/hdr_shadow.h"
 #include <cstdio>
 #include <sstream>
 
@@ -46,6 +48,23 @@ int main() {
     old.read(legacy);
     check(old.draw_budget == 0 && old.draw_distance == 1, "old settings use Automatic");
     check(!old.scenery_3d && !old.interpolate && !old.cars_near_model, "beta enhancements default off");
+    check(!vibrance::enabled && vibrance::intensity == 25 && hdr_shadow::depth == 0,
+          "older profiles keep the reference colour settings");
+    {
+        app::Config customized;
+        std::istringstream settings("language=ja\nrtx_dynamic_vibrance=0\nrtx_vibrance_intensity=63\nhdr_shadow_depth=25\n");
+        customized.read(settings);
+        std::ostringstream saved;
+        customized.write(saved);
+        app::Config restored;
+        std::istringstream contents(saved.str());
+        restored.read(contents);
+        check(restored.language == "ja" && !vibrance::enabled && vibrance::intensity == 63 && hdr_shadow::depth == 25,
+              "a disabled filter retains its intensity alongside the user's language and HDR settings");
+        std::istringstream excessive("rtx_dynamic_vibrance=1\nrtx_vibrance_intensity=120\n");
+        restored.read(excessive);
+        check(vibrance::enabled && vibrance::intensity == 100, "restored filter intensity stays in range");
+    }
     {
         app::Config beta;
         beta.scenery_3d = beta.interpolate = beta.cars_near_model = true;

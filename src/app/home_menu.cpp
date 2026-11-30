@@ -1,3 +1,4 @@
+#include "app/dvc.h"
 #include "app/home_menu.h"
 #include "app/i18n.h"
 
@@ -133,7 +134,9 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, const char *message
     draw->AddLine(px(left,bottom), px(w-left,bottom), color({0.72f,0.85f,0.91f,0.38f}), scale);
     text(body_, 13, left, bottom+12*scale, subdued, TX("SOLO   /   JEU LIBRE"));
     const auto ratio = ImGui::GetIO().DisplayFramebufferScale;
-    const std::string display = TXF("%s   /   %d × %d", hdr10_status_text(hdr_, hdr_requested_, hdr_reason_),
+    std::string mode=hdr10_status_text(hdr_,hdr_requested_,hdr_reason_);
+    if(vibrance::active()) mode+="   /   RTX Dynamic Vibrance "+std::to_string(vibrance::intensity)+" %";
+    const std::string display = TXF("%s   /   %d × %d", mode.c_str(),
                                     int(w*ratio.x), int(h*ratio.y));
     ImGui::PushFont(body_, 13*scale);
     const float display_w = ImGui::CalcTextSize(display.c_str()).x;

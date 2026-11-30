@@ -3,12 +3,23 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
-using System.Threading;
 using System.Windows.Forms;
 
+// Daytona Reborn installer. The setup folder is kept until the game is built,
+// so a stop (missing tool, refusal, network, restart) resumes later with the
+// ROM already chosen. The desktop shortcut is created by setup.ps1 at the end
+// of a successful build, whether started from here or from setup.cmd: an
+// earlier shortcut is never touched before that.
 internal static class Installer
 {
+    private const string Version = "0.14";
+    private const string Title = "Daytona Reborn " + Version;
+    private const string CompleteMarker = "install-complete.txt";
+    private const string ResultFile = "setup-result.txt";
+    // setup.ps1 exit codes.
+    private const int CodeNoWinget = 10, CodeDownload = 11, CodeRestart = 12;
     private static readonly bool French = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr";
     private static string T(string fr, string en) { return French ? fr : en; }
 
@@ -18,63 +29,153 @@ internal static class Installer
         Application.EnableVisualStyles();
         try
         {
-            using (var picker = new OpenFileDialog())
+            string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Daytona Reborn", Version);
+            string run = FindUnfinished(root);
+            if (run != null)
             {
-                picker.Title = T("Choisissez votre ROM Daytona USA Revision A", "Choose your Daytona USA Revision A ROM");
-                picker.Filter = "Daytona USA Revision A (*.zip, *.7z)|*.zip;*.7z";
-                if (picker.ShowDialog() != DialogResult.OK) return 0;
-                string rom = picker.FileName;
-                var message = T("L'installation va préparer le jeu à partir de votre ROM. Elle télécharge les outils manquants et peut prendre plus d'une demi-heure. Continuer ?",
-                                "Setup will build the game from your ROM. It downloads missing tools and can take over half an hour. Continue?");
-                if (MessageBox.Show(message, "Daytona Reborn", MessageBoxButtons.OKCancel) != DialogResult.OK) return 0;
-                Install(rom);
+                var answer = MessageBox.Show(
+                    T("Une installation de la version " + Version + " n'est pas terminée. La reprendre avec la ROM déjà choisie ?\n\nOui : reprendre.\nNon : recommencer avec une autre ROM.\nAnnuler : ne rien faire.",
+                      "A setup of version " + Version + " is not finished. Resume it with the ROM already chosen?\n\nYes: resume.\nNo: start again with another ROM.\nCancel: do nothing."),
+                    Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                if (answer == DialogResult.Cancel) return 0;
+                if (answer == DialogResult.No) run = null;
             }
-            return 0;
+            if (run == null)
+            {
+                string rom = PickRom();
+                if (rom == null) return 0;
+                run = Prepare(root, rom);
+            }
+            return Build(run) ? 0 : 1;
         }
         catch (Exception e)
         {
-            MessageBox.Show(e.Message, "Daytona Reborn", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(e.Message, Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }
 
-    private static void Install(string rom)
+    private static string PickRom()
     {
-        string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Daytona Reborn", "0.13");
+        using (var picker = new OpenFileDialog())
+        {
+            picker.Title = T("Choisissez votre ROM Daytona USA Revision A", "Choose your Daytona USA Revision A ROM");
+            picker.Filter = "Daytona USA Revision A (*.zip, *.7z)|*.zip;*.7z";
+            if (picker.ShowDialog() != DialogResult.OK) return null;
+            var message = T("L'installation va préparer la version " + Version + " du jeu à partir de votre ROM. Elle télécharge les outils manquants et peut prendre plus d'une demi-heure. Continuer ?",
+                            "Setup will build version " + Version + " of the game from your ROM. It downloads missing tools and can take over half an hour. Continue?");
+            if (MessageBox.Show(message, Title, MessageBoxButtons.OKCancel) != DialogResult.OK) return null;
+            return picker.FileName;
+        }
+    }
+
+    // Most recent setup folder of this version that has its ROM but no finished build.
+    private static string FindUnfinished(string root)
+    {
+        if (!Directory.Exists(root)) return null;
+        return Directory.GetDirectories(root, "setup-*")
+            .Where(d => File.Exists(Path.Combine(d, "setup.ps1")) && HasRom(d) && !File.Exists(Path.Combine(d, CompleteMarker)))
+            .OrderByDescending(d => Directory.GetCreationTimeUtc(d))
+            .FirstOrDefault();
+    }
+
+    private static bool HasRom(string run)
+    {
+        string roms = Path.Combine(run, "roms");
+        return File.Exists(Path.Combine(roms, "daytona.zip")) || File.Exists(Path.Combine(roms, "daytona.7z"));
+    }
+
+    private static string Prepare(string root, string rom)
+    {
         Directory.CreateDirectory(root);
         string run = Path.Combine(root, "setup-" + Guid.NewGuid().ToString("N").Substring(0, 12));
         Directory.CreateDirectory(run);
         using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("source.zip"))
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
             zip.ExtractToDirectory(run);
-
         string romDir = Directory.CreateDirectory(Path.Combine(run, "roms")).FullName;
-        string ownRom = Path.Combine(romDir, "daytona" + Path.GetExtension(rom).ToLowerInvariant());
-        File.Copy(rom, ownRom);
+        File.Copy(rom, Path.Combine(romDir, "daytona" + Path.GetExtension(rom).ToLowerInvariant()));
+        return run;
+    }
+
+    private static int RunSetup(string run)
+    {
+        File.Delete(Path.Combine(run, ResultFile));
         var start = new ProcessStartInfo();
         start.FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
         start.WorkingDirectory = run;
         start.Arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(run, "setup.ps1") + "\"";
         start.UseShellExecute = false;
-        // setup.ps1 waits for Enter after a failure, so its message stays readable.
-        start.EnvironmentVariables["DAYTONA_SETUP_PAUSE"] = "1";
+        // The reason of a stop is shown here, so the console does not wait.
+        start.EnvironmentVariables["DAYTONA_SETUP_PAUSE"] = "0";
+        start.EnvironmentVariables["DAYTONA_VERSION"] = Version;
         using (var process = Process.Start(start))
         {
             process.WaitForExit();
-            if (process.ExitCode != 0)
-                throw new InvalidOperationException(T("La préparation a échoué. Le détail est dans setup.log. Pour reprendre, double-cliquez sur setup.cmd dans ce dossier :\n", "Setup failed. Details are in setup.log. To retry, double-click setup.cmd in this folder:\n") + run);
+            return process.ExitCode;
         }
-        string exe = Path.Combine(run, "build-daytona", "Release", "daytona.exe");
-        if (!File.Exists(exe)) exe = Path.Combine(run, "build-daytona", "daytona.exe");
-        if (!File.Exists(exe)) throw new FileNotFoundException(T("Jeu introuvable après la compilation.", "Game missing after build."), exe);
-        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
-        string shortcutPath = Path.Combine(desktop, "Daytona Reborn 0.13.lnk");
-        dynamic shortcut = shell.CreateShortcut(shortcutPath);
-        shortcut.TargetPath = exe;
-        shortcut.Arguments = "--rom \"" + ownRom + "\"";
-        shortcut.WorkingDirectory = run;
-        shortcut.Save();
-        MessageBox.Show(T("Le jeu est prêt. Lancez le raccourci sur votre bureau.\n", "The game is ready. Open the shortcut on your desktop.\n") + shortcutPath, "Daytona Reborn");
+    }
+
+    private static string Reason(string run)
+    {
+        string file = Path.Combine(run, ResultFile);
+        return File.Exists(file) ? File.ReadAllText(file).Trim() : "";
+    }
+
+    // Runs setup.ps1 until it succeeds, or until the player stops; then the
+    // setup folder (with the ROM) is kept for a later resume.
+    private static bool Build(string run)
+    {
+        while (true)
+        {
+            int code = RunSetup(run);
+            if (code == 0 && File.Exists(Path.Combine(run, CompleteMarker)))
+            {
+                MessageBox.Show(T("Le jeu est prêt. Lancez le raccourci « " + Title + " » sur votre bureau.", "The game is ready. Open the \"" + Title + "\" shortcut on your desktop."), Title);
+                return true;
+            }
+            string log = Path.Combine(run, "setup.log");
+            if (code == CodeNoWinget)
+            {
+                var answer = MessageBox.Show(
+                    T("Il manque WinGet (« Programme d'installation d'application », de Microsoft). Il sert à télécharger Git, CMake, Python et les outils C++.\n\nOui : ouvrir sa page officielle dans le Microsoft Store. Installez-le, puis revenez ici.\nNon : arrêter. Votre ROM reste prête ; relancez cet installateur plus tard pour reprendre.\n\nSans Microsoft Store : https://aka.ms/getwinget",
+                      "WinGet (Microsoft \"App Installer\") is missing. It downloads Git, CMake, Python and the C++ tools.\n\nYes: open its official Microsoft Store page. Install it, then come back here.\nNo: stop. Your ROM stays ready; run this installer again later to resume.\n\nWithout the Microsoft Store: https://aka.ms/getwinget"),
+                    Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                if (answer != DialogResult.Yes) return Stopped(run);
+                OpenOfficialWingetPage();
+                if (MessageBox.Show(T("Quand l'installation de WinGet est terminée, cliquez OK : l'installation du jeu reprend et vérifie de nouveau les outils.",
+                                      "When App Installer has finished installing, click OK: setup resumes and checks the tools again."),
+                                    Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK)
+                    return Stopped(run);
+                continue;
+            }
+            if (code == CodeRestart)
+            {
+                MessageBox.Show(T("Windows doit redémarrer pour terminer l'installation d'un outil. Redémarrez, puis relancez cet installateur : il reprendra avec la même ROM.\n\n",
+                                  "Windows must restart to finish installing a tool. Restart, then run this installer again: it resumes with the same ROM.\n\n") + Reason(run),
+                                Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return false;
+            }
+            string what = code == CodeDownload
+                ? T("Le téléchargement ou l'installation d'un outil a échoué. Vérifiez la connexion Internet.", "A tool could not be downloaded or installed. Check the Internet connection.")
+                : T("La préparation s'est arrêtée (code " + code + ").", "Setup stopped (exit " + code + ").");
+            if (MessageBox.Show(what + "\n\n" + Reason(run) + "\n\n" + T("Détail : ", "Details: ") + log + "\n\n" + T("Réessayer maintenant ?", "Try again now?"),
+                                Title, MessageBoxButtons.RetryCancel, MessageBoxIcon.Error) != DialogResult.Retry)
+                return Stopped(run);
+        }
+    }
+
+    private static void OpenOfficialWingetPage()
+    {
+        try { Process.Start("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1"); }
+        catch (Exception) { Process.Start("https://aka.ms/getwinget"); }
+    }
+
+    private static bool Stopped(string run)
+    {
+        MessageBox.Show(T("Installation interrompue. Le jeu déjà installé, son raccourci, vos réglages et vos parties ne sont pas modifiés. Relancez cet installateur pour reprendre avec la même ROM.\n\nDossier : ",
+                          "Setup stopped. The game already installed, its shortcut, your settings and saves are unchanged. Run this installer again to resume with the same ROM.\n\nFolder: ") + run,
+                        Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return false;
     }
 }

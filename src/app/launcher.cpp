@@ -1,5 +1,7 @@
-#include "choix.h"
+#include "app/dvc.h"
+#include "app/choix.h"
 #include "app/launcher.h"
+#include "app/hdr_shadow.h"
 #include "app/i18n.h"
 #include "app/rom_file.h"
 #ifdef SDL_PLATFORM_IOS
@@ -282,12 +284,18 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             ImGui::Spacing();
             const bool fr = i18n::current() == "fr";
             ImGui::TextUnformatted(fr ? "Panneau de Beginner" : "Beginner billboard");
-            if (ImGui::RadioButton(fr ? "Yeux d'origine" : "Original eyes", !rua::animated) && rua::animated)
-                rua::save_choice(std::filesystem::u8path(Config::pref_dir()), false);
+            using rua::Pattern;
+            auto choice = [&](const char* label, Pattern next) {
+                if (ImGui::RadioButton(label, rua::pattern == next) && rua::pattern != next)
+                    rua::save_choice(std::filesystem::u8path(Config::pref_dir()), next);
+            };
+            choice(fr ? "Yeux d'origine" : "Original eyes", Pattern::Original);
             ImGui::SameLine();
-            if (ImGui::RadioButton(fr ? "Logo RUA animé" : "Animated RUA logo", rua::animated) && !rua::animated)
-                rua::save_choice(std::filesystem::u8path(Config::pref_dir()), true);
-            ImGui::TextDisabled(fr ? "Animation en rendu matériel Direct3D 12." : "Animation requires the Direct3D 12 hardware renderer.");
+            choice(fr ? "Logo RUA animé" : "Animated RUA logo", Pattern::Rua);
+            ImGui::SameLine();
+            choice(fr ? "Mire de couleurs" : "Colour chart", Pattern::Chart);
+            ImGui::TextDisabled("%s", fr ? "Sur le panneau avant Sonic, en rendu matériel Direct3D 12." :
+                                          "On the billboard before Sonic, with Direct3D 12 hardware rendering.");
             if (rua::save_failed)
                 ImGui::TextUnformatted(fr ? "Impossible d'enregistrer ce choix." : "Could not save this preference.");
             ImGui::Separator();
@@ -521,9 +529,24 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             if (!hdr_status_.empty()) {
                 ImGui::SameLine();
                 ImGui::Text(TX("Sortie actuelle : %s"), hdr_status_.c_str());
+                if(vibrance::active()) {ImGui::SameLine(); ImGui::Text(" / RTX Dynamic Vibrance %d %%", vibrance::applied_intensity);}
             }
             ImGui::TextDisabled(TX("Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\n"
                                 "S'applique tout de suite ; le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."));
+            ImGui::BeginDisabled(!vibrance::available);
+            if (ImGui::Checkbox("RTX Dynamic Vibrance", &vibrance::enabled)) cfg_.save();
+            ImGui::BeginDisabled(!vibrance::enabled);
+            ImGui::SetNextItemWidth(200);
+            if (ImGui::SliderInt(TX("Intensité des couleurs RTX"), &vibrance::intensity, 0, 100, "%d %%", ImGuiSliderFlags_AlwaysClamp)) cfg_.save();
+            ImGui::EndDisabled();
+            ImGui::EndDisabled();
+            if (!vibrance::available) ImGui::TextDisabled("%s", vibrance::reason);
+            ImGui::BeginDisabled(hdr_status_ != "HDR10");
+            ImGui::SetNextItemWidth(200);
+            if (ImGui::SliderInt(TX("Profondeur des noirs HDR10"), &hdr_shadow::depth, 0, 50,
+                                 "%d %%", ImGuiSliderFlags_AlwaysClamp)) cfg_.save();
+            ImGui::TextDisabled("%s", TX("En direct. 0 % retrouve les noirs d’origine. Maintenez F8 pour comparer en jeu."));
+            ImGui::EndDisabled();
             const int scenery_width = 496 + 2 * rt::GameLoop::wide_margin(cfg_.arcade_43() ? 0.0 : cfg_.aspect_ratio());
             const uint32_t automatic_budget = rt::automatic_scenery_budget(scenery_width, cfg_.draw_distance);
             int budget_mode = cfg_.draw_budget ? 1 : 0;

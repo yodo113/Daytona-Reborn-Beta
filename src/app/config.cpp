@@ -1,4 +1,6 @@
+#include "app/dvc.h"
 #include "app/config.h"
+#include "app/hdr_shadow.h"
 #include "runtime/scenery.h"
 
 #include <algorithm>
@@ -30,6 +32,9 @@ void Config::load() {
 }
 
 void Config::read(std::istream &f) {
+    vibrance::enabled=false;
+    vibrance::intensity=25;
+    hdr_shadow::depth = 0;
     std::string line;
     while (std::getline(f, line)) {
         const auto eq = line.find('=');
@@ -49,6 +54,9 @@ void Config::read(std::istream &f) {
         else if (k == "interpolate") interpolate = v == "1";
         else if (k == "cars_near_model") cars_near_model = v == "1";
         else if (k == "sun_shadows") sun_shadows = v == "1";
+        else if (k == "rtx_dynamic_vibrance") vibrance::enabled=(v=="1");
+        else if (k == "rtx_vibrance_intensity") vibrance::intensity=std::clamp(std::atoi(v.c_str()),0,100);
+        else if (k == "hdr_shadow_depth") hdr_shadow::depth = std::clamp(std::atoi(v.c_str()), 0, 50);
         else if (k == "hdr10") hdr10 = v == "1";
         else if (k == "sky_light") sky_light = v == "1";
         else if (k == "sun_height") {
@@ -142,6 +150,9 @@ void Config::write(std::ostream &f) const {
     f << "interpolate=" << (interpolate ? 1 : 0) << "\n";
     f << "cars_near_model=" << (cars_near_model ? 1 : 0) << "\n";
     f << "sun_shadows=" << (sun_shadows ? 1 : 0) << "\n";
+    f << "rtx_dynamic_vibrance=" << int(vibrance::enabled) << "\n";
+    f << "rtx_vibrance_intensity=" << vibrance::intensity << "\n";
+    f << "hdr_shadow_depth=" << hdr_shadow::depth << "\n";
     f << "hdr10=" << (hdr10 ? 1 : 0) << "\n";
     f << "sun_height=" << sun_height << "\n";
     f << "sky_light=" << (sky_light ? 1 : 0) << "\n";

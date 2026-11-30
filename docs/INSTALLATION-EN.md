@@ -1,17 +1,41 @@
-# Daytona Arcade Native beta 0.13
+# Daytona Reborn 0.14 for Windows
 
 Daytona Arcade Native runs *Daytona USA* (Sega Model 2, Revision A, 1994)
 as native code on Windows. It builds on alphanu1's
 [daytona-arcade-recomp](https://github.com/alphanu1/daytona-arcade-recomp).
 
 You need 64-bit Windows 10 or 11, an internet connection for first-time setup
-and about 10 GB of free space. A Direct3D 12 graphics card is recommended for
+and free disk space for the C++ tools and the build. A Direct3D 12 graphics card is recommended for
 the visual enhancements. You also need your own Revision A ROM set. The
 project does not include ROMs or a prebuilt game.
 
+## Prerequisites for first-time setup on 64-bit Windows
+
+Have your own *Daytona USA* Revision A ROM archive and an internet connection ready, and allow time for the first installation. Daytona Reborn builds the game on your PC. Open the installer and select your ROM. Setup uses **WinGet** to download missing tools. If Windows cannot find WinGet, install or update Microsoft App Installer, then resume setup. [Get WinGet from Microsoft](https://aka.ms/getwinget)
+
+Setup checks for **Git, CMake, Ninja and Python 3**, then for the **Visual Studio 2022 C++ Build Tools**, including **Clang and the Windows SDK**. The Build Tools provide the compiler without requiring the full Visual Studio IDE. On a clean PC, the SDK installs its components one at a time, which can take a while. Keep the setup window open. Setup reuses tools it already detects.
+
+On a clean Windows system, our test took 3 hours and 52 minutes to prepare the tools and build the game after adding WinGet. Once setup creates the shortcut, open **Daytona Reborn 0.14** from the desktop.
+
+## Updating from beta 0.13
+
+Version 0.13 does not check for new releases. To move to the next beta on Windows, open the [official beta releases](https://github.com/yodo113/Daytona-Reborn-Beta/releases). Check the version number at the top of the release and expand **Assets**. Download **Daytona-Reborn-Setup-x64.exe**.
+
+Close the game before running the installer. Keep your current installation, profile and personal *Daytona USA* Revision A ROM archive. If the installer asks for your ROM, select that archive. When setup finishes, launch the game from the shortcut shown by the installer and check your language, settings and saved progress.
+
+## In-game colour on GeForce RTX
+
+Enable the overlay and game filters in the NVIDIA app. During a race, press **Alt + Z → Game Filters** or **Alt + F3**, choose a profile and select **RTX Dynamic Vibrance** if listed. Adjust the intensity to taste. The switch inside Daytona is greyed out in beta 0.14. The game has a separate setting for native HDR10.
+
+## If version 0.13 stopped after you selected your ROM
+
+If `setup.log` says `Install App Installer from the Microsoft Store to install Git.Git`, Windows could not find WinGet when setup tried to install Git. Install or update **App Installer** from the Microsoft Store. Open a new PowerShell window and run `winget --version` to check that it prints a version number. [Microsoft’s WinGet guide](https://learn.microsoft.com/en-us/windows/package-manager/winget/)
+
+To finish installing **0.13** and get its desktop shortcut, reopen its installer executable and select your ROM again. That executable creates the shortcut after the build succeeds.
+
 ## Windows installer
 
-Download **Daytona-Reborn-Setup-x64.exe** from the GitHub release assets. Run it and select your own Revision A archive. The installer downloads missing build tools and builds the game on your PC. Leave the setup window open. When it finishes, use the **Daytona Reborn 0.13** shortcut on your desktop. The following instructions cover building the same version manually.
+Download **Daytona-Reborn-Setup-x64.exe** from the GitHub release assets. Run it and select your own Revision A archive. The installer downloads missing build tools and builds the game on your PC. Leave the setup window open. When it finishes, use the desktop shortcut named by the installer. The following instructions cover building the same version manually.
 
 ## Install and build
 
@@ -54,7 +78,7 @@ Download **Daytona-Reborn-Setup-x64.exe** from the GitHub release assets. Run it
 - New profiles use the **Cabinet** colour preset (gamma 2.4).
 - To try **Sun shadows (experimental ray tracing)**, enable them in
   **Settings**, **Display** and restart. Direct3D 12 with DXR 1.1 is
-  required. Sky light is optional.
+  required. Sky light is optional. The game checks the GPU and driver for DXR support. You can leave NVIDIA developer mode off.
 - Music selection is under **Audio**. See the
   [release notes](NOTES-BETA-EN.md#local-music-files) for the filenames
   used by Saturn / Windows and Dreamcast.

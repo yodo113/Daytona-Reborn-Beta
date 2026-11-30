@@ -1,4 +1,4 @@
-# Daytona Arcade Native : installer et jouer (Windows)
+# Daytona Reborn 0.14 sous Windows
 
 Daytona Arcade Native est une édition PC de *Daytona USA* (Sega Model 2,
 Revision A, 1994). Elle s'appuie sur la recompilation statique
@@ -7,12 +7,36 @@ d'alphanu1, et y ajoute un menu PC, l'écran large, une distance d'affichage
 allongée et un décor en volume.
 
 **Aucune donnée du jeu n'est fournie.** Le jeu est reconstruit sur votre
-ordinateur, à partir de **votre propre copie** de la ROM. Pour Windows x64, téléchargez **Daytona-Reborn-Setup-x64.exe** dans les pièces jointes de la bêta 0.13 sur GitHub. Ouvrez l’installateur et sélectionnez votre archive Revision A. La préparation initiale télécharge les outils nécessaires et construit le jeu. Gardez la fenêtre de préparation ouverte. À la fin, utilisez le raccourci **Daytona Reborn 0.13** sur le bureau. Les étapes ci-dessous permettent de construire manuellement la même version depuis les sources.
+ordinateur, à partir de **votre propre copie** de la ROM. Pour Windows x64, téléchargez **Daytona-Reborn-Setup-x64.exe** dans les pièces jointes de la publication 0.14 sur GitHub. Ouvrez l’installateur et sélectionnez votre archive Revision A. La préparation initiale télécharge les outils nécessaires et construit le jeu. Gardez la fenêtre de préparation ouverte. À la fin, utilisez le raccourci indiqué par l’installateur sur le bureau. Les étapes ci-dessous permettent de construire manuellement la même version depuis les sources.
 
-## Ce qu'il vous faut
+## Prérequis pour une première installation sur Windows x64
+
+Prévoyez votre archive personnelle de *Daytona USA* Revision A, une connexion Internet et du temps pour la première installation. Daytona Reborn compile le jeu sur votre PC. Ouvrez l’installateur et choisissez votre ROM. Si un outil manque, l’installateur utilise **WinGet** pour le télécharger. Si Windows ne trouve pas WinGet, installez ou mettez à jour l’application Microsoft qui le fournit, puis reprenez l’installation. [Obtenir WinGet auprès de Microsoft](https://aka.ms/getwinget)
+
+L’installateur vérifie la présence de **Git, CMake, Ninja et Python 3**, puis celle des **outils de génération Visual Studio 2022 pour C++**, avec **Clang et le SDK Windows**. Les outils de génération suffisent pour cette étape, même si vous n’avez jamais installé l’éditeur Visual Studio. Sur un Windows vierge, le SDK installe ses composants un par un et cette étape peut être longue. Gardez la fenêtre de préparation ouverte. Les outils déjà détectés sont réutilisés.
+
+Sur un Windows vierge, notre essai a pris 3 h 52 pour préparer les outils et compiler le jeu après l’ajout de WinGet. Une fois le raccourci créé, ouvrez **Daytona Reborn 0.14** depuis le bureau.
+
+## Mettre à jour depuis la bêta 0.13
+
+La 0.13 ne recherche pas les nouvelles versions. Pour passer à la bêta suivante sous Windows, ouvrez la [liste officielle des bêtas](https://github.com/yodo113/Daytona-Reborn-Beta/releases). Vérifiez le numéro de version en tête de la publication et ouvrez la rubrique **Assets**. Téléchargez **Daytona-Reborn-Setup-x64.exe**.
+
+Fermez le jeu avant d’ouvrir l’installateur. Gardez votre installation actuelle, votre profil et votre archive personnelle de *Daytona USA* Revision A. Si l’installateur demande la ROM, sélectionnez cette archive. Une fois la préparation terminée, lancez le jeu depuis le raccourci indiqué par l’installateur et vérifiez que vous retrouvez votre langue, vos réglages et votre partie sauvegardée.
+
+## Couleurs en jeu avec une GeForce RTX
+
+Dans NVIDIA App, activez la superposition et les filtres de jeu. En course, appuyez sur **Alt + Z → Filtres de jeu** ou sur **Alt + F3**, sélectionnez votre profil puis **RTX Dynamic Vibrance** si le filtre est proposé. Réglez son intensité à votre goût. La case intégrée à Daytona est grisée dans la bêta 0.14. Le HDR10 du jeu se règle séparément.
+
+## Si l’installation de la 0.13 s’est arrêtée après le choix de la ROM
+
+Si le journal `setup.log` contient `Install App Installer from the Microsoft Store to install Git.Git`, Windows n’a pas trouvé WinGet au moment d’installer Git. Installez ou mettez à jour **Programme d’installation d’application** depuis le Microsoft Store, puis ouvrez une nouvelle fenêtre PowerShell et tapez `winget --version`. La commande doit afficher un numéro de version. [Guide WinGet de Microsoft](https://learn.microsoft.com/fr-fr/windows/package-manager/winget/)
+
+Pour terminer l’installation de la **0.13** avec son raccourci Bureau, rouvrez son exécutable d’installation et sélectionnez de nouveau votre ROM. Cet exécutable crée le raccourci après la compilation.
+
+## Pour compiler manuellement depuis les sources
 
 1. **Windows 10 ou 11, 64 bits**, avec une connexion internet pour la
-   première installation et une dizaine de Go libres.
+   première installation et de l’espace libre pour les outils C++ et la compilation.
 2. **Une carte graphique compatible Direct3D 12**, recommandée. Le jeu
    fonctionne aussi sans, mais les améliorations visuelles demandent
    Direct3D 12.
@@ -107,7 +131,7 @@ Dans la partie **Améliorations** :
 - Les nouveaux profils utilisent les couleurs **Borne** (gamma 2,4).
 - Dans **Réglages**, **Affichage**, activez les **Ombres du soleil (ray
   tracing, expérimental)** uniquement si vous souhaitez les essayer. Il faut
-  Direct3D 12 avec DXR 1.1 et un redémarrage. La lumière du ciel est facultative.
+  Direct3D 12 avec DXR 1.1 et un redémarrage. La lumière du ciel est facultative. Le jeu détecte la prise en charge du DXR par la carte et son pilote. Le mode développeur NVIDIA peut rester désactivé.
 - Le menu **Audio** permet de choisir la musique. Les noms des fichiers
   nécessaires pour Saturn / Windows et Dreamcast figurent dans les
   [notes de version](NOTES-BETA-FR.md#fichiers-de-musique-locaux).

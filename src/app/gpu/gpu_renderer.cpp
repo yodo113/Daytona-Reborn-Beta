@@ -1,4 +1,6 @@
+#include "aretes.h"
 #include "app/choix.h"
+#include "colour_chart.h"
 #include "app/gpu/gpu_renderer.h"
 
 #include "app/gpu/m2_polygon_material.h"
@@ -13,9 +15,13 @@
 #include <numeric>
 
 #include "normales.h"
+#include "masque.h"
 #include "poster_bytecode.h"
+#include "cache_blob.h"
+#include "wall_cache.h"
 #include "app/rua.h"
 #include <cstdio>
+#include "couverture-memoire.h"
 namespace {
 SDL_GPUBuffer *poster_buffer = nullptr;
 bool load_poster(SDL_GPUDevice *dev) {
@@ -26,7 +32,7 @@ bool load_poster(SDL_GPUDevice *dev) {
     if (!bytes || size != 96u*87381u*4u) { SDL_free(bytes); return false; }
     SDL_GPUBufferCreateInfo bi{};
     bi.usage = SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;
-    bi.size = static_cast<Uint32>(size);
+    bi.size = static_cast<Uint32>(size + chart::texels * sizeof(uint32_t));
     poster_buffer = SDL_CreateGPUBuffer(dev,&bi);
     SDL_GPUTransferBufferCreateInfo ti{};
     ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
@@ -36,6 +42,7 @@ bool load_poster(SDL_GPUDevice *dev) {
     bool ok = false;
     if (mapped) {
         std::memcpy(mapped,bytes,size);
+        chart::make_texture(static_cast<uint32_t*>(mapped) + size/sizeof(uint32_t));
         SDL_UnmapGPUTransferBuffer(dev,stage);
         auto *cmd = poster_buffer ? SDL_AcquireGPUCommandBuffer(dev) : nullptr;
         if (cmd) {
@@ -136,11 +143,15 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
     dev_ = dev;
     frame_format_ = format;
     auto formats = SDL_GetGPUShaderFormats(dev_);
-    bool use_poster = (formats & SDL_GPU_SHADERFORMAT_DXIL) && !(formats & SDL_GPU_SHADERFORMAT_SPIRV);
-    if (use_poster && !load_poster(dev_)) {
+    const bool use_dxil = (formats & SDL_GPU_SHADERFORMAT_DXIL) && !(formats & SDL_GPU_SHADERFORMAT_SPIRV);
+    if(use_dxil){
+        SDL_GPUBufferCreateInfo ci{};ci.usage=SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;ci.size=wall_mips::bytes;
+        wall_mips::buffer=SDL_CreateGPUBuffer(dev_,&ci);
+        if(!wall_mips::buffer)return false;
+    }
+    if (use_dxil && !load_poster(dev_)) {
         if (poster_buffer) SDL_ReleaseGPUBuffer(dev_,poster_buffer);
         poster_buffer = nullptr;
-        use_poster = false;
         SDL_Log("RUA artwork unavailable; displaying the original billboard.");
     }
     for (int i = 0; i < 256; i++) // the rasterizer's gamma (MAME video_start)
@@ -148,8 +159,8 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
 
     SDL_GPUShader *vs_poly = shader(k_vs_poly_spv, sizeof k_vs_poly_spv, k_vs_poly_dxil, sizeof k_vs_poly_dxil,
                                     k_vs_poly_msl, "vs_poly", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
-    SDL_GPUShader *ps_poly = shader(k_ps_poly_spv, sizeof k_ps_poly_spv, use_poster?poster_shader:filtered_dxil, use_poster?sizeof poster_shader:sizeof filtered_dxil,
-                                    k_ps_poly_msl, "ps_poly", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, use_poster ? 5 : 4);
+    SDL_GPUShader *ps_poly = shader(k_ps_poly_spv, sizeof k_ps_poly_spv, wall_mips::buffer?cache_shader:filtered_dxil, wall_mips::buffer?sizeof cache_shader:sizeof filtered_dxil,
+                                    k_ps_poly_msl, "ps_poly", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, wall_mips::buffer ? 6 : 4);
     SDL_GPUShader *vs_quad = shader(k_vs_quad_spv, sizeof k_vs_quad_spv, k_vs_quad_dxil, sizeof k_vs_quad_dxil,
                                     k_vs_quad_msl, "vs_quad", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
     SDL_GPUShader *ps_quad = shader(k_ps_quad_spv, sizeof k_ps_quad_spv, k_ps_quad_dxil, sizeof k_ps_quad_dxil,
@@ -276,6 +287,8 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
 
 void GpuRenderer::shutdown() {
     if (!dev_) return;
+    if(wall_mips::buffer){ 
+        SDL_ReleaseGPUBuffer(dev_,wall_mips::buffer);wall_mips::buffer=nullptr;wall_mips::ready=false; }
     if (poster_buffer) { SDL_ReleaseGPUBuffer(dev_,poster_buffer); poster_buffer=nullptr; }
     if (poly_pipe_) SDL_ReleaseGPUGraphicsPipeline(dev_, poly_pipe_), poly_pipe_ = nullptr;
     for (SDL_GPUGraphicsPipeline **p : {&quad_pipe_, &back_pipe_, &front_pipe_})
@@ -337,7 +350,7 @@ bool GpuRenderer::ensure(int w, int h, int pixel_w, int pixel_h, uint32_t vert_b
         if (!vbuf_) return false;
     }
     const uint32_t need = uint32_t(w) * uint32_t(h) * 4 + uint32_t(sizeof(QuadVertex) * 6) + vert_bytes +
-                          kTexramBytes + kLumaBytes + kXlatEntries * 4 + kTilePixBytes + kSkyBytes + kTileDataWords * 4 + (opponent_atlas_ && !opponent_atlas_uploaded_ ? OpponentBodies::atlas_bytes : 0);
+                          kTexramBytes + kLumaBytes + kXlatEntries * 4 + kTilePixBytes + kSkyBytes + kTileDataWords * 4 + wall_mips::bytes + (opponent_atlas_ && !opponent_atlas_uploaded_ ? OpponentBodies::atlas_bytes : 0);
     if (need > upload_size_) {
         if (upload_) SDL_ReleaseGPUTransferBuffer(dev_, upload_);
         upload_size_ = need * 2;
@@ -353,6 +366,7 @@ bool GpuRenderer::ensure(int w, int h, int pixel_w, int pixel_h, uint32_t vert_b
 // The polygons as triangles, in the rasterizer's order, batched by clip rectangle.
 void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sharp_textures,
                         const std::vector<rt::GeoPoly> &polys) {
+    if (triangles_) terrain_edge::observe(polys);
     verts_.clear();
     batches_.clear();
     fixed_opaque_begin_ = ~0u;
@@ -490,6 +504,21 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         auto material = m2gpu::pack_polygon_material(
             poly.texheader[0], poly.texheader[1], poly.texheader[2], poly.luma, poly.texlod, lod_bias, color);
         if (sharp_textures) material.info[0] |= 1u << 23;
+        float texture_slot=1.0f;
+        if (wall_mips::buffer && rua::beginner && walls::id(poly)>=0) {
+            const int slot=walls::slot(poly);
+            if(slot>=0) {
+                wall_mips::needed_this_frame=true;
+                material.info[0]|=1u<<29;
+                texture_slot=float(slot); // more.y stores the packed DXR normal.
+
+            }
+        }
+
+        if(wall_mips::buffer && rua::beginner) {
+            const int slot=wall_mips::extra_slot(poly);
+            if(slot>=0){wall_mips::needed_this_frame=true;material.info[0]|=1u<<29;texture_slot=float(slot);}
+        }
         if (poly.local_texture) {
             material.info[0] = 1u << 24;
             material.info[1] = poly.local_texture - 1;
@@ -502,9 +531,9 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             poly.texheader[0]==0x4412 && poly.texheader[1]==0 && poly.texheader[3]==0x0b00 &&
             ((oba==0x8d5c9b && tex==0x0a18) || (oba==0x8d5cc4 && tex==0x0a1c) ||
              (oba==0x8d5ced && tex==0x0b18));
-        if (poster && rua::animated) {
+        if (poster && rua::pattern != rua::Pattern::Original) {
             material.info[0] |= 1u << 30;
-            material.info[1] = rua::phase;
+            material.info[1] = rua::pattern == rua::Pattern::Chart ? 96u : rua::phase;
         }
         // model2_3d_project, then a fan from vertex 0 (the polygon is convex)
         PolyVertex v[8];
@@ -514,8 +543,13 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             const float ooz = 1.0f / z; // render_one, textured: p[0] = 1/z, p[1..2] scaled by it / 8
             v[k] = {float(crtc_x + dx + poly.center[0]) + g0.x / z, float((384 - poly.center[1]) + crtc_y) - g0.y / z, depth,
                     ooz, g0.p[1] * ooz * (1.0f / 8.0f), g0.p[2] * ooz * (1.0f / 8.0f),
-                    r, g, b, 1.0f, {material.info[0], material.info[1], material.info[2], material.info[3]},
+                    r, g, b, texture_slot, {material.info[0], material.info[1], material.info[2], material.info[3]},
                     {material.more[0], material.more[1]}};
+        }
+        if(renderer==3 && !poly.local_texture && !poly.mobile_key.part &&
+           lattice_cache::material(mem,video.instance(),poly.texheader[2],material.info[0])) {
+            // Raster receiver metadata only. The casting geometry and its UVs remain physical.
+            for(int corner=0;corner<poly.num_vertices;++corner)v[corner].info[0]|=(1u<<28u);
         }
         if (triangles_ && i < polys.size()) {
             // The shadows' camera is the most common one (window, centre,
@@ -810,6 +844,7 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
     // output pixels, and use the finer buffer only for coverage.
     const int output_h = sharp_textures ? pixel_h / 2 : pixel_h;
     const int lod_scale = std::clamp(int(std::lround(double(output_h) / h)), 1, 4);
+    wall_mips::needed_this_frame=false;
     const auto &original = pose_polys ? *pose_polys : video.gpu_polys();
     const auto *replacement = opponent_atlas_ ? opponent_bodies_.replace(original) : nullptr;
     build(video, w, h, lod_scale, sharp_textures, replacement ? *replacement : original);
@@ -919,6 +954,8 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
     const uint32_t opponent_at = tiledata_at + kTileDataWords * 4;
     if (upload_opponents)
         std::memcpy(p + opponent_at, opponent_bodies_.atlas().data(), OpponentBodies::atlas_bytes);
+    const uint32_t panel_at=opponent_at+(upload_opponents?OpponentBodies::atlas_bytes:0);
+    const bool update_panel=have_mem && rua::beginner && wall_mips::prepare(video,xlat_table_,p+panel_at);
     SDL_UnmapGPUTransferBuffer(dev_, upload_);
 
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
@@ -939,6 +976,7 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
         dst.d = 1;
         SDL_UploadToGPUTexture(copy, &src, &dst, true);
     }
+    if(update_panel)upload_buffer(panel_at,wall_mips::buffer,0,wall_mips::bytes);
     upload_buffer(quad_at, qbuf_, 0, sizeof quad);
     if (vert_bytes) upload_buffer(verts_at, vbuf_, 0, vert_bytes);
     if (have_mem) {
@@ -1002,8 +1040,8 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
         SDL_BindGPUGraphicsPipeline(pass, poly_pipe_);
         SDL_GPUBufferBinding vb{vbuf_, 0};
         SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
-        SDL_GPUBuffer *storage[5] = {texram_, luma_, xlat_, opponent_atlas_ ? opponent_atlas_ : texram_, poster_buffer};
-        SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, poster_buffer ? 5 : 4);
+        SDL_GPUBuffer *storage[6] = {texram_, luma_, xlat_, opponent_atlas_ ? opponent_atlas_ : texram_, poster_buffer ? poster_buffer : texram_,wall_mips::buffer};
+        SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, wall_mips::buffer ? 6 : 4);
         for (const Batch &b : batches_) {
             if (!b.count) continue;
             const int x0 = b.clip.x * pixel_w / w;
@@ -1113,8 +1151,8 @@ bool GpuRenderer::enable_shadows() {
     };
     SDL_GPUShader *vs_poly = dxil(k_vs_poly_dxil, sizeof k_vs_poly_dxil, "vs_poly", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 0);
     SDL_GPUShader *vs_quad = dxil(k_vs_quad_dxil, sizeof k_vs_quad_dxil, "vs_quad", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 0);
-    SDL_GPUShader *ps_z = dxil(geometric_light()?ps_view_z_geometry:k_ps_view_z_dxil, geometric_light()?sizeof ps_view_z_geometry:sizeof k_ps_view_z_dxil, "ps_view_z", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0);
-    SDL_GPUShader *ps_z2 = dxil(geometric_light()?ps_view_z2_geometry:k_ps_view_z2_dxil, geometric_light()?sizeof ps_view_z2_geometry:sizeof k_ps_view_z2_dxil, "ps_view_z2", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0);
+    SDL_GPUShader *ps_z = dxil(geometric_light()?fil_z0:k_ps_view_z_dxil, geometric_light()?sizeof fil_z0:sizeof k_ps_view_z_dxil, "ps_view_z", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0);
+    SDL_GPUShader *ps_z2 = dxil(geometric_light()?fil_z1:k_ps_view_z2_dxil, geometric_light()?sizeof fil_z1:sizeof k_ps_view_z2_dxil, "ps_view_z2", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0);
     SDL_GPUShader *ps_front = dxil(k_ps_front_z_dxil, sizeof k_ps_front_z_dxil, "ps_front_z",
                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 2);
     SDL_GPUShader *ps_quad = dxil(k_ps_quad_z_dxil, sizeof k_ps_quad_z_dxil, "ps_quad_z", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1, 0);

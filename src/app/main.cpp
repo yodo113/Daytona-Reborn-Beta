@@ -1,4 +1,5 @@
-#include "choix.h"
+#include "app/dvc.h"
+#include "app/choix.h"
 #include "rua.h"
 // daytona: the recompiled game with its launcher, in one window. SDL3 for the
 // window, input and GPU (SDL_GPU: Vulkan or Direct3D 12 on Windows, Vulkan
@@ -31,6 +32,7 @@
 #include "app/hdr10_choice.h"
 #ifndef M2_MOBILE
 #include "app/gpu/hdr10_present.h"
+#include "app/hdr_shadow.h"
 #endif
 #include "app/startup_error.h"
 #include "app/ffb.h"
@@ -806,7 +808,8 @@ int main(int argc, char **argv) {
     const char *gpu_driver = SDL_GetGPUDeviceDriver(dev);
     // The same curve without HDR10: a last pass into the SDR swapchain.
     app::Hdr10Present sdr_curve(dev, 0.0f, display_gamma, true, display_saturation);
-    const bool sdr_curve_ready = display_adjusted && gpu_driver && std::strcmp(gpu_driver, "direct3d12") == 0 &&
+    vibrance::open(dev,std::filesystem::u8path(app::Config::pref_dir()));
+    const bool sdr_curve_ready = (display_adjusted || vibrance::available) && gpu_driver && std::strcmp(gpu_driver, "direct3d12") == 0 &&
                                  SDL_GetGPUSwapchainTextureFormat(dev, window) == app::Hdr10Present::scene_format &&
                                  sdr_curve.init();
     // M2_MIRE=FILE.bmp: show a colour test pattern instead of the game, through
@@ -1435,6 +1438,15 @@ int main(int argc, char **argv) {
                     hdr_reason = hdr10 ? "needs Direct3D 12" : "";
                 }
             }
+        }
+        const bool original_shadows = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) &&
+                                      SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_F8];
+        const int shadow_depth = hdr_active && !original_shadows ? hdr_shadow::depth : 0;
+        static int last_shadow_depth = -1;
+        if (shadow_depth != last_shadow_depth) {
+            hdr_present.set_shadow_depth(shadow_depth);
+            std::printf("daytona: HDR shadow depth %d percent\n", shadow_depth);
+            last_shadow_depth = shadow_depth;
         }
         launcher.set_hdr_status(app::hdr10_status_text(hdr_active, hdr10, hdr_reason));
 #endif
@@ -2237,6 +2249,8 @@ int main(int argc, char **argv) {
                 blit.filter = SDL_GPU_FILTER_NEAREST;
                 SDL_BlitGPUTexture(cmd, &blit);
             }
+            if (target != swap) vibrance::apply(cmd,target,sw,sh);
+
             if (hdr_active && !hdr_present.compose(cmd, swap)) {
                 SDL_Log("HDR10 composition failed: %s", SDL_GetError());
                 SDL_SubmitGPUCommandBuffer(cmd);
@@ -2392,6 +2406,7 @@ int main(int argc, char **argv) {
         }
         hardware_trace.reset();
     }
+    vibrance::close();
     home_scene.shutdown();
     hdr_present.reset();
     sdr_curve.reset(); // before the device goes

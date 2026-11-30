@@ -1,8 +1,12 @@
 # Daytona USA static recompilation
 
-**Français : [installer et jouer](docs/INSTALLATION-FR.md) · [nouveautés de la bêta 0.13 et guide HDR10](docs/NOUVEAUTES-013-FR.md)**
+**Bêta 0.14 pour Windows x64 / Windows x64 beta 0.14**
 
-**English: [install and play](docs/INSTALLATION-EN.md) · [beta 0.13 changes and HDR10 guide](docs/CHANGES-013-EN.md)**
+[Télécharger l’installateur Windows / Download the Windows installer](https://github.com/yodo113/Daytona-Reborn-Beta/releases/download/v0.14-beta/Daytona-Reborn-Setup-x64.exe) · [Notes de version / Release notes](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.14-beta)
+
+**Français** — Si la 0.13 a bloqué après le choix de la ROM, utilisez l’installateur 0.14. Il prépare les outils manquants et compile le jeu sur votre PC. Sur un Windows vierge, cette étape peut prendre plusieurs heures. [Prérequis et guide Windows](docs/INSTALLATION-FR.md)
+
+**English** — If setup stopped after ROM selection in 0.13, use the 0.14 installer. It prepares the missing tools and builds the game on your PC. First-time setup on a clean Windows system can take several hours. [Prerequisites and Windows guide](docs/INSTALLATION-EN.md)
 
 Daytona USA (Sega Model 2) rebuilt as native code: the game's i960 program
 and the TGP program it uploads are statically recompiled to portable C++,

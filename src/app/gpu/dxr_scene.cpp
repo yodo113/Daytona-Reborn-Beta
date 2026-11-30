@@ -1,3 +1,4 @@
+#include "aretes.h"
 #include <vector>
 #include "app/gpu/dxr_scene.h"
 
@@ -19,6 +20,11 @@ using Microsoft::WRL::ComPtr;
 #endif
 
 #include "normales.h"
+#include "air_blob.h"
+#include "filtre_blob.h"
+#include "couche_scene.h"
+#include "base_scene.h"
+#include "app/rua.h"
 static constexpr bool geometric_light(){return true;}
 namespace app {
 
@@ -73,7 +79,7 @@ struct DxrScene::Impl {
     ComPtr<ID3D12PipelineState> shadow_pipe;
     // the light shafts (cs_shafts, same root signature): one float per 8x8
     // pixels, written then read on the same queue
-    ComPtr<ID3D12PipelineState> shafts_pipe, shadow_large_pipe, shafts_large_pipe;
+    ComPtr<ID3D12PipelineState> shafts_pipe, plain_large_pipe, shadow_large_pipe, shafts_large_pipe;
     ComPtr<ID3D12Resource> haze;
     UINT64 haze_cap = 0;
     ComPtr<ID3D12DescriptorHeap> descriptors;
@@ -195,22 +201,24 @@ bool DxrScene::init(SDL_GPUDevice *dev) {
     }
     D3D12_COMPUTE_PIPELINE_STATE_DESC cp{};
     cp.pRootSignature = impl->shadow_root.Get();
-    cp.CS = {standard_contact, sizeof standard_contact};
+    cp.CS = {filtre_standard, sizeof filtre_standard};
     if (FAILED(impl->device->CreateComputePipelineState(&cp, IID_PPV_ARGS(&impl->shadow_pipe)))) {
         error_ = "shadow compute pipeline";
         return false;
     }
-    cp.CS = {k_cs_shafts_dxil, sizeof k_cs_shafts_dxil};
+    cp.CS = {air_cs_shafts, sizeof air_cs_shafts};
     if (FAILED(impl->device->CreateComputePipelineState(&cp, IID_PPV_ARGS(&impl->shafts_pipe)))) {
         error_ = "light shafts compute pipeline";
         return false;
     }
     cp.CS = {k_cs_shadow_large_dxil, sizeof k_cs_shadow_large_dxil};
     if(geometric_light()){
-        cp.CS={cs_norm,sizeof cs_norm};
+        cp.CS={couche_scene,sizeof couche_scene};
     }
     if (SUCCEEDED(impl->device->CreateComputePipelineState(&cp, IID_PPV_ARGS(&impl->shadow_large_pipe)))) {
-        cp.CS = {k_cs_shafts_large_dxil, sizeof k_cs_shafts_large_dxil};
+        cp.CS={base_scene,sizeof base_scene};
+        if(FAILED(impl->device->CreateComputePipelineState(&cp,IID_PPV_ARGS(&impl->plain_large_pipe)))){error_="regional shadow pipeline";return false;}
+        cp.CS = {air_cs_shafts_large, sizeof air_cs_shafts_large};
         impl->device->CreateComputePipelineState(&cp, IID_PPV_ARGS(&impl->shafts_large_pipe));
     }
     D3D12_DESCRIPTOR_HEAP_DESC hd{};
@@ -253,7 +261,8 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
     auto align = [](UINT64 v) { return (v + 255) & ~UINT64(255); };
     const UINT64 vertex_offset = 256;
     const UINT64 cut_offset = align(vertex_offset + UINT64(triangles) * 9 * sizeof(float));
-    const UINT64 record_offset = align(cut_offset + UINT64(cut) * 9 * sizeof(float));
+    const UINT64 edge_offset = align(cut_offset + UINT64(cut)*9*sizeof(float));
+    const UINT64 record_offset = edge_offset+sizeof(terrain_edge::Packet);
     const size_t source_words=texram_ready && shade->cutout_records ? shade->cutout_records->size() : 0;
     const bool vehicle_info=triangles && cut<0xfffffu && source_words==size_t(cut)*8+8*((triangles+63)/64);
     const size_t record_words=vehicle_info?source_words:size_t(cut)*8;
@@ -325,6 +334,7 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
     if (cut) {
         std::memcpy(mapped + cut_offset, shade->cutout_xyz->data(), size_t(cut) * 9 * sizeof(float));
     }
+    if(shade && shade->large_supersampled && geometric_light()){terrain_edge::prepare(*shade);std::memcpy(mapped+edge_offset,terrain_edge::packet.data(),sizeof(terrain_edge::packet));}
     if(record_words)std::memcpy(mapped + record_offset,shade->cutout_records->data(),record_words*sizeof(uint32_t));
     slot.upload->Unmap(0, nullptr);
 
@@ -448,6 +458,7 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
                  {shade->up[0], shade->up[1], shade->up[2]}, shade->fixed_opaque_begin,
                  shade->stable | (vehicle_info ? (cut+1u)<<12 : 0u), shade->min_start};
         static_assert(sizeof params == 31 * 4, "dxr_shadow.hlsl Params");
+        if (rua::beginner && params.physical_air==0) params.physical_air=3;
         list->SetComputeRoot32BitConstants(0, 31, &params, 0);
         list->SetComputeRootShaderResourceView(1, slot.tlas->GetGPUVirtualAddress());
         list->SetComputeRootDescriptorTable(2, gpu);
@@ -474,9 +485,23 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
             list->ResourceBarrier(1, &uav);
             list->SetPipelineState(shadow_pipe);
         }
-        const UINT shadow_span = large_grid ? 32 : 16; // 16 threads, one or two pixels each
-        list->Dispatch((UINT(shade->width) + shadow_span - 1) / shadow_span,
-                       (UINT(shade->height) + shadow_span - 1) / shadow_span, 1);
+        if(large_grid && geometric_light()){
+            // Shaft tracing has finished using this root constant. The sun shader
+            // reuses the same DWORD for the origin of its rectangular dispatch.
+            constexpr unsigned offsetWord=offsetof(decltype(params),fixed_opaque_begin)/sizeof(uint32_t);
+            for(bool edge:{false,true}){
+                list->SetPipelineState(edge?shadow_pipe:d.plain_large_pipe.Get());
+                list->SetComputeRootShaderResourceView(4,edge?slot.upload->GetGPUVirtualAddress()+edge_offset:records);
+                for(const auto& rect:terrain_edge::regions.runs){
+                    if(rect.edge!=edge)continue;
+                    unsigned x=rect.x*terrain_edge::Regions::span,y=rect.y*terrain_edge::Regions::span;
+                    unsigned w=std::min<unsigned>(rect.width*terrain_edge::Regions::span,shade->width-x);
+                    unsigned h=std::min<unsigned>(rect.height*terrain_edge::Regions::span,shade->height-y);
+                    list->SetComputeRoot32BitConstant(0,x/2u|((y/2u)<<16u),offsetWord);
+                    list->Dispatch((w+31)/32,(h+31)/32,1);
+                }
+            }
+        }else list->Dispatch((UINT(shade->width)+15)/16,(UINT(shade->height)+15)/16,1);
 
         std::swap(to.Transition.StateBefore, to.Transition.StateAfter);
         list->ResourceBarrier(1, &to);

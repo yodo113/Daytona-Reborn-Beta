@@ -33,6 +33,7 @@ cbuffer Hdr10Settings : register(b0, space3) {
     // Colour saturation in light (1 = unchanged): each colour moves away
     // from the grey of the same luminance (BT.709 weights), not clipped here.
     float display_saturation;
+    float shadow_depth;
 };
 
 float3 saturate_light(float3 light) {
@@ -82,7 +83,11 @@ float4 ps_hdr10(Quad i) : SV_Target {
     const float4 texel = scene.Sample(source, i.uv);
     const float3 container = bt709_to_bt2020(saturate_light(
         float3(level_to_linear(texel.r), level_to_linear(texel.g), level_to_linear(texel.b))));
-    return float4(hdr10_pq(container.r), hdr10_pq(container.g), hdr10_pq(container.b), 1);
+    // Keep absolute black and the hue of each colour. Ease out by 18% grey.
+    float luminance = dot(container, float3(0.2627, 0.6780, 0.0593));
+    float weight = 1.0 - smoothstep(0.0, 0.18, luminance);
+    float3 adjusted = container * (1.0 - shadow_depth * weight);
+    return float4(hdr10_pq(adjusted.r), hdr10_pq(adjusted.g), hdr10_pq(adjusted.b), 1);
 }
 
 // SDR output with the display curve: the levels are re-encoded for the
