@@ -34,8 +34,13 @@ uint get_texel(uint base_x, uint base_y, int x, int y, uint sheet) {
     return texel & 0x0fu;
 }
 
+
 bool cutout_solid(Cutout c, float2 bary) {
     const float2 uv = c.uv[0] * (1.0 - bary.x - bary.y) + c.uv[1] * bary.x + c.uv[2] * bary.y;
+    if(c.info_x==0x75a800u){
+        uint2 pixel=min(63u,(uint2)(saturate(uv)*64.0));
+        return (texram[0x100000u+c.info_y*128u+2u*pixel.y+pixel.x/32u] & (1u<<(pixel.x%32u)))!=0u;
+    }
     int u = int(uv.x), v = int(uv.y);
     const uint flags = c.info_x;
     const uint w = 32u << ((flags >> 17) & 7u), h = 32u << ((flags >> 20) & 7u);
@@ -183,6 +188,8 @@ float sky_blockage(int2 c,float3 receiver,float3 normal,float3 from,float3 along
         fast.CommitNonOpaqueTriangleHit();
     }
     if(fast.CommittedStatus()!=COMMITTED_TRIANGLE_HIT) return 0;
+    // The separate cherry BLAS is opaque scenery, with no dynamic material index.
+    if(fast.CommittedInstanceID()==1u) return 1;
     uint index=fast.CommittedPrimitiveIndex();
     if(fast.CommittedGeometryIndex()==0){
         Cutout bits=cutouts[first-1+index/64];
@@ -194,6 +201,10 @@ float sky_blockage(int2 c,float3 receiver,float3 normal,float3 from,float3 along
     RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH|RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
     q.TraceRayInline(scene,RAY_FLAG_FORCE_NON_OPAQUE,0xff,ray);
     while(q.Proceed()){
+        if(q.CandidateInstanceID()==1u){
+            q.CommitNonOpaqueTriangleHit();
+            continue;
+        }
         uint i=q.CandidatePrimitiveIndex();
         bool vehicle=false;
         if(q.CandidateGeometryIndex()==0){
@@ -342,7 +353,7 @@ float sheltered_density(float3 origin, float3 up) {
     RayQuery<RAY_FLAG_FORCE_NON_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> query;
     query.TraceRayInline(scene, RAY_FLAG_NONE, 0xff, ray);
     while (query.Proceed()) {
-        if (query.CandidateGeometryIndex() == 0 &&
+        if (query.CandidateInstanceID() == 0 && query.CandidateGeometryIndex() == 0 &&
             query.CandidatePrimitiveIndex() >= p.fixed_opaque_begin)
             query.CommitNonOpaqueTriangleHit();
     }

@@ -34,7 +34,7 @@ void HomeMenu::init() {
 #endif
 }
 
-HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, const char *message, float opacity) {
+HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, const char *message, float opacity, const std::function<bool()> &preview) {
     const auto *view = ImGui::GetMainViewport();
     const float w = view->Size.x, h = view->Size.y;
     const float scale = std::max(0.13f, std::min(h / 900.f, w / 980.f));
@@ -118,8 +118,9 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, const char *message
         if (button("01",left,row+76*scale,111*scale,42*scale,course==0)) course_ = Course::Beginner;
         if (button("02",left+126*scale,row+76*scale,111*scale,42*scale,course==1)) course_ = Course::Advanced;
         if (button("03",left+252*scale,row+76*scale,111*scale,42*scale,course==2)) course_ = Course::Expert;
-        if (button(TX("Réglages"),left,row+131*scale,174*scale,47*scale,false)) action = Settings;
-        if (button(TX("Quitter"),left+189*scale,row+131*scale,174*scale,47*scale,false)) action = Quit;
+        if (button(TX("Réglages"),left,row+131*scale,111*scale,47*scale,false)) action = Settings;
+        if (button(TX("Volants"),left+126*scale,row+131*scale,111*scale,47*scale,false)) action = Wheels;
+        if (button(TX("Quitter"),left+252*scale,row+131*scale,111*scale,47*scale,false)) action = Quit;
         if (has_race && button(TX("Nouvelle course"),left,row+190*scale,panel_width,42*scale,false)) action = Play;
     }
     if (message && *message) {
@@ -142,6 +143,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, const char *message
     const float display_w = ImGui::CalcTextSize(display.c_str()).x;
     ImGui::PopFont();
     text(body_, 13, std::min(w-left-150*scale, w-left-display_w), bottom+12*scale, cream, display.c_str());
+    if (!loading && preview && preview()) action = Wheels;
     ImGui::End();
     ImGui::PopStyleVar(3);
     return action;

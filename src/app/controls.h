@@ -12,6 +12,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdio>
 #include <string>
 #include <array>
 #include <vector>
@@ -37,15 +38,43 @@ struct PadInput {
     static PadInput parse(const std::string &s);
 };
 
-// The connected input devices: the gamepad (the first one) and every joystick.
+// The connected input devices: every gamepad and every joystick.
+//
+// A gamepad binding is captured from whichever gamepad was pressed, so it is
+// read from every connected gamepad: the same input on any of them gives the
+// action, whatever order they were plugged in (a wheel that SDL also sees as a
+// gamepad, a virtual pad from a driver, a second controller).
+//
+// A joystick binding names its device by SDL GUID. Several devices can share
+// one GUID (two identical USB boxes, a composite wheel base with several
+// interfaces), and a firmware update or another SDL backend changes the
+// version and driver bytes of a device's GUID. A binding reads from every
+// device with its exact GUID, or, when none is connected, from the devices
+// with the same vendor, product and name (SDL's CRC of it).
 struct Devices {
-    SDL_Gamepad *pad = nullptr;
+    SDL_Gamepad *pad = nullptr; // the first gamepad: the one shown and vibrated
+    std::vector<SDL_Gamepad *> pads;
     std::vector<SDL_Joystick *> joys;
     // SDL device events: opens and closes devices as they come and go.
     void handle_event(const SDL_Event &e);
+    void add_pad(SDL_Gamepad *p); // a gamepad opened elsewhere (startup on mobile, tests)
     void close_all();
-    SDL_Joystick *find(const std::string &guid) const; // the first joystick with this GUID
+    SDL_Joystick *find(const std::string &guid) const; // the first joystick a binding with this GUID reads
+    // Every joystick a binding with this GUID reads, at most `max` (see above).
+    int matching(const std::string &guid, SDL_Joystick **out, int max) const;
 };
+
+// The GUID string of a joystick, as bindings store it.
+std::string joystick_guid(SDL_Joystick *j);
+// Two GUIDs that name the same model: equal, or the same vendor, product and
+// name CRC with a vendor set (the version and the SDL backend may differ).
+bool same_model(const std::string &saved, const std::string &connected);
+
+// Diagnostic of the whole chain, one line each: device events (buttons, hats,
+// gamepad buttons, with the device's name and GUID) here, and in
+// Controls::sample the actions as they turn on and off with the input that
+// gave them. M2_INPUT_TRACE=FILE, or the launcher's checkbox (daytona.log).
+void trace_input_event(std::FILE *f, const SDL_Event &e, uint64_t frame);
 
 struct JoyInput {
     enum Kind { None, Button, Axis, Hat } kind = None;
@@ -57,6 +86,10 @@ struct JoyInput {
     std::string describe(const Devices &d) const;
     std::string save() const;
     static JoyInput parse(const std::string &s);
+    // A binding as the launcher and the wheel screen capture it, from the
+    // event's device: the press of a button, a hat pushed one way.
+    static JoyInput button(SDL_JoystickID device, int button);
+    static JoyInput hat(SDL_JoystickID device, int hat, int direction);
 };
 
 struct Binding {
@@ -89,11 +122,46 @@ struct Controls {
     // steering and pedals are direct.
     rt::Inputs sample(const bool *keys, const Devices &d);
 
+    // What gives an action now, for the trace and the wheel screen:
+    // "key", "pad", "joy", "touch" or nullptr.
+    const char *source(Action a, const bool *keys, const Devices &d) const;
+    void log_bindings(std::FILE *f, const Devices &d) const;
+
     // Live values for the UI
     float steer = 0, accel = 0, brake = 0;
     int gear = 1;
+    std::FILE *trace = nullptr; // see trace_input_event
+    uint64_t trace_frame = 0;
 private:
     bool held_[kNumActions] = {};
+    bool traced_[kNumActions] = {};
+};
+
+// Binding capture, shared by the launcher's table and the wheel screen: the
+// same press gives the same saved binding wherever it is made. A key, a
+// gamepad input (any gamepad), or a joystick input: a button press, a hat
+// pushed one way, or an axis moved well away from rest and let go (its rest
+// and the furthest it went are its calibrated range). `only` limits a
+// joystick capture to one device (the wheel screen's selected device).
+class BindingCapture {
+public:
+    enum Kind { Key, Pad, Joy };
+    void start(int action, Kind kind, const Devices &devices, SDL_JoystickID only = 0);
+    void cancel() { action_ = -1, tracking_ = false; }
+    bool active() const { return action_ >= 0; }
+    bool capturing(int action, Kind kind) const { return action_ == action && kind_ == kind; }
+    bool tracking() const { return tracking_; } // an axis is being moved
+    // Returns true if the event was used. `changed` is set when a binding was made.
+    bool handle_event(const SDL_Event &e, Controls &controls, bool &changed);
+
+private:
+    int action_ = -1;
+    Kind kind_ = Key;
+    SDL_JoystickID only_ = 0;
+    std::vector<std::pair<std::pair<SDL_JoystickID, int>, int>> rest_; // every axis's value at the start
+    bool tracking_ = false;
+    SDL_JoystickID joy_id_ = 0;
+    int joy_axis_ = 0, joy_from_ = 0, joy_extreme_ = 0;
 };
 
 } // namespace app

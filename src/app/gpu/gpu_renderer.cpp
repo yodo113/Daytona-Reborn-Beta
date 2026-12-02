@@ -6,6 +6,7 @@
 #include "app/gpu/m2_polygon_material.h"
 #include "app/gpu/shaders_gen.h"
 #include "app/gpu/dxr_shaders_gen.h"
+#include "app/gpu/vraie_profondeur_gen.h"
 
 #include <algorithm>
 #include <cmath>
@@ -22,7 +23,62 @@
 #include "app/rua.h"
 #include <cstdio>
 #include "couverture-memoire.h"
+
+// Cerisiers en profondeur reelle (vraie_profondeur.hlsl) : profondeur inversee
+// kTrueNear / z, la meme que ps_true_depth ; les cerisiers gagnent a egalite
+// d'un cheveu (2e-4 relatif, 1 cm a 45 u), assez pour les touffes posees a
+// 4 cm au-dessus de la route, trop peu pour passer devant la glissiere.
+static constexpr float kTrueNear = 0.05f, kCherryBias = 1.0002f;
 namespace {
+// The Expert launch pad shares its texture page between the tank and boosters.
+constexpr float tank_x = 523.1115f, tank_z = -959.0224f;
+constexpr float tank_bottom = 31.401f, tank_top = 73.357f;
+bool external_tank_face(const rt::GeoPoly &poly) {
+    if (poly.object_oba != 0xa23436u || poly.source_num_vertices < 3 ||
+        (poly.texheader[2] != 0x089eu && poly.texheader[2] != 0x1a9au)) return false;
+    for (int i = 0; i < poly.source_num_vertices; ++i) {
+        const auto &v = poly.source_v[i];
+        const float dx = v[0] - tank_x, dz = v[2] - tank_z;
+        if (v[1] < tank_bottom - 0.01f || v[1] > tank_top + 0.01f ||
+            dx * dx + dz * dz > 4.22f * 4.22f) return false;
+    }
+    return true;
+}
+SDL_GPUBuffer *flower_buffer = nullptr;
+bool avenue_atlas_ready=false;
+bool load_flowers(SDL_GPUDevice *dev) {
+    size_t size=0;
+    const char* dir=SDL_GetBasePath();
+    if(!dir)return false;
+    void* bytes=SDL_LoadFile((std::string(dir)+"sakura-branches.bin").c_str(),&size);
+    if(!bytes || size!=5u*87381u*4u){SDL_free(bytes);return false;}
+    size_t far_size=0;
+    void *far=rt::cherries::density()?SDL_LoadFile((std::string(dir)+"allee-lointaine.bin").c_str(),&far_size):nullptr;
+    const bool have_far=far && far_size==std::size(rt::cherries::avenue)*4u*21845u*4u;
+    SDL_GPUBufferCreateInfo desc{};desc.usage=SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;desc.size=Uint32(size+(have_far?far_size:0));
+    auto* buffer=SDL_CreateGPUBuffer(dev,&desc);
+    SDL_GPUTransferBufferCreateInfo stage_desc{};stage_desc.usage=SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;stage_desc.size=desc.size;
+    auto* stage=buffer?SDL_CreateGPUTransferBuffer(dev,&stage_desc):nullptr;
+    void* dst=stage?SDL_MapGPUTransferBuffer(dev,stage,false):nullptr;
+    bool ok=false;
+    if(dst){
+        std::memcpy(dst,bytes,size);
+        if(have_far)std::memcpy(static_cast<uint8_t*>(dst)+size,far,far_size);
+        SDL_UnmapGPUTransferBuffer(dev,stage);
+        if(auto* cmd=SDL_AcquireGPUCommandBuffer(dev)){
+            auto* copy=SDL_BeginGPUCopyPass(cmd);
+            SDL_GPUTransferBufferLocation from{stage,0};SDL_GPUBufferRegion to{buffer,0,desc.size};
+            SDL_UploadToGPUBuffer(copy,&from,&to,false);SDL_EndGPUCopyPass(copy);
+            ok=SDL_SubmitGPUCommandBuffer(cmd);
+        }
+    }
+    SDL_free(far);SDL_free(bytes);
+    avenue_atlas_ready=ok && have_far;
+    if(stage)SDL_ReleaseGPUTransferBuffer(dev,stage);
+    if(ok)flower_buffer=buffer;else if(buffer)SDL_ReleaseGPUBuffer(dev,buffer);
+    if(ok)SDL_Log("Expert blossom branch and bark atlas ready (%u bytes)",unsigned(size));
+    return ok;
+}
 SDL_GPUBuffer *poster_buffer = nullptr;
 bool load_poster(SDL_GPUDevice *dev) {
     const char *dir = SDL_GetBasePath();
@@ -91,6 +147,15 @@ inline bool keep_game_shadow() {
     static const bool keep = [] { const char *v = std::getenv("M2_DXR_KEEP_GAME_SHADOW"); return v && v[0] == '1'; }();
     return keep;
 }
+// Revision A draws separate flat shadow models for the player and the field.
+// Body, wheel and cockpit solids can use the very same palette entry.
+inline bool painted_vehicle_shadow(const rt::GeoPoly &poly) {
+    constexpr uint32_t player_shadow = 0x8d7ab7u;
+    constexpr uint32_t opponent_shadow = 0x8d9e42u;
+    return (poly.object_oba == player_shadow || poly.object_oba == opponent_shadow) &&
+           ((poly.texheader[0] >> 13) & 3) == 0 && poly.texheader[2] == 0 &&
+           poly.texheader[3] == 0x0040 && !keep_game_shadow();
+}
 // M2_DXR_CAR_GLASS=0: the player's car's cut-outs (windows) stay holes for the sun.
 inline bool car_glass_on() {
     static const bool on = [] { const char *v = std::getenv("M2_DXR_CAR_GLASS"); return !(v && v[0] == '0'); }();
@@ -149,6 +214,8 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
         wall_mips::buffer=SDL_CreateGPUBuffer(dev_,&ci);
         if(!wall_mips::buffer)return false;
     }
+    if(use_dxil && rt::cherries::density() && !load_flowers(dev_))
+        SDL_Log("Cherry branch atlas unavailable; using the course trees.");
     if (use_dxil && !load_poster(dev_)) {
         if (poster_buffer) SDL_ReleaseGPUBuffer(dev_,poster_buffer);
         poster_buffer = nullptr;
@@ -210,6 +277,15 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
     pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
     pi.target_info.has_depth_stencil_target = true;
     poly_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &pi);
+    if (use_dxil && SDL_GPUTextureSupportsFormat(dev_, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTURETYPE_2D,
+                                                 SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)) {
+        // Cerisiers en profondeur reelle : la meme couleur, contre le tampon D32 inverse.
+        pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER;
+        pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+        cherry_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &pi);
+        pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
+        pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+    }
 
     // Layers: a textured quad; no depth test.
     SDL_GPUVertexBufferDescription qvb{};
@@ -287,6 +363,7 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
 
 void GpuRenderer::shutdown() {
     if (!dev_) return;
+    if(flower_buffer){SDL_ReleaseGPUBuffer(dev_,flower_buffer);flower_buffer=nullptr;}
     if(wall_mips::buffer){ 
         SDL_ReleaseGPUBuffer(dev_,wall_mips::buffer);wall_mips::buffer=nullptr;wall_mips::ready=false; }
     if (poster_buffer) { SDL_ReleaseGPUBuffer(dev_,poster_buffer); poster_buffer=nullptr; }
@@ -294,8 +371,11 @@ void GpuRenderer::shutdown() {
     for (SDL_GPUGraphicsPipeline **p : {&quad_pipe_, &back_pipe_, &front_pipe_})
         if (*p) SDL_ReleaseGPUGraphicsPipeline(dev_, *p), *p = nullptr;
     if (sampler_) SDL_ReleaseGPUSampler(dev_, sampler_), sampler_ = nullptr;
-    for (SDL_GPUGraphicsPipeline **p : {&z_pipe_, &z_front_pipe_, &z_quad_pipe_, &shade_pipe_, &car_z_pipe_})
+    for (SDL_GPUGraphicsPipeline **p : {&z_pipe_, &z_front_pipe_, &z_quad_pipe_, &shade_pipe_, &car_z_pipe_,
+                                        &cherry_pipe_, &cherry_z_pipe_, &true_depth_pipe_, &view_depth_pipe_})
         if (*p) SDL_ReleaseGPUGraphicsPipeline(dev_, *p), *p = nullptr;
+    if (true_depth_) SDL_ReleaseGPUTexture(dev_, true_depth_), true_depth_ = nullptr;
+    true_depth_w_ = true_depth_h_ = 0;
     if (view_z_) SDL_ReleaseGPUTexture(dev_, view_z_), view_z_ = nullptr;
     if (light_) SDL_ReleaseGPUTexture(dev_, light_), light_ = nullptr;
     shadows_ = shadow_ready_ = false;
@@ -377,6 +457,9 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     shadow_polys_.clear();
     z_draws_.clear();
     car_z_draws_.clear();
+    overlay_draws_.clear();
+    cherry_deferred_ = false;
+    cherry_batch_begin_ = cherry_vert_begin_ = ~0u;
     cutout_xyz_.clear();
     cutout_records_.clear();
     main_camera_ = car_camera_ = ~0u;
@@ -396,10 +479,29 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     const int lod_bias = int(std::lround(128.0 * std::log2(double(scale))));
 
     // Raster::render: windows from the last down to 0, low z first, newest first within z.
-    order_.resize(polys.size());
+    const auto &blossoms = cherry_grove_.drawn();
+    // M2_EXPERT_PROFONDEUR_REELLE=1 : les faces des cerisiers (bois, bouquets,
+    // petales en vol, touffes au sol) quittent l'ordre du peintre. Triees en
+    // dernier, dans leurs propres lots, elles sont tracees apres le decor
+    // contre sa profondeur reelle (render). Il faut les ombres DXR (la passe
+    // de z de vue) ; sans elles, l'ordre du peintre reste.
+    static const bool true_depth_wanted = [] {
+        const char *v = std::getenv("M2_EXPERT_PROFONDEUR_REELLE");
+        return v && v[0] == '1';
+    }();
+    cherry_deferred_ = true_depth_wanted && shadows_ && triangles_ && cherry_pipe_ && cherry_z_pipe_ &&
+                       true_depth_pipe_ && view_depth_pipe_ && !blossoms.empty();
+    const auto polygon = [&](size_t index) -> const rt::GeoPoly & {
+        return index < polys.size() ? polys[index] : blossoms[index - polys.size()];
+    };
+    order_.resize(polys.size() + blossoms.size());
     std::iota(order_.begin(), order_.end(), size_t(0));
     std::sort(order_.begin(), order_.end(), [&](size_t a, size_t b) {
-        const auto &left = polys[a], &right = polys[b];
+        const auto &left = polygon(a), &right = polygon(b);
+        if (cherry_deferred_) {
+            const bool ca = a >= polys.size(), cb = b >= polys.size();
+            if (ca != cb) return cb;
+        }
         if (left.window != right.window) return left.window > right.window;
         if (left.z != right.z) return left.z < right.z;
         return a > b;
@@ -407,7 +509,8 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     const float depth_step = 1.0f / float(order_.size() + 2);
     uint32_t drawn = 0;
     for (size_t i : order_) {
-        const rt::GeoPoly &poly = polys[i];
+        const rt::GeoPoly &poly = polygon(i);
+        if (i < polys.size() && cherry_grove_.replaces(poly)) continue;
         if (poly.window > windows || poly.num_vertices < 3) continue;
         const int renderer = (poly.texheader[0] >> 13) & 3;
         if (renderer == 1) continue; // translucent solid: the rasterizer draws nothing
@@ -415,8 +518,7 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         // markers, text and all world geometry have independent draws.
         if (poly.object_oba==0x8d5f9cu && poly.texheader[0]==0x8000 &&
             poly.texheader[2]==0 && poly.texheader[3]==0x0040) continue;
-        if (triangles_ && poly.object_oba == 0x8d7ab7u && renderer == 0 && poly.texheader[2] == 0 &&
-            poly.texheader[3] == 0x0040 && !keep_game_shadow())
+        if (triangles_ && painted_vehicle_shadow(poly))
             continue;
         // Diagnostic (3D tree study): cut-out textured scenery polygons
         // (renderer 3, a ROM object, not a car part). M2_CUTOUT_TRACE=FILE logs
@@ -488,8 +590,10 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         const int y0 = std::max((384 - poly.viewport[3]) + render_y, 0), y1 = std::min((384 - poly.viewport[1]) + render_y, h - 1);
         if (x0 > x1 || y0 > y1) continue;
         const SDL_Rect clip{x0, y0, x1 - x0 + 1, y1 - y0 + 1};
-        if (batches_.empty() || std::memcmp(&batches_.back().clip, &clip, sizeof clip) != 0)
+        const bool first_cherry = cherry_deferred_ && i >= polys.size() && cherry_batch_begin_ == ~0u;
+        if (batches_.empty() || first_cherry || std::memcmp(&batches_.back().clip, &clip, sizeof clip) != 0)
             batches_.push_back({uint32_t(verts_.size()), 0, clip});
+        if (first_cherry) cherry_batch_begin_ = uint32_t(batches_.size() - 1), cherry_vert_begin_ = uint32_t(verts_.size());
 
         // colour: the solid renderer's (palette entry, luma translation, gamma)
         const uint32_t luma = poly.luma >> 2;
@@ -521,8 +625,9 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         }
         if (poly.local_texture) {
             material.info[0] = 1u << 24;
-            material.info[1] = poly.local_texture - 1;
+            material.info[1] = poly.local_texture==246 ? 245u+(poly.local_solid_palette&255u) : poly.local_texture-1u;
             material.info[2] = poly.luma;
+            if(poly.local_texture>=241) material.info[2] |= poly.local_solid_palette&0xff00u;
         }
 
         const auto oba = poly.object_oba;
@@ -546,12 +651,32 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
                     r, g, b, texture_slot, {material.info[0], material.info[1], material.info[2], material.info[3]},
                     {material.more[0], material.more[1]}};
         }
+        if (wall_mips::buffer && external_tank_face(poly)) {
+            const float first = std::atan2(poly.v[0].oz - tank_z, poly.v[0].ox - tank_x);
+            constexpr float turns = 1.0f / 6.28318530718f;
+            for (int k = 0; k < poly.num_vertices; ++k) {
+                const auto &point = poly.v[k];
+                const float angle = std::atan2(point.oz - tank_z, point.ox - tank_x);
+                const float u = angle * turns - std::round((angle - first) * turns);
+                v[k].uoz = u * v[k].ooz;
+                v[k].voz = (tank_top - point.oy) / (tank_top - tank_bottom) * v[k].ooz;
+                v[k].info[0] |= 1u << 27;
+                v[k].a = float(poly.luma) / 127.0f;
+            }
+        }
+        // Cerisier en profondeur reelle : kTrueNear / z sur les sommets, lineaire a
+        // l'ecran comme 1 / z, donc la meme valeur par pixel que ps_true_depth.
+        if (cherry_deferred_ && i >= polys.size())
+            for (int k = 0; k < poly.num_vertices; k++) {
+                const float z = poly.v[k].p[0];
+                v[k].depth = z > 0.0f ? std::min(kTrueNear * kCherryBias / z, 1.0f) : 1.0f;
+            }
         if(renderer==3 && !poly.local_texture && !poly.mobile_key.part &&
            lattice_cache::material(mem,video.instance(),poly.texheader[2],material.info[0])) {
             // Raster receiver metadata only. The casting geometry and its UVs remain physical.
             for(int corner=0;corner<poly.num_vertices;++corner)v[corner].info[0]|=(1u<<28u);
         }
-        if (triangles_ && i < polys.size()) {
+        if (triangles_) {
             // The shadows' camera is the most common one (window, centre,
             // focal length); polygons drawn through another (the 3D minimap
             // in its own window) neither cast nor receive shadows.
@@ -571,7 +696,7 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             const uint32_t tri_first = uint32_t(xyz.size() / 9);
             const bool reflection = poly.object_oba == 4 && poly.texheader[0] == 0x4409 && poly.texheader[2] == 0x1b98;
             const bool decal = cutout && road_decal(poly);
-            for (int k = 1; camera_index != ~0u && !reflection && !decal && k + 1 < poly.num_vertices; k++) {
+            for (int k = 1; i < polys.size() && camera_index != ~0u && !reflection && !decal && k + 1 < poly.num_vertices; k++) {
                 if (cutout) {
                     cutout_records_.insert(cutout_records_.end(), {material.info[0] | (geometric_light() && poly.mobile_key.part ? 0x80000000u : 0u), material.info[1]});
                     for (int corner : {0, k, k + 1}) // u, v as m2.hlsl ps_poly reads them: p[1..2] / 8 * 256
@@ -595,6 +720,12 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             shadow_polys_.push_back({uint32_t(verts_.size()), uint32_t(3 * (poly.num_vertices - 2)),
                                      uint32_t(batches_.size() - 1), camera_index, tri_first,
                                      uint32_t(xyz.size() / 9) - tri_first, cutout, decal, fixed});
+            const bool player_glass = player_car(poly) && poly.mobile_key.part == 0x7d94;
+            // The window and its reflection can have transparent texels in the
+            // original colour pass. Cover their actual projected shape for the
+            // cherry pass, including during pose interpolation and skids.
+            shadow_polys_.back().overlay = dx != 0 || rt::Geo::hud_overlay_address(poly.object_oba)
+                || player_glass || reflection;
         }
         for (int k = 1; k + 1 < poly.num_vertices; k++) {
             // Store the true view-space plane of each triangle in two octahedral coordinates.
@@ -690,6 +821,13 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     size_t kept = 0, kept_cut = 0; // in triangles
     for (const ShadowPoly &s : shadow_polys_) {
         const uint8_t role = s.camera < part.size() ? part[s.camera] : 0;
+        // Profondeur reelle : le HUD et les autres fenetres (minicarte) restent
+        // devant les cerisiers ; le decor vient de la z de vue (render).
+        if (cherry_deferred_ && s.first < cherry_vert_begin_) {
+            const bool other_window = s.camera < cameras_.size() && main_camera_ != ~0u &&
+                                      cameras_[s.camera].first[4] != cameras_[main_camera_].first[4];
+            if (s.overlay || other_window) add_run(overlay_draws_, s); // le reste vient de la z de vue
+        }
         if (role == 0 || (role == 2 && s.cutout)) continue;
         if (s.cutout) {
             keep(cutout_xyz_, kept_cut, s.tri_first, s.tri_count, rescale[s.camera]);
@@ -706,7 +844,7 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         // A road decal leaves the view z to the road under it: its own depth,
         // on or just under the asphalt, sent the sky light's rays into the
         // road (dark specks along the tyre marks, Canyon 0'30"07, 27/11).
-        if (!s.decal) add_run(role == 2 ? car_z_draws_ : z_draws_, s);
+        if (!s.decal && !(cherry_deferred_ && s.first >= cherry_vert_begin_)) add_run(role == 2 ? car_z_draws_ : z_draws_, s);
         if (role == 1 && s.fixed) continue;
     }
     triangles_->resize(9 * kept);
@@ -714,9 +852,27 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     cutout_records_.resize(8 * kept_cut);
     // The shadow casters behind the camera, through the main camera only:
     // in the acceleration structure, not in the view z pass.
+    if (main_camera_ != ~0u && cherry_grove_.active()) {
+        const auto &camera = cameras_[main_camera_].first;
+        constexpr float uv[4][2]={{0,0},{1,0},{1,1},{0,1}};
+        for(const auto& flower:cherry_grove_.flowers()){
+            for(int tri=0;tri<2;++tri){
+                cutout_records_.insert(cutout_records_.end(),{0x75a800u,flower.tile});
+                for(int corner:{0,tri+1,tri+2}){
+                    const auto& v=flower.p[corner];
+                    cutout_xyz_.insert(cutout_xyz_.end(),{v.x*camera[2],v.y*camera[3],v.z});
+                    for(float value:uv[corner]){uint32_t bits;std::memcpy(&bits,&value,4);cutout_records_.push_back(bits);}
+                }
+            }
+        }
+        for (const auto &vertex : cherry_grove_.casters())
+            triangles_->insert(triangles_->end(), {vertex.x * camera[2], vertex.y * camera[3], vertex.z});
+    }
     if (casters_ && main_camera_ != ~0u) {
         const auto &main_key = cameras_[main_camera_].first;
         for (const rt::GeoPoly &poly : *casters_) {
+            if (painted_vehicle_shadow(poly)) continue;
+            if (cherry_grove_.replaces(poly)) continue;
             if (poly.num_vertices < 3) continue;
             if (fixed_scenery_ && !(poly.texheader[2] == 0x1a18 && poly.texheader[3] == 0x8f00) &&
                 std::equal(fixed_view_.begin(), fixed_view_.end(), poly.object_matrix) &&
@@ -803,6 +959,7 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         auto& records=cutout_records_;const auto& xyz=cutout_xyz_;
         const auto& camera=cameras_[main_camera_].first;
     for(size_t j=0;j<records.size()/8;++j){
+        if(records[8*j]==0x75a800u)continue; // two-sided blossom coverage
         const size_t offset=9*j;
         const bool mobile=(records[8*j]&0x80000000u)!=0;
         records[8*j]&=0x007fffffu;
@@ -847,6 +1004,7 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
     wall_mips::needed_this_frame=false;
     const auto &original = pose_polys ? *pose_polys : video.gpu_polys();
     const auto *replacement = opponent_atlas_ ? opponent_bodies_.replace(original) : nullptr;
+    if(flower_buffer)cherry_grove_.prepare(original,casters_,cherry_interpolated_,{sun_direction_[0],sun_direction_[1],sun_direction_[2]},avenue_atlas_ready);
     build(video, w, h, lod_scale, sharp_textures, replacement ? *replacement : original);
     static std::FILE *trace = [] {
         const char *file = std::getenv("M2_OPPONENT_PRESENT_TRACE");
@@ -1007,6 +1165,10 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
     dt.load_op = SDL_GPU_LOADOP_CLEAR;
     shadow_ready_ = false;
     const bool shadow_inputs = shadows_ && !verts_.empty() && ensure_shadow_targets(pixel_w, pixel_h);
+    // Cerisiers en profondeur reelle : hors de la passe principale ; sans les
+    // entrees d'ombre (cas rare : cibles non creees), ils manquent cette image.
+    const bool deferred = cherry_deferred_ && cherry_batch_begin_ != ~0u && shadow_inputs;
+    const size_t scene_batches = cherry_deferred_ && cherry_batch_begin_ != ~0u ? cherry_batch_begin_ : batches_.size();
     dt.store_op = shadow_inputs ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE; // the z pass reads it
     dt.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
     dt.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
@@ -1040,9 +1202,10 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
         SDL_BindGPUGraphicsPipeline(pass, poly_pipe_);
         SDL_GPUBufferBinding vb{vbuf_, 0};
         SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
-        SDL_GPUBuffer *storage[6] = {texram_, luma_, xlat_, opponent_atlas_ ? opponent_atlas_ : texram_, poster_buffer ? poster_buffer : texram_,wall_mips::buffer};
+        SDL_GPUBuffer *storage[6] = {texram_, luma_, xlat_, opponent_atlas_ ? opponent_atlas_ : texram_, poster_buffer ? poster_buffer : texram_,(flower_buffer && rt::cherries::expert) ? flower_buffer : wall_mips::buffer};
         SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, wall_mips::buffer ? 6 : 4);
-        for (const Batch &b : batches_) {
+        for (size_t batch = 0; batch < scene_batches; ++batch) {
+            const Batch &b = batches_[batch];
             if (!b.count) continue;
             const int x0 = b.clip.x * pixel_w / w;
             const int y0 = b.clip.y * pixel_h / h;
@@ -1054,7 +1217,7 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
             SDL_DrawGPUPrimitives(pass, b.count, 1, b.first, 0);
         }
     }
-    draw_quad(cpu_front ? quad_pipe_ : front_pipe_);
+    if (!deferred) draw_quad(cpu_front ? quad_pipe_ : front_pipe_); // apres les cerisiers sinon
     SDL_EndGPURenderPass(pass);
     if (!shadow_inputs) return true;
 
@@ -1067,7 +1230,7 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
     zt.clear_color = SDL_FColor{0, 0, 0, 0};
     zt.store_op = SDL_GPU_STOREOP_STORE;
     dt.load_op = SDL_GPU_LOADOP_LOAD;
-    dt.store_op = SDL_GPU_STOREOP_DONT_CARE;
+    dt.store_op = deferred ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE; // les couches avant le relisent
     pass = SDL_BeginGPURenderPass(cmd, &zt, 1, &dt);
     if (!pass) return true; // the frame itself is drawn
     SDL_SetGPUViewport(pass, &viewport);
@@ -1093,20 +1256,141 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
         SDL_BindGPUGraphicsPipeline(pass, car_z_pipe_);
         draw_z(car_z_draws_);
     }
-    if (cpu_front) {
-        SDL_BindGPUGraphicsPipeline(pass, z_quad_pipe_);
-        SDL_GPUTextureSamplerBinding tsb{front_, sampler_};
-        SDL_BindGPUFragmentSamplers(pass, 0, &tsb, 1);
-    } else {
-        SDL_BindGPUGraphicsPipeline(pass, z_front_pipe_);
-        SDL_GPUBuffer *storage[2] = {tilepix_, tiledata_};
-        SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, 2);
-    }
-    SDL_SetGPUScissor(pass, &full);
-    SDL_GPUBufferBinding qb{qbuf_, 0};
-    SDL_BindGPUVertexBuffers(pass, 0, &qb, 1);
-    SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
+    // 0 dans la z de vue sous les couches avant (pas d'ombre sur le HUD)
+    auto draw_front_z = [&] {
+        if (cpu_front) {
+            SDL_BindGPUGraphicsPipeline(pass, z_quad_pipe_);
+            SDL_GPUTextureSamplerBinding tsb{front_, sampler_};
+            SDL_BindGPUFragmentSamplers(pass, 0, &tsb, 1);
+        } else {
+            SDL_BindGPUGraphicsPipeline(pass, z_front_pipe_);
+            SDL_GPUBuffer *storage[2] = {tilepix_, tiledata_};
+            SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, 2);
+        }
+        SDL_SetGPUScissor(pass, &full);
+        SDL_GPUBufferBinding qb{qbuf_, 0};
+        SDL_BindGPUVertexBuffers(pass, 0, &qb, 1);
+        SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
+    };
+    if (!deferred) draw_front_z();
     SDL_EndGPURenderPass(pass);
+
+    if (deferred) {
+        // Cerisiers en profondeur reelle (vraie_profondeur.hlsl), apres le decor :
+        // 1. la profondeur reelle du decor dans true_depth_ (D32 inverse, 0 = loin),
+        //    tiree de la z de vue : seulement les pixels que chaque polygone a
+        //    gagnes, sans ses texels transparents (sinon un panneau ajoure du
+        //    decor percait un tronc, controle 8512 du 01/12) ; HUD et autres
+        //    fenetres a 1, devant tout ;
+        // 2. les cerisiers en couleur contre elle (GREATER), entre eux aussi ;
+        // 3. leur z de vue, par EQUAL sur ce meme tampon (ombres DXR sur eux) ;
+        // 4. les couches avant (HUD) par-dessus, et leur 0 dans la z de vue.
+        if (!true_depth_ || true_depth_w_ != pixel_w || true_depth_h_ != pixel_h) {
+            if (true_depth_) SDL_ReleaseGPUTexture(dev_, true_depth_), true_depth_ = nullptr;
+            SDL_GPUTextureCreateInfo ti{};
+            ti.type = SDL_GPU_TEXTURETYPE_2D;
+            ti.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+            ti.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+            ti.width = Uint32(pixel_w);
+            ti.height = Uint32(pixel_h);
+            ti.layer_count_or_depth = 1;
+            ti.num_levels = 1;
+            true_depth_ = SDL_CreateGPUTexture(dev_, &ti);
+            true_depth_w_ = true_depth_ ? pixel_w : 0;
+            true_depth_h_ = true_depth_ ? pixel_h : 0;
+        }
+        auto draw_cherries = [&] {
+            for (size_t batch = cherry_batch_begin_; batch < batches_.size(); ++batch) {
+                const Batch &b = batches_[batch];
+                if (!b.count) continue;
+                const int x0 = b.clip.x * pixel_w / w;
+                const int y0 = b.clip.y * pixel_h / h;
+                const int x1 = (b.clip.x + b.clip.w) * pixel_w / w;
+                const int y1 = (b.clip.y + b.clip.h) * pixel_h / h;
+                if (x1 <= x0 || y1 <= y0) continue;
+                const SDL_Rect clip{x0, y0, x1 - x0, y1 - y0};
+                SDL_SetGPUScissor(pass, &clip);
+                SDL_DrawGPUPrimitives(pass, b.count, 1, b.first, 0);
+            }
+        };
+        SDL_GPUDepthStencilTargetInfo tdt{};
+        tdt.texture = true_depth_;
+        tdt.clear_depth = 0.0f;
+        tdt.load_op = SDL_GPU_LOADOP_CLEAR;
+        tdt.store_op = SDL_GPU_STOREOP_STORE;
+        tdt.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
+        tdt.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+        if (true_depth_ && (pass = SDL_BeginGPURenderPass(cmd, nullptr, 0, &tdt))) {
+            SDL_SetGPUViewport(pass, &viewport);
+            SDL_PushGPUVertexUniformData(cmd, 0, screen, sizeof screen);
+            SDL_BindGPUGraphicsPipeline(pass, view_depth_pipe_);
+            SDL_SetGPUScissor(pass, &full);
+            SDL_GPUBufferBinding quad_vb{qbuf_, 0};
+            SDL_BindGPUVertexBuffers(pass, 0, &quad_vb, 1);
+            SDL_GPUTextureSamplerBinding view_z_binding{view_z_, sampler_};
+            SDL_BindGPUFragmentSamplers(pass, 0, &view_z_binding, 1);
+            SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
+            SDL_BindGPUGraphicsPipeline(pass, true_depth_pipe_);
+            SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
+            draw_z(overlay_draws_);
+            SDL_EndGPURenderPass(pass);
+
+            SDL_GPUColorTargetInfo cherry_ct{};
+            cherry_ct.texture = target;
+            cherry_ct.load_op = SDL_GPU_LOADOP_LOAD;
+            cherry_ct.store_op = SDL_GPU_STOREOP_STORE;
+            tdt.load_op = SDL_GPU_LOADOP_LOAD;
+            if ((pass = SDL_BeginGPURenderPass(cmd, &cherry_ct, 1, &tdt))) {
+                SDL_SetGPUViewport(pass, &viewport);
+                SDL_PushGPUVertexUniformData(cmd, 0, screen, sizeof screen);
+                SDL_BindGPUGraphicsPipeline(pass, cherry_pipe_);
+                SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
+                SDL_GPUBuffer *storage[6] = {texram_, luma_, xlat_, opponent_atlas_ ? opponent_atlas_ : texram_,
+                                             poster_buffer ? poster_buffer : texram_,
+                                             (flower_buffer && rt::cherries::expert) ? flower_buffer : wall_mips::buffer};
+                SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, wall_mips::buffer ? 6 : 4);
+                draw_cherries();
+                SDL_EndGPURenderPass(pass);
+            }
+            SDL_GPUColorTargetInfo cherry_zt{};
+            cherry_zt.texture = view_z_;
+            cherry_zt.load_op = SDL_GPU_LOADOP_LOAD;
+            cherry_zt.store_op = SDL_GPU_STOREOP_STORE;
+            tdt.store_op = SDL_GPU_STOREOP_DONT_CARE;
+            if ((pass = SDL_BeginGPURenderPass(cmd, &cherry_zt, 1, &tdt))) {
+                SDL_SetGPUViewport(pass, &viewport);
+                SDL_PushGPUVertexUniformData(cmd, 0, screen, sizeof screen);
+                SDL_BindGPUGraphicsPipeline(pass, cherry_z_pipe_);
+                SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
+                draw_cherries();
+                SDL_EndGPURenderPass(pass);
+            }
+        }
+        // les couches avant, sur l'image puis dans la z de vue (D16 : leurs pipelines l'attendent)
+        dt.load_op = SDL_GPU_LOADOP_LOAD;
+        dt.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPUColorTargetInfo front_ct{};
+        front_ct.texture = target;
+        front_ct.load_op = SDL_GPU_LOADOP_LOAD;
+        front_ct.store_op = SDL_GPU_STOREOP_STORE;
+        if ((pass = SDL_BeginGPURenderPass(cmd, &front_ct, 1, &dt))) {
+            SDL_SetGPUViewport(pass, &viewport);
+            SDL_PushGPUVertexUniformData(cmd, 0, screen, sizeof screen);
+            draw_quad(cpu_front ? quad_pipe_ : front_pipe_);
+            SDL_EndGPURenderPass(pass);
+        }
+        SDL_GPUColorTargetInfo front_zt{};
+        front_zt.texture = view_z_;
+        front_zt.load_op = SDL_GPU_LOADOP_LOAD;
+        front_zt.store_op = SDL_GPU_STOREOP_STORE;
+        dt.store_op = SDL_GPU_STOREOP_DONT_CARE;
+        if ((pass = SDL_BeginGPURenderPass(cmd, &front_zt, 1, &dt))) {
+            SDL_SetGPUViewport(pass, &viewport);
+            SDL_PushGPUVertexUniformData(cmd, 0, screen, sizeof screen);
+            draw_front_z();
+            SDL_EndGPURenderPass(pass);
+        }
+    }
 
     shadow_frame_.width = pixel_w;
     shadow_frame_.height = pixel_h;
@@ -1128,6 +1412,12 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
     shadow_frame_.tex0 = have_mem ? mem.tex0 : nullptr;
     shadow_frame_.tex1 = have_mem ? mem.tex1 : nullptr;
     shadow_frame_.tex_generation = mem.tex_generation;
+    shadow_frame_.cherries = {};
+    if (const auto *vertices = cherry_grove_.static_shadow_triangles()) {
+        shadow_frame_.cherries.xyz = vertices;
+        shadow_frame_.cherries.epoch = rt::cherries::epoch;
+        shadow_frame_.cherries.transform = cherry_grove_.shadow_transform(camera->first[2], camera->first[3]);
+    }
     frame_w_ = w, frame_h_ = h;
     shadow_ready_ = true;
     return true;
@@ -1191,6 +1481,23 @@ bool GpuRenderer::enable_shadows() {
         pi.fragment_shader = ps_z2;
         car_z_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &pi);
     }
+    if (shaders && cherry_pipe_) { // cerisiers en profondeur reelle (facultatif : sinon l'ordre du peintre)
+        pi.fragment_shader = ps_z; // leur z de vue, EQUAL sur le tampon D32 inverse
+        pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+        cherry_z_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &pi);
+        if (SDL_GPUShader *ps_true = dxil(k_ps_true_depth_dxil, sizeof k_ps_true_depth_dxil, "ps_true_depth",
+                                          SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0)) {
+            pi.fragment_shader = ps_true; // la profondeur reelle du decor, sans couleur
+            pi.depth_stencil_state.enable_depth_write = true;
+            pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER;
+            pi.target_info.color_target_descriptions = nullptr;
+            pi.target_info.num_color_targets = 0;
+            true_depth_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &pi);
+            SDL_ReleaseGPUShader(dev_, ps_true);
+        }
+        if (!cherry_z_pipe_ || !true_depth_pipe_)
+            SDL_Log("Cerisiers en profondeur reelle indisponibles : %s", SDL_GetError());
+    }
 
     SDL_GPUVertexBufferDescription qvb{0, sizeof(QuadVertex), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
     SDL_GPUVertexAttribute qattr[2] = {
@@ -1233,6 +1540,22 @@ bool GpuRenderer::enable_shadows() {
     if (shaders) {
         qi.fragment_shader = ps_shade;
         shade_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &qi);
+    }
+    if (shaders && cherry_pipe_) { // profondeur reelle du decor, depuis la z de vue (plein ecran, sans couleur)
+        if (SDL_GPUShader *ps_view_depth = dxil(k_ps_depth_from_view_z_dxil, sizeof k_ps_depth_from_view_z_dxil,
+                                                "ps_depth_from_view_z", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1, 0)) {
+            qi.fragment_shader = ps_view_depth;
+            qi.target_info.color_target_descriptions = nullptr;
+            qi.target_info.num_color_targets = 0;
+            qi.target_info.has_depth_stencil_target = true;
+            qi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+            qi.depth_stencil_state.enable_depth_test = true;
+            qi.depth_stencil_state.enable_depth_write = true;
+            qi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_ALWAYS;
+            view_depth_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &qi);
+            SDL_ReleaseGPUShader(dev_, ps_view_depth);
+        }
+        if (!view_depth_pipe_) SDL_Log("Cerisiers en profondeur reelle indisponibles : %s", SDL_GetError());
     }
     for (SDL_GPUShader *s : {vs_poly, vs_quad, ps_z, ps_z2, ps_front, ps_quad, ps_shade})
         if (s) SDL_ReleaseGPUShader(dev_, s);

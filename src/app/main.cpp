@@ -36,6 +36,9 @@
 #endif
 #include "app/startup_error.h"
 #include "app/ffb.h"
+#ifndef M2_MOBILE
+#include "app/wheel_screen.h"
+#endif
 #include "app/pacing.h"
 #include "runtime/test_hold.h"
 #include "app/link_socket.h"
@@ -61,6 +64,7 @@
 #include "runtime/game_loop.h"
 #include "runtime/rom_import.h"
 #include "runtime/race_request.h"
+#include "runtime/geo.h"
 #include "runtime/checked_trace_file.h"
 
 #include "backends/imgui_impl_sdl3.h"
@@ -464,15 +468,25 @@ int main(int argc, char **argv) {
     app::i18n::translate_logical = &app::i18n::logical; // pacing status, formatted in the launcher
     // Launcher enhancements the runtime reads from the environment once, on
     // first use; a variable the player set by hand wins.
-    if (cfg.scenery_3d)
-        for (const char *name : {"M2_TREE_STAR", "M2_TREE_VOLUME", "M2_STAND_FILL", "M2_CANYON_FILL"})
-            if (!std::getenv(name)) {
+    if (cfg.scenery_3d) {
+        const auto enable = [](const char *name, const char *value = "1") {
+            if (std::getenv(name)) return;
 #ifdef _WIN32
-                _putenv_s(name, "1");
+            _putenv_s(name, value);
 #else
-                setenv(name, "1", 0);
+            setenv(name, value, 0);
 #endif
-            }
+        };
+        for (const char *name : {"M2_TREE_STAR", "M2_TREE_VOLUME", "M2_STAND_FILL", "M2_CANYON_FILL"})
+            enable(name);
+#ifdef _WIN32
+        for (const char *name : {"M2_PALM_VOLUME", "M2_CANYON_ROCK_ABUTMENT", "M2_EXPERT_TOWER",
+                                 "M2_EXPERT_PETALES_SOL", "M2_EXPERT_OMBRES_STATIQUES",
+                                 "M2_EXPERT_SANS_COUCHES", "M2_EXPERT_PROFONDEUR_REELLE"})
+            enable(name);
+        enable("M2_EXPERT_CHERRIES", "light");
+#endif
+    }
     if (cfg.cars_near_model && !std::getenv("M2_CAR_NEAR_MODEL")) {
 #ifdef _WIN32
         _putenv_s("M2_CAR_NEAR_MODEL", "1");
@@ -939,6 +953,7 @@ int main(int argc, char **argv) {
         app::i18n::add_fonts();
     }
     bool settings = false, pc_race = false;
+    bool wheels = false; // the wheel screen (app/wheel_screen.h), from the home
     bool solo = false;
     std::string home_message;
     uint64_t reveal_at = 0;
@@ -1074,6 +1089,9 @@ int main(int argc, char **argv) {
     int shown_scale = 1;
 
     app::Launcher launcher(cfg, window);
+#ifndef M2_MOBILE
+    app::WheelScreen wheel_screen;
+#endif
     app::ForceFeedback ffb; // the drive board on the steering device
     std::unique_ptr<app::TcpLink> link; // link play (declared first: outlives the game, which holds it)
     std::unique_ptr<rt::GameLoop> game;
@@ -1191,6 +1209,7 @@ int main(int argc, char **argv) {
         }
         const auto accepted = game->request_race(request);
         rua::beginner = request.course == rt::RaceCourse::Beginner;
+        rt::Geo::set_scenery_course(int(request.course));
         if (accepted != rt::RaceStartResult::Accepted) {
             // No accepted PC session: the diagnostic launcher must not resume
             // this fresh game either. Close audio before discarding its owner.
@@ -1275,7 +1294,7 @@ int main(int argc, char **argv) {
     // Preserve startup detection for a controller paired before launching.
     int pad_count = 0;
     SDL_JoystickID *pads = SDL_GetGamepads(&pad_count);
-    if (pads && pad_count > 0) devices.pad = SDL_OpenGamepad(pads[0]);
+    if (pads && pad_count > 0) devices.add_pad(SDL_OpenGamepad(pads[0]));
     SDL_free(pads);
 #endif
 
@@ -1313,6 +1332,21 @@ int main(int argc, char **argv) {
         const char *hdr_output_event = nullptr;
         bool hdr_window_changed = false;
 #endif
+        {
+            // The input chain's trace (app/controls.h): M2_INPUT_TRACE=FILE, or
+            // the launcher's checkbox into daytona.log. The bindings as read
+            // back from launcher.ini open it, and again whenever it starts.
+            static std::FILE *trace_file = [] {
+                const char *p = std::getenv("M2_INPUT_TRACE");
+                return p && *p ? std::fopen(p, "a") : nullptr;
+            }();
+            std::FILE *want = trace_file ? trace_file : cfg.input_log ? stderr : nullptr;
+            if (want != cfg.controls.trace) {
+                cfg.controls.trace = want;
+                if (want) cfg.controls.log_bindings(want, devices);
+            }
+            cfg.controls.trace_frame = game ? game->frames() : 0;
+        }
         SDL_Event e;
 #ifndef M2_MOBILE
         // Diagnostic: M2_INPUT_STALL_LOG=FILE logs each event pump longer than
@@ -1389,6 +1423,10 @@ int main(int argc, char **argv) {
             }
 #endif
             devices.handle_event(e);
+#ifndef M2_MOBILE
+            if (pc_home && !wheels) wheel_screen.preview_event(e);
+#endif
+            app::trace_input_event(cfg.controls.trace, e, game ? game->frames() : 0);
             if (e.type == SDL_EVENT_QUIT) {
                 ffb.stop();
                 running = false;
@@ -1400,6 +1438,15 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
             const bool back = (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_ESCAPE) ||
                 (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST);
+            // The wheel screen first: its capture takes Escape; its buttons are
+            // being tested, so a gamepad's East does not leave it.
+            if (pc_home && wheels) {
+                if (!wheel_screen.handle_event(e, cfg, devices)) {
+                    if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_ESCAPE)
+                        wheel_screen.close(), wheels = false;
+                    else ImGui_ImplSDL3_ProcessEvent(&e);
+                }
+            } else
             if (pc_home && back && solo) cancel_start();
             else if (pc_home && back && settings) settings = false;
             else if (pc_home && pc_race && !in_launcher && e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
@@ -1612,6 +1659,14 @@ int main(int argc, char **argv) {
                 }
 #endif
 #ifndef M2_MOBILE
+                static std::FILE *cherry_marks=[](){
+                    const char *path=std::getenv("M2_EXPERT_CHERRY_MARKS");
+                    return path?std::fopen(path,"w"):nullptr;
+                }();
+                if(cherry_marks && (game->frames() % 32)==0){
+                    const double ms=1000.*double(SDL_GetPerformanceCounter())/double(SDL_GetPerformanceFrequency());
+                    std::fprintf(cherry_marks,"%llu,%.3f\n",static_cast<unsigned long long>(game->frames()),ms);
+                }
                 if (player_input_capture && !player_input_capture->write(game->frames() - 1,
                         effective_input_trace_path ? game->board().io().inputs : inputs)) {
                     std::fprintf(stderr, "daytona: input trace write failed\n");
@@ -1790,6 +1845,7 @@ int main(int argc, char **argv) {
         const bool hardware_rasterized = hardware && new_frame;
 #endif
         if (hardware_rasterized) {
+            gpu.set_cherry_presentation(pose_polys != nullptr);
             screen_w = game->screen_width();
             const int scale = cfg.uses_native_resolution() ? 1 : std::clamp(cfg.supersampling, 1, 4);
             if (scale > 1 && scale != hires_scale) {
@@ -1926,6 +1982,7 @@ int main(int argc, char **argv) {
                         shade.tex0 = frame->tex0;
                         shade.tex1 = frame->tex1;
                         shade.tex_generation = frame->tex_generation;
+                        shade.cherries = frame->cherries;
                         static const float bias_override = [] {
                             const char *v = std::getenv("M2_DXR_BIAS");
                             return v && *v ? float(std::atof(v)) : -1.0f;
@@ -2068,7 +2125,7 @@ int main(int argc, char **argv) {
             home_message = launcher.error();
             cancel_start();
         }
-        const bool draw_home = pc_home && !settings && (in_launcher || solo);
+        const bool draw_home = pc_home && !settings && !wheels && (in_launcher || solo);
         const float reveal = reveal_at ? std::clamp(float(now - reveal_at) / 240'000'000.f, 0.f, 1.f) : 1.f;
 #endif
         if (in_launcher
@@ -2090,14 +2147,19 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
             if (draw_home) {
                 home_menu.set_hdr(hdr_active, hdr10, hdr_reason);
-                switch (home_menu.draw(pc_race, solo, home_message.c_str(), 1.f)) {
+                switch (home_menu.draw(pc_race, solo, home_message.c_str(), 1.f, [&] {
+                    return wheel_screen.draw_preview(cfg, devices);
+                })) {
                 case app::HomeMenu::Play: begin_solo(home_menu.request()); break;
                 case app::HomeMenu::Resume: in_launcher = false; break;
                 case app::HomeMenu::Settings: settings = true; break;
+                case app::HomeMenu::Wheels: wheels = true; break;
                 case app::HomeMenu::Quit: running = false; break;
                 case app::HomeMenu::Cancel: cancel_start(); break;
                 default: break;
                 }
+            } else if (pc_home && wheels) {
+                if (wheel_screen.draw(cfg, devices) == app::WheelScreen::Back) wheel_screen.close(), wheels = false;
             } else
 #endif
             if (in_launcher) switch (launcher.draw(game != nullptr, devices

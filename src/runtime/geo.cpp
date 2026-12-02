@@ -11,6 +11,7 @@
 // src/runtime/geo.h and THIRD_PARTY.md.
 
 #include "runtime/geo.h"
+#include "runtime/cherry_layout.h"
 #include "runtime/pose_interp.h"
 #include "runtime/write_provenance.h"
 
@@ -695,6 +696,172 @@ static int append_tree_volume(std::vector<GeoPoly> &out, const float (*src)[5], 
 	return added;
 }
 
+// Local play build: the course being raced, for scenery bound to one course.
+static std::atomic<int> g_scenery_course{-1};
+void Geo::set_scenery_course(int course) { g_scenery_course.store(course, std::memory_order_relaxed); }
+int Geo::scenery_course() { return g_scenery_course.load(std::memory_order_relaxed); }
+
+// Local play build, step 1 of the Expert cherry trees (M2_CHERRY=1, off by
+// default): the fir half-cards of one group of Expert are replaced by a
+// cherry tree in bloom, a solid crown of pink rings around the same trunk
+// and a short brown trunk, like the solid faces of append_canyon_support.
+// The original cards are removed by the callers (*replaced). Only Expert,
+// only the listed textures (M2_CHERRY_TEX="w2:w3,...", default the three
+// Expert fir keys noted on 24/11) and, when M2_CHERRY_OBA lists object
+// addresses (hex, default a291be; "*" = every object), only those objects.
+// No petals yet; the shadow copies of the cards (shadow_casters_) and the
+// far models are not replaced at this step.
+static std::vector<uint32_t> parse_tex_keys(const char *v)
+{
+	std::vector<uint32_t> keys;
+	for (const char *p = v; p && *p;) {
+		char *end = nullptr;
+		const unsigned long w2 = std::strtoul(p, &end, 16);
+		if (!end || *end != ':') break;
+		const unsigned long w3 = std::strtoul(end + 1, &end, 16);
+		keys.push_back(uint32_t(w2 << 16 | (w3 & 0xffff)));
+		p = (*end == ',') ? end + 1 : end;
+	}
+	return keys;
+}
+
+static bool cherry_tree(uint32_t tex_key, uint32_t oba, bool mobile)
+{
+	static const bool on = [] {
+		const char *v = std::getenv("M2_CHERRY");
+		return v && v[0] == '1';
+	}();
+	if (!on || cherries::density() || mobile || Geo::scenery_course() != 2) return false; // RaceCourse::Expert
+	static const std::vector<uint32_t> tex = [] {
+		const char *v = std::getenv("M2_CHERRY_TEX");
+		return parse_tex_keys(v ? v : "0b08:f840,0b08:f880,0b08:f8c0");
+	}();
+	static const std::vector<uint32_t> objects = [] {
+		std::vector<uint32_t> list;
+		const char *v = std::getenv("M2_CHERRY_OBA");
+		if (!v) v = "a291be";
+		if (v[0] == '*') return list; // empty: every object
+		for (const char *p = v; *p;) {
+			char *end = nullptr;
+			const unsigned long a = std::strtoul(p, &end, 16);
+			if (end == p) break;
+			list.push_back(uint32_t(a) & 0x1ffffffu);
+			p = (*end == ',') ? end + 1 : end;
+		}
+		return list;
+	}();
+	if (std::find(tex.begin(), tex.end(), tex_key) == tex.end()) return false;
+	return objects.empty() || std::find(objects.begin(), objects.end(), oba & 0x1ffffffu) != objects.end();
+}
+
+static int append_cherry_crown(std::vector<GeoPoly> &out, const float (*src)[5], const float *matrix,
+                               float focus_x, float focus_y, const Geo::plane *planes, bool quantize,
+                               const float *Du, const float *Dv, bool v_up,
+                               float umin, float umax, float vmin, float vmax, uint64_t frame_key)
+{
+	const float hmin = v_up ? vmin : umin, hmax = v_up ? vmax : umax;
+	const float u0 = src[0][3], v0 = src[0][4];
+	const auto at = [&](float h, float a, float *p) {
+		const float tu = (v_up ? a : h) - u0, tv = (v_up ? h : a) - v0;
+		for (int c = 0; c < 3; c++) p[c] = src[0][c] + tu * Du[c] + tv * Dv[c];
+	};
+	float top[3], bottom[3];
+	at(hmin, 512, top);
+	at(hmax, 512, bottom);
+	float ax[3]; // downwards, from the top of the trunk
+	for (int c = 0; c < 3; c++) ax[c] = bottom[c] - top[c];
+	const float tall = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
+	if (tall <= 0) return 0;
+	for (float &c : ax) c /= tall;
+	// One tree per trunk and frame, whichever half-card comes first.
+	{
+		struct Seen { uint64_t frame = ~0ull; std::vector<std::array<int32_t, 3>> trunks; };
+		thread_local Seen seen;
+		if (seen.frame != frame_key) seen.frame = frame_key, seen.trunks.clear();
+		GeoVertex t{};
+		t.x = top[0]; t.y = top[1]; t.pz = top[2];
+		transform_point(&t, matrix);
+		const std::array<int32_t, 3> key{int32_t(std::lround(t.x * 8)), int32_t(std::lround(t.y * 8)),
+		                                 int32_t(std::lround(t.pz * 8))};
+		if (std::find(seen.trunks.begin(), seen.trunks.end(), key) != seen.trunks.end()) return 0;
+		seen.trunks.push_back(key);
+	}
+	// Two directions across the trunk.
+	float e1[3], e2[3];
+	{
+		const float ref[3] = {std::fabs(ax[0]) < 0.9f ? 1.0f : 0.0f, std::fabs(ax[0]) < 0.9f ? 0.0f : 1.0f, 0.0f};
+		e1[0] = ax[1] * ref[2] - ax[2] * ref[1];
+		e1[1] = ax[2] * ref[0] - ax[0] * ref[2];
+		e1[2] = ax[0] * ref[1] - ax[1] * ref[0];
+		const float l = std::sqrt(e1[0] * e1[0] + e1[1] * e1[1] + e1[2] * e1[2]);
+		if (l <= 0) return 0;
+		for (float &c : e1) c /= l;
+		e2[0] = ax[1] * e1[2] - ax[2] * e1[1];
+		e2[1] = ax[2] * e1[0] - ax[0] * e1[2];
+		e2[2] = ax[0] * e1[1] - ax[1] * e1[0];
+	}
+	constexpr float kPi = 3.14159265f;
+	// RGB555 as the solid renderer reads it: red bits 0-4, green 5-9, blue 10-14.
+	constexpr uint16_t kBlossomLight = 31 | 22 << 5 | 26 << 10, kBlossomDeep = 29 | 15 << 5 | 21 << 10;
+	constexpr uint16_t kBark = 12 | 8 << 5 | 6 << 10;
+	int added = 0;
+	// A face [a b c d] of radius ra at height ta and rb at tb (fractions of
+	// the tree height, 0 = top), between angles g0 and g1. Kept when its
+	// outside is turned to the eye (the solid faces are drawn two-sided).
+	const auto face = [&](float ta, float ra, float tb, float rb, float g0, float g1, uint16_t colour, uint8_t luma) {
+		float q[4][5];
+		const float ts[4] = {ta, tb, tb, ta}, rs[4] = {ra, rb, rb, ra}, gs[4] = {g0, g0, g1, g1};
+		float mid[3] = {0, 0, 0}, axis_mid[3];
+		for (int k = 0; k < 4; k++) {
+			const float ca = std::cos(gs[k]), sa = std::sin(gs[k]);
+			for (int c = 0; c < 3; c++) {
+				q[k][c] = top[c] + ts[k] * tall * ax[c] + rs[k] * (ca * e1[c] + sa * e2[c]);
+				mid[c] += q[k][c] * 0.25f;
+			}
+			q[k][3] = 0;
+			q[k][4] = 0;
+		}
+		const float tm = (ta + tb) * 0.5f;
+		for (int c = 0; c < 3; c++) axis_mid[c] = top[c] + tm * tall * ax[c];
+		GeoVertex m{}, a{};
+		m.x = mid[0]; m.y = mid[1]; m.pz = mid[2];
+		a.x = axis_mid[0]; a.y = axis_mid[1]; a.pz = axis_mid[2];
+		transform_point(&m, matrix);
+		transform_point(&a, matrix);
+		// outward (m - a) against the eye direction (m, the eye at the origin)
+		if ((m.x - a.x) * m.x + (m.y - a.y) * m.y + (m.pz - a.pz) * m.pz >= 0.0f) return;
+		if (!append_source_poly(out, q, 4, matrix, focus_x, focus_y, planes, quantize)) return;
+		auto &poly = out.back();
+		poly.texheader[0] = 0;
+		poly.local_solid_palette = colour;
+		poly.luma = luma;
+		added++;
+	};
+	// Crown: a rounded blossom cloud on the upper 70 % of the height,
+	// widest a little above its middle, lit brighter at the top.
+	constexpr int kRings = 5, kAround = 8;
+	const float crown_r = 0.42f * tall;
+	const auto radius = [&](float t) { // t in [0, 0.7]
+		const float x = t / 0.7f;
+		return crown_r * std::sqrt(std::max(0.0f, std::sin(kPi * (0.08f + 0.9f * x))));
+	};
+	for (int r = 0; r < kRings; r++) {
+		const float ta = 0.7f * r / kRings, tb = 0.7f * (r + 1) / kRings;
+		const uint8_t luma = uint8_t(170 - 12 * r);
+		for (int j = 0; j < kAround; j++) {
+			const float g0 = 2 * kPi * j / kAround + r * (kPi / kAround), g1 = g0 + 2 * kPi / kAround;
+			face(ta, radius(ta), tb, radius(tb), g0, g1, (j + r) % 2 ? kBlossomLight : kBlossomDeep, luma);
+		}
+	}
+	// Trunk: four narrow faces from inside the crown to the foot.
+	const float trunk_r = 0.035f * tall;
+	for (int j = 0; j < 4; j++) {
+		const float g0 = kPi * 0.5f * j, g1 = g0 + kPi * 0.5f;
+		face(0.55f, trunk_r, 1.0f, trunk_r * 1.3f, g0, g1, kBark, uint8_t(j % 2 ? 120 : 100));
+	}
+	return added;
+}
+
 // Local play build: volumetric trees. The game's trees are two crossed
 // cut-out cards, each cut at the trunk into two half-cards carrying half of
 // the picture across (texture 0..512 and 512..1024). For a half-card using
@@ -707,7 +874,8 @@ static int append_tree_volume(std::vector<GeoPoly> &out, const float (*src)[5], 
 // appended. Used by the emitting path and by the pose replay alike.
 static int append_tree_star(std::vector<GeoPoly> &out, const float (*src)[5], int count, const float *matrix,
                             float focus_x, float focus_y, const Geo::plane *planes, bool quantize,
-                            uint32_t tex_key, bool mobile, uint64_t frame_key)
+                            uint32_t tex_key, bool mobile, uint64_t frame_key,
+                            uint32_t oba = 0, bool *replaced = nullptr)
 {
 	static const bool tree_star = [] {
 		const char *v = std::getenv("M2_TREE_STAR");
@@ -731,8 +899,9 @@ static int append_tree_star(std::vector<GeoPoly> &out, const float (*src)[5], in
 		const char *v = std::getenv("M2_TREE_VOLUME");
 		return v && v[0] == '1';
 	}();
-	if ((!tree_star && !tree_volume) || mobile || count < 3 || out.empty() ||
-		std::find(tree_tex.begin(), tree_tex.end(), tex_key) == tree_tex.end())
+	const bool cherry = count >= 3 && !out.empty() && cherry_tree(tex_key, oba, mobile);
+	if ((!tree_star && !tree_volume && !cherry) || mobile || count < 3 || out.empty() ||
+		(!cherry && std::find(tree_tex.begin(), tree_tex.end(), tex_key) == tree_tex.end()))
 		return 0;
 	// Object-space steps per texture unit, from the first three vertices.
 	const float u0 = src[0][3], v0 = src[0][4];
@@ -762,6 +931,11 @@ static int append_tree_star(std::vector<GeoPoly> &out, const float (*src)[5], in
 	const float height = up_len * (v_up ? vmax - vmin : umax - umin);
 	const float width = (v_up ? lu : lv) * (amax - amin) * 2; // the whole card
 	if (height <= 0 || width > 0.9f * height) return 0; // a tree, not a painted row
+	if (cherry) {
+		if (replaced) *replaced = true; // every half-card goes, one crown per trunk
+		return append_cherry_crown(out, src, matrix, focus_x, focus_y, planes, quantize, Du, Dv, v_up,
+		                           umin, umax, vmin, vmax, frame_key);
+	}
 	if (tree_volume)
 		return append_tree_volume(out, src, count, matrix, focus_x, focus_y, planes, quantize, Du, Dv, v_up,
 		                          umin, umax, vmin, vmax, frame_key,
@@ -1083,6 +1257,16 @@ void Geo::model2_3d_process_polygon(raster_state *raster, uint32_t attr)
 		th = GeoPtr16{raster->texture_rom, raster->texture_rom_mask + 1, raster->command_buffer[1] & raster->texture_rom_mask};
 #endif
 
+	if constexpr (NumVerts == 4) {
+		if (cherries::expert && cherries::trees.empty() && cherries::avenue_sector(cur_oba) && !current_mobile_key_.part) {
+			auto headers = th;
+			uint16_t h[4]; for (auto &word : h) word = *headers++;
+			if (cherries::material(h)) {
+				auto coords=tp; uint16_t uv[8]; for (auto &word : uv) word = *coords++;
+				cherries::observe(object.v,uv);
+			}
+		}
+	}
 	if (capturing_rom_object_)
 		capture_rom_primitive<NumVerts>(*raster, tp, th);
 	if (!decoding_fixed_scenery_ && (instance_reference_ || pose_presentation_)) {
@@ -1456,15 +1640,23 @@ void Geo::model2_3d_process_polygon(raster_state *raster, uint32_t attr)
 			// Local play build: volumetric trees (append_tree_star, above).
 			{
 				const uint32_t tex_key = uint32_t(object.texheader[2]) << 16 | object.texheader[3];
+				bool cherry_replaced = false;
 				int added = append_tree_star(polys, source_v, NumVerts, cur_matrix, cur_focus_x, cur_focus_y,
 				                             raster->clip_plane[raster->center_sel], false, tex_key,
-				                             current_mobile_key_.part != 0, tick_);
+				                             current_mobile_key_.part != 0, tick_, cur_oba, &cherry_replaced);
 				added += append_stand_fill(polys, source_v, NumVerts, cur_matrix, cur_focus_x, cur_focus_y,
 				                           raster->clip_plane[raster->center_sel], false, cur_oba, tex_key);
 				added += append_canyon_support(polys, source_v, NumVerts, cur_matrix, cur_focus_x, cur_focus_y,
 				                               raster->clip_plane[raster->center_sel], false, cur_oba, tex_key);
 				for (int i = 0; i < added; i++)
 					if (++raster->poly_list_index >= 32768) throw GeoFatal("SEGA 3D: Max polygon limit exceeded");
+				if (cherry_replaced) { // the fir card and its second triangle give way to the cherry tree
+					// No index before it moves: the last polygon takes its place.
+					if (main_index + 1 < polys.size()) polys[main_index] = polys.back();
+					polys.pop_back();
+					raster->poly_list_index--;
+					second_n = 0;
+				}
 			}
 			// The cut quad's second triangle, as the same polygon otherwise.
 			if (second_n >= 3)
@@ -1822,12 +2014,18 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 			for (int n = 0; n < count; ++n)
 				for (int c = 0; c < 5; ++c) src[n][c] = poly.source_v[n][c];
 			const uint32_t tex_key = uint32_t(poly.texheader[2]) << 16 | poly.texheader[3];
+			bool cherry_replaced = false;
 			append_tree_star(output, src, count, matrix.data(), entry.focus_x, entry.focus_y, entry.planes.data(), true,
-			                 tex_key, entry.mobile_key.part != 0, replay_key);
+			                 tex_key, entry.mobile_key.part != 0, replay_key, entry.oba, &cherry_replaced);
 			append_stand_fill(output, src, count, matrix.data(), entry.focus_x, entry.focus_y, entry.planes.data(), true,
 			                  entry.oba, tex_key);
 			append_canyon_support(output, src, count, matrix.data(), entry.focus_x, entry.focus_y, entry.planes.data(), true,
 			                      entry.oba, tex_key);
+			if (cherry_replaced) { // the fir card and its second triangle give way to the cherry tree
+				if (main_index + 1 < output.size()) output[main_index] = output.back();
+				output.pop_back();
+				second_n = 0;
+			}
 		}
 		if (second_n >= 3) { // the cut quad's second triangle
 			GeoPoly extra = output[main_index];
@@ -2359,6 +2557,18 @@ const std::vector<GeoPoly> *Geo::present_pose_pair(uint64_t now_ns, uint64_t del
     }
     presented_casters_.clear();
 	if (top_margin_ && behind_casters_on()) replay_casters_ = &presented_casters_;
+	if (cherries::expert) {
+		cherries::held_chassis.fill(false);
+		for (size_t i=0; i<current_scene_.size(); ++i) {
+			if (pose_branch_[i] == 3) continue;
+			const auto &key=current_scene_[i].key;
+			if (!key.slot && key.part == 0x7d68) cherries::held_chassis[0]=true;
+			if (is_opponent_body_part(key.part)) {
+				if (auto slot=MobileIdentity::slot_index(key.slot)) cherries::held_chassis[1+*slot]=true;
+			}
+		}
+		cherries::presentation = std::lerp(double(previous_stamp_->tick), double(current_stamp_->tick), blend.alpha);
+	}
 	replay_instance_reference(presented_polys_, true, sampled_matrices_);
 	replay_casters_ = nullptr;
 	return &presented_polys_;

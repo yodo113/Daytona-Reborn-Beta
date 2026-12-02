@@ -1,12 +1,12 @@
 # Daytona USA static recompilation
 
-**Bêta 0.14 pour Windows x64 / Windows x64 beta 0.14**
+**Bêta 0.15 pour Windows x64 / Windows x64 beta 0.15**
 
-[Télécharger l’installateur Windows / Download the Windows installer](https://github.com/yodo113/Daytona-Reborn-Beta/releases/download/v0.14-beta/Daytona-Reborn-Setup-x64.exe) · [Notes de version / Release notes](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.14-beta)
+[Télécharger l’installateur Windows / Download the Windows installer](https://github.com/yodo113/Daytona-Reborn-Beta/releases/download/v0.15-beta/Daytona-Reborn-Setup-x64.exe) · [Notes de version / Release notes](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.15-beta)
 
-**Français** — Si la 0.13 a bloqué après le choix de la ROM, utilisez l’installateur 0.14. Il prépare les outils manquants et compile le jeu sur votre PC. Sur un Windows vierge, cette étape peut prendre plusieurs heures. [Prérequis et guide Windows](docs/INSTALLATION-FR.md)
+**Français** — La bêta 0.15 apporte les cerisiers d’Expert, une correction des ombres des adversaires et un aperçu des commandes sur l’accueil. Pour les cerisiers, activez **Décor en volume** puis relancez le jeu. L’installateur construit le jeu avec votre ROM Revision A. [Installation et mise à jour depuis la 0.14](docs/INSTALLATION-FR.md)
 
-**English** — If setup stopped after ROM selection in 0.13, use the 0.14 installer. It prepares the missing tools and builds the game on your PC. First-time setup on a clean Windows system can take several hours. [Prerequisites and Windows guide](docs/INSTALLATION-EN.md)
+**English** — Beta 0.15 adds Expert’s cherry blossom avenue, improves opponent shadows and shows live controller inputs on the home screen. Enable **3D scenery** and restart to see the cherry trees. Setup builds the game using your own Revision A ROM. [Installation and upgrade from 0.14](docs/INSTALLATION-EN.md)
 
 Daytona USA (Sega Model 2) rebuilt as native code: the game's i960 program
 and the TGP program it uploads are statically recompiled to portable C++,

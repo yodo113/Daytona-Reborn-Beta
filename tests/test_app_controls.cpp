@@ -8,6 +8,8 @@
 
 #include "app/controls.h"
 #include "app/ffb.h"
+#include "app/haptic_test.h"
+#include "app/wheel_catalog.h"
 #include "runtime/drive_board.h"
 
 #include <SDL3/SDL.h>
@@ -135,6 +137,202 @@ void check_pad_steering() {
     }
     devices.close_all();
     if (id) SDL_DetachVirtualJoystick(id);
+}
+
+// The chain a player reported broken (a Fanatec wheel: buttons detected and
+// bound in the launcher, then nothing in the race; the shifter works). One
+// rim button is followed from the device's event, through the launcher's
+// capture and the saved line, to the I/O board's bit in the race: on at the
+// press, off at the release, and still after the device comes back with a new
+// SDL instance, in another order, beside an identical device, with another
+// firmware version, and when the binding was made on a second gamepad.
+SDL_JoystickID attach_model(const char *name, Uint16 vendor, Uint16 product, int axes, int buttons, int hats,
+                            SDL_JoystickType type = SDL_JOYSTICK_TYPE_WHEEL) {
+    SDL_VirtualJoystickDesc d;
+    SDL_INIT_INTERFACE(&d);
+    d.type = Uint16(type);
+    d.vendor_id = vendor, d.product_id = product;
+    d.naxes = Uint16(axes), d.nbuttons = Uint16(buttons), d.nhats = Uint16(hats);
+    d.name = name;
+    return SDL_AttachVirtualJoystick(&d);
+}
+
+// Events go to the devices, as in the game's loop; the first button press is
+// captured as the launcher captures it.
+app::JoyInput pump_capture(app::Devices &devices) {
+    SDL_UpdateJoysticks();
+    app::JoyInput captured;
+    SDL_Event e;
+    while (SDL_PollEvent(&e)) {
+        devices.handle_event(e);
+        if (e.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN && captured.kind == app::JoyInput::None)
+            captured = app::JoyInput::button(e.jbutton.which, e.jbutton.button);
+        if (e.type == SDL_EVENT_JOYSTICK_HAT_MOTION && captured.kind == app::JoyInput::None && e.jhat.value)
+            captured = app::JoyInput::hat(e.jhat.which, e.jhat.hat, e.jhat.value);
+    }
+    return captured;
+}
+
+bool view1(const rt::Inputs &in) { return !(in.in0 & 0x20); } // active low
+
+void check_button_chain() {
+    app::Devices devices;
+    pump(devices);
+    const Uint16 fanatec = 0x0eb7, csl_dd = 0x0020;
+    SDL_JoystickID base = attach_model("FANATEC Wheel", fanatec, csl_dd, 3, 64, 1);
+    pump(devices);
+    SDL_Joystick *j = SDL_GetJoystickFromID(base);
+    check(j != nullptr, "chain: wheel base attached");
+    if (!j) return;
+
+    // Press rim button 40 while the launcher waits for it: captured, saved.
+    SDL_SetJoystickVirtualButton(j, 39, true);
+    const app::JoyInput captured = pump_capture(devices);
+    check(captured.kind == app::JoyInput::Button && captured.index == 39, "chain: the press is captured");
+    SDL_SetJoystickVirtualButton(j, 39, false);
+    pump(devices);
+    const std::string line = captured.save();
+    std::printf("chain: saved view1.joy=%s\n", line.c_str());
+
+    app::Controls c;
+    c.set_defaults();
+    c.bind[app::View1].joy = app::JoyInput::parse(line); // read back as launcher.ini is
+    check(c.bind[app::View1].joy.save() == line, "chain: the saved binding reads back the same");
+    check(!view1(c.sample(nullptr, devices)), "chain: released before the race");
+    SDL_SetJoystickVirtualButton(j, 39, true);
+    pump(devices);
+    check(view1(c.sample(nullptr, devices)), "chain: press gives the action in the race");
+    SDL_SetJoystickVirtualButton(j, 39, false);
+    pump(devices);
+    check(!view1(c.sample(nullptr, devices)), "chain: release is taken into account");
+
+    // The funky switch (a hat) the same way.
+    SDL_SetJoystickVirtualHat(j, 0, SDL_HAT_LEFT);
+    const app::JoyInput hat = pump_capture(devices);
+    check(hat.kind == app::JoyInput::Hat && hat.mask == SDL_HAT_LEFT, "chain: hat captured");
+    c.bind[app::View2].joy = app::JoyInput::parse(hat.save());
+    check(!(c.sample(nullptr, devices).in0 & 0x40), "chain: hat gives its action");
+    SDL_SetJoystickVirtualHat(j, 0, SDL_HAT_CENTERED);
+    pump(devices);
+    check(c.sample(nullptr, devices).in0 & 0x40, "chain: hat released");
+
+    // An identical device listed first (a second interface of the base, two
+    // identical USB boxes): the button on the bound one still counts.
+    SDL_DetachVirtualJoystick(base);
+    pump(devices);
+    const SDL_JoystickID twin = attach_model("FANATEC Wheel", fanatec, csl_dd, 3, 64, 1);
+    base = attach_model("FANATEC Wheel", fanatec, csl_dd, 3, 64, 1); // reconnected, a new instance, second
+    pump(devices);
+    j = SDL_GetJoystickFromID(base);
+    check(j && app::joystick_guid(j) == app::joystick_guid(SDL_GetJoystickFromID(twin)), "chain: the two share a GUID");
+    if (j) {
+        SDL_SetJoystickVirtualButton(j, 39, true);
+        pump(devices);
+        check(view1(c.sample(nullptr, devices)), "chain: second device with the same GUID gives the action");
+        SDL_SetJoystickVirtualButton(j, 39, false);
+        pump(devices);
+        check(!view1(c.sample(nullptr, devices)), "chain: and its release");
+    }
+    SDL_DetachVirtualJoystick(twin);
+    pump(devices);
+
+    // Saved before a firmware update or under another SDL backend: the GUID's
+    // version and driver bytes differ; vendor, product and name match.
+    {
+        SDL_GUID g = SDL_StringToGUID(line.substr(7, 32).c_str());
+        g.data[12] ^= 0x11, g.data[13] ^= 0x01; // version
+        g.data[14] = 'r';                       // driver signature
+        char other[64];
+        SDL_GUIDToString(g, other, sizeof other);
+        app::JoyInput older = c.bind[app::View1].joy;
+        older.guid = other;
+        check(older.guid != app::joystick_guid(j), "chain: the older GUID differs");
+        check(app::same_model(older.guid, app::joystick_guid(j)), "chain: and names the same model");
+        c.bind[app::View1].joy = older;
+        SDL_SetJoystickVirtualButton(j, 39, true);
+        pump(devices);
+        check(view1(c.sample(nullptr, devices)), "chain: binding from another firmware still works");
+        SDL_SetJoystickVirtualButton(j, 39, false);
+        pump(devices);
+        // Another model never answers for it.
+        SDL_GUID g2 = SDL_StringToGUID(other);
+        g2.data[8] ^= 0x01; // product
+        SDL_GUIDToString(g2, other, sizeof other);
+        check(!app::same_model(other, app::joystick_guid(j)), "chain: another product is not the same model");
+        check(!app::same_model("00000000000000000000000000000000", "00000000000000000000000000000000x"), "chain: malformed GUID");
+    }
+    SDL_DetachVirtualJoystick(base);
+    pump(devices);
+
+    // A gamepad binding made on the second gamepad (a wheel SDL also sees as
+    // a gamepad, after another pad or a virtual one): read in the race too.
+    const SDL_JoystickID first = attach_model("Test first pad", 0, 0, SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT, 0,
+                                              SDL_JOYSTICK_TYPE_GAMEPAD);
+    const SDL_JoystickID second = attach_model("Test second pad", 0, 0, SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT, 0,
+                                               SDL_JOYSTICK_TYPE_GAMEPAD);
+    pump(devices);
+    check(devices.pad && SDL_GetGamepadID(devices.pad) == first, "chain: the first gamepad is the main one");
+    c.bind[app::View3].pad.kind = app::PadInput::Button;
+    c.bind[app::View3].pad.index = SDL_GAMEPAD_BUTTON_SOUTH; // as captured from the second
+    c.bind[app::View3].pad = app::PadInput::parse(c.bind[app::View3].pad.save());
+    if (SDL_Joystick *p2 = SDL_GetJoystickFromID(second)) {
+        SDL_SetJoystickVirtualButton(p2, SDL_GAMEPAD_BUTTON_SOUTH, true);
+        pump(devices);
+        check(!(c.sample(nullptr, devices).in0 & 0x80), "chain: second gamepad's button gives the action");
+        SDL_SetJoystickVirtualButton(p2, SDL_GAMEPAD_BUTTON_SOUTH, false);
+        pump(devices);
+        check(c.sample(nullptr, devices).in0 & 0x80, "chain: second gamepad's release");
+    }
+    SDL_DetachVirtualJoystick(first);
+    pump(devices);
+    check(devices.pad && SDL_GetGamepadID(devices.pad) == second, "chain: the next gamepad takes over");
+    SDL_DetachVirtualJoystick(second);
+    pump(devices);
+    check(devices.pad == nullptr && devices.pads.empty(), "chain: no gamepad left");
+    devices.close_all();
+}
+// The wheel screen's identification and its force feedback test, on what
+// virtual devices can show: rumble only (SDL has no virtual haptics).
+void check_wheel_screen_parts() {
+    namespace w = app::wheels;
+    bool exact = false;
+    const w::Model &dd = w::identify(0x0eb7, 0x0020, "FANATEC Wheel", false, exact);
+    check(exact && std::string(dd.brand) == "Fanatec" && dd.role == w::Role::Base, "catalogue: a Fanatec base by VID/PID");
+    check(w::identify(0x0eb7, 0x183b, "FANATEC ClubSport Pedals", false, exact).role == w::Role::Pedals && !exact,
+          "catalogue: separate pedals by name");
+    check(w::identify(0x1234, 0x0001, "USB Shifter", false, exact).role == w::Role::Shifter, "catalogue: a shifter by name");
+    check(w::identify(0x1234, 0x0002, "Controller", true, exact).role == w::Role::Gamepad, "catalogue: a gamepad");
+    check(std::string(w::brand_of_vendor(0x346e)) == "MOZA" && !*w::brand_of_vendor(0x0483), "catalogue: brands by vendor");
+    std::string saved = w::choose("", "aaaa", "generic-wheel");
+    saved = w::choose(saved, "bbbb", "fanatec-dd");
+    saved = w::choose(saved, "aaaa", "generic-pedals");
+    check(w::chosen(saved, "aaaa") == "generic-pedals" && w::chosen(saved, "bbbb") == "fanatec-dd", "catalogue: choices per device");
+    check(w::chosen(w::choose(saved, "aaaa", ""), "aaaa").empty(), "catalogue: back to automatic");
+    int count = 0;
+    const w::Model *all = w::models(count);
+    for (int i = 0; i < count; i++) check(w::model_by_id(all[i].id) == &all[i], "catalogue: unique ids");
+
+    const SDL_JoystickID id = attach(SDL_JOYSTICK_TYPE_GAMEPAD, 2, 4, "Test rumble pedals", true);
+    app::Devices devices;
+    pump(devices);
+    SDL_Joystick *j = SDL_GetJoystickFromID(id);
+    app::HapticTest test;
+    const auto caps = test.probe(j);
+    check(caps.rumble && caps.effect[app::HapticTest::Rumble] && !caps.effect[app::HapticTest::Pulse],
+          "haptic test: rumble only on a rumble device");
+    rumble_low = rumble_high = 0;
+    check(test.play(j, app::HapticTest::Rumble, 0.25f, 1, false, 300) && test.running(), "haptic test: rumble sent");
+    SDL_UpdateJoysticks();
+    check(std::abs(int(rumble_low) - 0x4000) <= 1, "haptic test: at the chosen strength");
+    test.device_removed(id);
+    SDL_UpdateJoysticks();
+    check(!test.running() && rumble_low == 0, "haptic test: stops when its device goes");
+    check(!test.play(j, app::HapticTest::Pulse, 0.2f, 1, false, 300), "haptic test: no force on a device without haptics");
+    check(!test.running(), "haptic test: nothing left running after a refusal");
+    test.stop();
+    devices.close_all();
+    SDL_DetachVirtualJoystick(id);
+    pump(devices);
 }
 } // namespace
 
@@ -367,6 +565,8 @@ int main() {
     devices.close_all();
     SDL_DetachVirtualJoystick(wheel_id);
     check_pad_steering();
+    check_button_chain();
+    check_wheel_screen_parts();
     SDL_Quit();
     if (failures) return 1;
     std::printf("test_app_controls: ok\n");

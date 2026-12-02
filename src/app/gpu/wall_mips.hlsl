@@ -281,17 +281,63 @@ float4 reduced_level(PolyOut frag, int level, int u, int v, bool translucent, fl
     return lerp(upper,lower,float(vfrac)/256.0);
 }
 
+// The Expert branch atlas and the Beginner wall cache use this slot on different courses.
+float4 blossom_texel(uint idx){
+    uint packed=panel_mips[idx/4][idx%4];
+    return float4(packed&255u,(packed>>8)&255u,(packed>>16)&255u,packed>>24)/255.;
+}
+float4 blossom_mip(float2 uv,uint tile,uint level){
+    uint dimension=tile<5u?256u:128u;
+    uint side=dimension>>level;
+    uint base=(tile<5u?tile*87381u:5u*87381u+(tile-5u)*21845u)+(dimension*dimension-side*side)*4u/3u;
+    float2 xy=saturate(uv)*side-.5;
+    int2 a=clamp(int2(floor(xy)),0,int(side)-1),b=clamp(int2(floor(xy))+1,0,int(side)-1);
+    float2 f=frac(xy);
+    return lerp(lerp(blossom_texel(base+a.y*side+a.x),blossom_texel(base+a.y*side+b.x),f.x),
+                lerp(blossom_texel(base+b.y*side+a.x),blossom_texel(base+b.y*side+b.x),f.x),f.y);
+}
 float4 ps_poly(PolyOut i) : SV_Target {
     const uint flags = i.info.x;
     const float z = 1.0 / i.oz.x;
-    const float2 uv = i.oz.yz * z;
+    float2 uv = i.oz.yz * z;
     // The 2x render has two raster pixels per output pixel per axis.
     const float2 footprint = 2.0 * (abs(ddx(uv)) + abs(ddy(uv)));
+    if (flags & (1u << 27)) {
+        // Integrate the periodic stripes over the pixel footprint to avoid shimmering at distance.
+        float v = saturate(uv.y);
+        float halfWidth = clamp(0.335 - 0.25*v + 0.18*exp(-max(v-0.105,0.0)/0.042),0.07,0.5);
+        float phase = 12.0*uv.x + halfWidth;
+        float span = max(0.0001, 12.0*fwidth(uv.x));
+        float2 bounds = phase + float2(-0.5,0.5)*span;
+        float2 areas = floor(bounds)*(2.0*halfWidth) + min(frac(bounds),2.0*halfWidth);
+        float stripe = saturate((areas.y-areas.x)/span);
+        float edge = max(0.0001,0.5*fwidth(v));
+        float red = lerp(1.0,stripe,smoothstep(0.105-edge,0.105+edge,v));
+        float3 paint = lerp(float3(245,242,233),float3(185,31,49),red)/255.0;
+        return float4(paint * clamp(i.color.a,0.55,1.0),1.0);
+    }
     if ((flags & (1u << 30)) != 0u) {
         float2 pos = (uv.yx * 8.0 - float2(1021,1022))/1029.0;
         float level = clamp(log2(max(1.0,256.0 * max(length(ddx(pos)),length(ddy(pos))))),0.0,8.0);
         uint lo = uint(floor(level));
         return float4(lerp(rua_level(pos,i.info.y,lo),rua_level(pos,i.info.y,min(lo+1,8u)),frac(level)),1);
+    }
+    if((flags & (1u<<24)) && i.info.y>=240u){
+        bool far_tree=i.info.y>=245u;
+        uint fade=i.info.z>>8;
+        if(fade>0u && fade<16u){
+            uint2 p=uint2(i.pos.xy/2.);
+            uint2 b=(p^(p.yx>>1))&3u;
+            uint pattern=((b.x&1u)<<3u)|((b.y&1u)<<2u)|(b.x&2u)|(b.y>>1u);
+            if(far_tree ? pattern>=fade : pattern<fade)discard;
+        }
+        uint max_level=far_tree?7u:8u;
+        float level=clamp(log2(max(1.,(far_tree?128.:256.)*max(footprint.x,footprint.y))),0.,float(max_level));
+        uint lo=(uint)level;
+        if(i.info.y==244u)uv=frac(uv);
+        float4 color=lerp(blossom_mip(uv,i.info.y-240u,lo),blossom_mip(uv,i.info.y-240u,min(max_level,lo+1)),frac(level));
+        if(color.a<.41)discard;
+        return float4(saturate(color.rgb/max(.001,color.a)*(i.info.z&255u)/127.),1.);
     }
     if ((flags & (1u << 24)) != 0u) return opponent_paint(uv, footprint, i.info.y, i.info.z);
     if ((flags >> 2) & 1u) { // checker: the rasterizer draws pixels with (x ^ y) odd

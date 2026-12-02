@@ -24,6 +24,11 @@ using Microsoft::WRL::ComPtr;
 #include "filtre_blob.h"
 #include "couche_scene.h"
 #include "base_scene.h"
+#include "sakura_shadow.h"
+static constexpr uint32_t avenue_coverage[]={
+#include "allee_masques.inc"
+};
+static constexpr size_t cherry_bytes=sizeof(cherry_coverage)+sizeof(avenue_coverage);
 #include "app/rua.h"
 static constexpr bool geometric_light(){return true;}
 namespace app {
@@ -32,6 +37,7 @@ namespace app {
 namespace {
 
 constexpr int kSlots = 3; // frames the queue may hold at once (SDL_GPU keeps up to 3)
+constexpr UINT kCherryInstance = 1; // shaders reserve instance 0 for the frame geometry
 
 ComPtr<ID3D12Resource> make_buffer(ID3D12Device *device, UINT64 size, D3D12_HEAP_TYPE heap_type,
                                    D3D12_RESOURCE_STATES state, D3D12_RESOURCE_FLAGS flags) {
@@ -88,11 +94,15 @@ struct DxrScene::Impl {
     static constexpr UINT64 kTexramBytes = 0x80000ull * 4 * 2;
     ComPtr<ID3D12Resource> texram;
     uint64_t texram_generation = ~0ull;
+    ComPtr<ID3D12Resource> cherry_blas;
+    uint64_t cherry_epoch = ~0ull;
+    uint64_t cherry_builds = 0, cherry_instances = 0;
 
     struct Slot {
         ComPtr<ID3D12CommandAllocator> allocator;
         ComPtr<ID3D12GraphicsCommandList4> list;
         ComPtr<ID3D12Resource> upload, blas, tlas, scratch, readback, tex_upload;
+        ComPtr<ID3D12Resource> cherry_blas; // keep this frame's BLAS alive until its fence
         UINT64 upload_cap = 0, blas_cap = 0, tlas_cap = 0, scratch_cap = 0;
         UINT64 done = 0;     // fence value that marks this slot's last build finished
         bool timed = false;  // readback holds two timestamps not yet counted
@@ -246,18 +256,26 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
         WaitForSingleObject(d.event, INFINITE);
     }
     d.collect(slot);
+    slot.cherry_blas.Reset();
 
     const UINT triangles = UINT(xyz.size() / 9);
     const bool texram_ready = shade && shade->tex0 && shade->tex1;
     const UINT cut = texram_ready && shade->cutout_xyz && shade->cutout_records
         ? UINT(std::min(shade->cutout_xyz->size() / 9, shade->cutout_records->size() / 8)) : 0;
+    const StaticInstance *cherries = shade && shade->cherries.xyz && !shade->cherries.xyz->empty()
+        ? &shade->cherries : nullptr;
+    const bool dynamic_geometry = triangles || cut;
     ++d.frames;
     d.triangles += triangles;
     d.cutouts += cut;
-    if (!triangles && !cut) return !shade; // nothing to cast a shadow: the light is left unwritten
+    if (!dynamic_geometry && !cherries) return !shade; // no casters, leave the light texture unwritten
 
-    // upload: the one instance (64 bytes), the opaque vertices, the cut-out
-    // vertices, their texture records; each part 256-byte aligned
+    const bool build_cherries = cherries && (!d.cherry_blas || d.cherry_epoch != cherries->epoch);
+    ComPtr<ID3D12Resource> cherry_blas;
+    if (cherries && !build_cherries) cherry_blas = d.cherry_blas;
+
+    // Upload layout: up to two 64-byte instances, the per-frame geometry and
+    // material data, and the cherry vertices only when their BLAS is built.
     auto align = [](UINT64 v) { return (v + 255) & ~UINT64(255); };
     const UINT64 vertex_offset = 256;
     const UINT64 cut_offset = align(vertex_offset + UINT64(triangles) * 9 * sizeof(float));
@@ -266,7 +284,11 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
     const size_t source_words=texram_ready && shade->cutout_records ? shade->cutout_records->size() : 0;
     const bool vehicle_info=triangles && cut<0xfffffu && source_words==size_t(cut)*8+8*((triangles+63)/64);
     const size_t record_words=vehicle_info?source_words:size_t(cut)*8;
-    const UINT64 upload_size = record_offset + record_words * sizeof(uint32_t);
+    const UINT64 record_end = record_offset + std::max(record_words, size_t(8)) * sizeof(uint32_t);
+    const UINT64 cherry_offset = align(record_end);
+    const UINT64 cherry_bytes_to_build = build_cherries ? cherries->xyz->size() * sizeof(float) : 0;
+    const UINT64 upload_size = build_cherries ? cherry_offset + cherry_bytes_to_build
+                                             : record_end;
     if (!slot.upload || slot.upload_cap < upload_size) {
         const UINT64 grown = std::max<UINT64>(upload_size, slot.upload_cap * 2);
         slot.upload = make_buffer(d.device.Get(), grown, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ,
@@ -303,34 +325,72 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
     bottom.NumDescs = geometry_count;
     bottom.pGeometryDescs = geometries;
     D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO bottom_info{};
-    d.device->GetRaytracingAccelerationStructurePrebuildInfo(&bottom, &bottom_info);
+    if (dynamic_geometry)
+        d.device->GetRaytracingAccelerationStructurePrebuildInfo(&bottom, &bottom_info);
+
+    D3D12_RAYTRACING_GEOMETRY_DESC cherry_mesh{};
+    D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS cherry_bottom{};
+    D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO cherry_info{};
+    if (build_cherries) {
+        cherry_mesh.Type = D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES;
+        cherry_mesh.Flags = D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE;
+        cherry_mesh.Triangles.VertexFormat = DXGI_FORMAT_R32G32B32_FLOAT;
+        cherry_mesh.Triangles.VertexCount = UINT(cherries->xyz->size() / 3);
+        cherry_mesh.Triangles.VertexBuffer.StartAddress = slot.upload->GetGPUVirtualAddress() + cherry_offset;
+        cherry_mesh.Triangles.VertexBuffer.StrideInBytes = 3 * sizeof(float);
+        cherry_bottom.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL;
+        cherry_bottom.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
+        cherry_bottom.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
+        cherry_bottom.NumDescs = 1;
+        cherry_bottom.pGeometryDescs = &cherry_mesh;
+        d.device->GetRaytracingAccelerationStructurePrebuildInfo(&cherry_bottom, &cherry_info);
+        cherry_blas = make_buffer(d.device.Get(), cherry_info.ResultDataMaxSizeInBytes,
+                                  D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE,
+                                  D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+        if (!cherry_blas) return ++d.failures, false;
+    }
 
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS top{};
     top.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;
     top.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
     top.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
-    top.NumDescs = 1;
+    top.NumDescs = UINT(dynamic_geometry) + UINT(cherries != nullptr);
     top.InstanceDescs = slot.upload->GetGPUVirtualAddress();
     D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO top_info{};
     d.device->GetRaytracingAccelerationStructurePrebuildInfo(&top, &top_info);
 
     const auto as_state = D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE;
-    if (!ensure_uav(d.device.Get(), slot.blas, slot.blas_cap, bottom_info.ResultDataMaxSizeInBytes, as_state) ||
+    if ((dynamic_geometry &&
+         !ensure_uav(d.device.Get(), slot.blas, slot.blas_cap, bottom_info.ResultDataMaxSizeInBytes, as_state)) ||
         !ensure_uav(d.device.Get(), slot.tlas, slot.tlas_cap, top_info.ResultDataMaxSizeInBytes, as_state) ||
         !ensure_uav(d.device.Get(), slot.scratch, slot.scratch_cap,
-                    std::max(bottom_info.ScratchDataSizeInBytes, top_info.ScratchDataSizeInBytes),
+                    std::max({bottom_info.ScratchDataSizeInBytes, top_info.ScratchDataSizeInBytes,
+                              cherry_info.ScratchDataSizeInBytes}),
                     D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
         return ++d.failures, false;
 
     uint8_t *mapped = nullptr;
     const D3D12_RANGE none{0, 0};
     if (FAILED(slot.upload->Map(0, &none, reinterpret_cast<void **>(&mapped)))) return ++d.failures, false;
-    D3D12_RAYTRACING_INSTANCE_DESC instance{};
-    instance.Transform[0][0] = instance.Transform[1][1] = instance.Transform[2][2] = 1.0f;
-    instance.InstanceMask = 0xff;
-    instance.AccelerationStructure = slot.blas->GetGPUVirtualAddress();
-    std::memcpy(mapped, &instance, sizeof instance);
-    std::memcpy(mapped + vertex_offset, xyz.data(), size_t(triangles) * 9 * sizeof(float));
+    D3D12_RAYTRACING_INSTANCE_DESC instances[2]{};
+    if (dynamic_geometry) {
+        auto &instance = instances[0];
+        instance.Transform[0][0] = instance.Transform[1][1] = instance.Transform[2][2] = 1.0f;
+        instance.InstanceMask = 0xff;
+        instance.AccelerationStructure = slot.blas->GetGPUVirtualAddress();
+    }
+    if (cherries) {
+        auto &instance = instances[dynamic_geometry ? 1 : 0];
+        std::memcpy(instance.Transform, cherries->transform.data(), sizeof instance.Transform);
+        instance.InstanceMask = 0xff;
+        instance.InstanceID = kCherryInstance;
+        instance.AccelerationStructure = cherry_blas->GetGPUVirtualAddress();
+    }
+    std::memcpy(mapped, instances, top.NumDescs * sizeof instances[0]);
+    if (build_cherries)
+        std::memcpy(mapped + cherry_offset, cherries->xyz->data(), cherry_bytes_to_build);
+    if (triangles)
+        std::memcpy(mapped + vertex_offset, xyz.data(), size_t(triangles) * 9 * sizeof(float));
     if (cut) {
         std::memcpy(mapped + cut_offset, shade->cutout_xyz->data(), size_t(cut) * 9 * sizeof(float));
     }
@@ -342,13 +402,13 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
     // copies in order; each slot has its own staging buffer)
     const bool tex_copy = texram_ready && shade->tex_generation != d.texram_generation;
     if (texram_ready && !d.texram) {
-        d.texram = make_buffer(d.device.Get(), Impl::kTexramBytes, D3D12_HEAP_TYPE_DEFAULT,
+        d.texram = make_buffer(d.device.Get(), Impl::kTexramBytes + cherry_bytes, D3D12_HEAP_TYPE_DEFAULT,
                                D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_FLAG_NONE);
         if (!d.texram) return ++d.failures, false;
     }
     if (tex_copy) {
         if (!slot.tex_upload) {
-            slot.tex_upload = make_buffer(d.device.Get(), Impl::kTexramBytes, D3D12_HEAP_TYPE_UPLOAD,
+            slot.tex_upload = make_buffer(d.device.Get(), Impl::kTexramBytes + cherry_bytes, D3D12_HEAP_TYPE_UPLOAD,
                                           D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_FLAG_NONE);
             if (!slot.tex_upload) return ++d.failures, false;
         }
@@ -356,6 +416,8 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
         if (FAILED(slot.tex_upload->Map(0, &none, reinterpret_cast<void **>(&tex)))) return ++d.failures, false;
         std::memcpy(tex, shade->tex0, Impl::kTexramBytes / 2);
         std::memcpy(tex + Impl::kTexramBytes / 2, shade->tex1, Impl::kTexramBytes / 2);
+        std::memcpy(tex+Impl::kTexramBytes,cherry_coverage,sizeof(cherry_coverage));
+        std::memcpy(tex+Impl::kTexramBytes+sizeof(cherry_coverage),avenue_coverage,sizeof(avenue_coverage));
         slot.tex_upload->Unmap(0, nullptr);
         d.texram_generation = shade->tex_generation;
     }
@@ -365,7 +427,7 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
     auto *list = slot.list.Get();
     list->EndQuery(d.queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, UINT(2 * index));
     if (tex_copy) { // COMMON promotes to COPY_DEST; the shader reads it after the barrier below
-        list->CopyBufferRegion(d.texram.Get(), 0, slot.tex_upload.Get(), 0, Impl::kTexramBytes);
+        list->CopyBufferRegion(d.texram.Get(), 0, slot.tex_upload.Get(), 0, Impl::kTexramBytes+cherry_bytes);
         D3D12_RESOURCE_BARRIER copied{};
         copied.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
         copied.Transition.pResource = d.texram.Get();
@@ -376,17 +438,23 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
     }
 
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC build{};
-    build.Inputs = bottom;
-    build.DestAccelerationStructureData = slot.blas->GetGPUVirtualAddress();
     build.ScratchAccelerationStructureData = slot.scratch->GetGPUVirtualAddress();
-    list->BuildRaytracingAccelerationStructure(&build, 0, nullptr);
-
     D3D12_RESOURCE_BARRIER barrier{};
     barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
-    barrier.UAV.pResource = slot.blas.Get();
-    list->ResourceBarrier(1, &barrier);
-    barrier.UAV.pResource = slot.scratch.Get(); // the top level reuses the scratch
-    list->ResourceBarrier(1, &barrier);
+    auto record_bottom = [&](const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS &input,
+                             ID3D12Resource *target) {
+        build.Inputs = input;
+        build.DestAccelerationStructureData = target->GetGPUVirtualAddress();
+        list->BuildRaytracingAccelerationStructure(&build, 0, nullptr);
+        barrier.UAV.pResource = target;
+        list->ResourceBarrier(1, &barrier);
+        barrier.UAV.pResource = slot.scratch.Get(); // the next build reuses the scratch
+        list->ResourceBarrier(1, &barrier);
+    };
+    if (dynamic_geometry)
+        record_bottom(bottom, slot.blas.Get());
+    if (build_cherries)
+        record_bottom(cherry_bottom, cherry_blas.Get());
 
     build.Inputs = top;
     build.DestAccelerationStructureData = slot.tlas->GetGPUVirtualAddress();
@@ -458,7 +526,14 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
                  {shade->up[0], shade->up[1], shade->up[2]}, shade->fixed_opaque_begin,
                  shade->stable | (vehicle_info ? (cut+1u)<<12 : 0u), shade->min_start};
         static_assert(sizeof params == 31 * 4, "dxr_shadow.hlsl Params");
-        if (rua::beginner && params.physical_air==0) params.physical_air=3;
+        // The light in the air from the sunlit share of the eye ray (mode 3,
+        // illuminated_air), on every course: the old shafts (mode 0) weigh it
+        // by 4f(1-f), which lifts the thin sunlit sheets between two shadows,
+        // and they shone as beams through every gap of a wall, a fence, the
+        // rocks and buildings of Expert and Canyon (Mel, 1/12). 0.14 kept it
+        // to Beginner. M2_DXR_AIR_ALL=0: Beginner only, as 0.14.
+        static const bool air_all = [] { const char *v = std::getenv("M2_DXR_AIR_ALL"); return !(v && v[0] == '0'); }();
+        if ((air_all || rua::beginner) && params.physical_air==0) params.physical_air=3;
         list->SetComputeRoot32BitConstants(0, 31, &params, 0);
         list->SetComputeRootShaderResourceView(1, slot.tlas->GetGPUVirtualAddress());
         list->SetComputeRootDescriptorTable(2, gpu);
@@ -514,6 +589,17 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
 
     ID3D12CommandList *lists[] = {list};
     d.queue->ExecuteCommandLists(1, lists);
+    if (cherries) {
+        slot.cherry_blas = cherry_blas;
+        ++d.cherry_instances;
+        if (build_cherries) {
+            d.cherry_blas = cherry_blas;
+            d.cherry_epoch = cherries->epoch;
+            ++d.cherry_builds;
+            std::fprintf(stderr, "daytona: DXR cherry BLAS epoch %llu, %zu triangles\n",
+                         static_cast<unsigned long long>(cherries->epoch), cherries->xyz->size() / 9);
+        }
+    }
     slot.done = ++d.fence_value;
     d.queue->Signal(d.fence.Get(), slot.done);
     slot.timed = true;
@@ -609,12 +695,21 @@ void DxrScene::report() const {
                   d.timed_frames ? d.gpu_ms_sum / double(d.timed_frames) : 0.0, p99, d.gpu_ms_max, over4,
                   (unsigned long long)d.timed_frames, (unsigned long long)d.failures);
     std::fputs(line, stdout);
+    char cherry_line[128]{};
+    if (d.cherry_instances) {
+        std::snprintf(cherry_line, sizeof cherry_line,
+                      "daytona: DXR cherries: %llu BLAS builds, %llu instanced frames\n",
+                      static_cast<unsigned long long>(d.cherry_builds),
+                      static_cast<unsigned long long>(d.cherry_instances));
+        std::fputs(cherry_line, stdout);
+    }
     std::fflush(stdout);
     // M2_DXR_SCENE_REPORT=FILE: the same line appended to FILE (scripted runs
     // have no console).
     if (const char *path = std::getenv("M2_DXR_SCENE_REPORT"); path && *path)
         if (std::FILE *f = std::fopen(path, "a")) {
             std::fputs(line, f);
+            std::fputs(cherry_line, f);
             std::fclose(f);
         }
 }

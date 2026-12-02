@@ -2,6 +2,7 @@
 
 #include "runtime/race_request.h"
 
+#include <functional>
 #include <string>
 
 struct ImFont;
@@ -10,14 +11,15 @@ namespace app {
 
 class HomeMenu {
 public:
-    enum Action { Stay, Play, Resume, Settings, Quit, Cancel };
+    enum Action { Stay, Play, Resume, Settings, Wheels, Quit, Cancel };
     void init();
     void select(rt::StartRaceRequest request) {
         course_ = request.course;
         transmission_ = request.transmission;
         mode_ = request.mode;
     }
-    Action draw(bool has_race, bool loading, const char *message, float opacity);
+    Action draw(bool has_race, bool loading, const char *message, float opacity,
+                const std::function<bool()> &preview = {});
     // The output actually in use, shown at the bottom right (HDR10 or SDR,
     // with why when HDR10 was asked for).
     void set_hdr(bool hdr, bool requested, const std::string &reason) {

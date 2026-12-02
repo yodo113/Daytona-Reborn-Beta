@@ -1,4 +1,4 @@
-# Daytona Reborn 0.14 sous Windows
+# Daytona Reborn 0.15 sous Windows
 
 Daytona Arcade Native est une édition PC de *Daytona USA* (Sega Model 2,
 Revision A, 1994). Elle s'appuie sur la recompilation statique
@@ -7,7 +7,7 @@ d'alphanu1, et y ajoute un menu PC, l'écran large, une distance d'affichage
 allongée et un décor en volume.
 
 **Aucune donnée du jeu n'est fournie.** Le jeu est reconstruit sur votre
-ordinateur, à partir de **votre propre copie** de la ROM. Pour Windows x64, téléchargez **Daytona-Reborn-Setup-x64.exe** dans les pièces jointes de la publication 0.14 sur GitHub. Ouvrez l’installateur et sélectionnez votre archive Revision A. La préparation initiale télécharge les outils nécessaires et construit le jeu. Gardez la fenêtre de préparation ouverte. À la fin, utilisez le raccourci indiqué par l’installateur sur le bureau. Les étapes ci-dessous permettent de construire manuellement la même version depuis les sources.
+ordinateur, à partir de **votre propre copie** de la ROM. Pour Windows x64, téléchargez **Daytona-Reborn-Setup-x64.exe** dans les pièces jointes de la publication 0.15 sur GitHub. Ouvrez l’installateur et sélectionnez votre archive Revision A. La préparation initiale télécharge les outils nécessaires et construit le jeu. Gardez la fenêtre de préparation ouverte. À la fin, utilisez le raccourci indiqué par l’installateur sur le bureau. Les étapes ci-dessous permettent de construire manuellement la même version depuis les sources.
 
 ## Prérequis pour une première installation sur Windows x64
 
@@ -15,17 +15,21 @@ Prévoyez votre archive personnelle de *Daytona USA* Revision A, une connexion I
 
 L’installateur vérifie la présence de **Git, CMake, Ninja et Python 3**, puis celle des **outils de génération Visual Studio 2022 pour C++**, avec **Clang et le SDK Windows**. Les outils de génération suffisent pour cette étape, même si vous n’avez jamais installé l’éditeur Visual Studio. Sur un Windows vierge, le SDK installe ses composants un par un et cette étape peut être longue. Gardez la fenêtre de préparation ouverte. Les outils déjà détectés sont réutilisés.
 
-Sur un Windows vierge, notre essai a pris 3 h 52 pour préparer les outils et compiler le jeu après l’ajout de WinGet. Une fois le raccourci créé, ouvrez **Daytona Reborn 0.14** depuis le bureau.
+Sur un Windows vierge, notre essai a pris 3 h 52 pour préparer les outils et compiler le jeu après l’ajout de WinGet. Une fois le raccourci créé, ouvrez **Daytona Reborn 0.15** depuis le bureau.
 
-## Mettre à jour depuis la bêta 0.13
+## Mettre à jour depuis les bêtas 0.13 et 0.14
 
 La 0.13 ne recherche pas les nouvelles versions. Pour passer à la bêta suivante sous Windows, ouvrez la [liste officielle des bêtas](https://github.com/yodo113/Daytona-Reborn-Beta/releases). Vérifiez le numéro de version en tête de la publication et ouvrez la rubrique **Assets**. Téléchargez **Daytona-Reborn-Setup-x64.exe**.
 
 Fermez le jeu avant d’ouvrir l’installateur. Gardez votre installation actuelle, votre profil et votre archive personnelle de *Daytona USA* Revision A. Si l’installateur demande la ROM, sélectionnez cette archive. Une fois la préparation terminée, lancez le jeu depuis le raccourci indiqué par l’installateur et vérifiez que vous retrouvez votre langue, vos réglages et votre partie sauvegardée.
 
+## Allée de cerisiers sur Expert
+
+Dans les réglages graphiques, cochez **Décor en volume**, quittez le jeu puis relancez-le. Les ombres du soleil utilisent Direct3D 12 et une carte compatible ray tracing. Quelques pétales peuvent encore apparaître sur la lunette arrière pendant un dérapage.
+
 ## Couleurs en jeu avec une GeForce RTX
 
-Dans NVIDIA App, activez la superposition et les filtres de jeu. En course, appuyez sur **Alt + Z → Filtres de jeu** ou sur **Alt + F3**, sélectionnez votre profil puis **RTX Dynamic Vibrance** si le filtre est proposé. Réglez son intensité à votre goût. La case intégrée à Daytona est grisée dans la bêta 0.14. Le HDR10 du jeu se règle séparément.
+Dans NVIDIA App, activez la superposition et les filtres de jeu. En course, appuyez sur **Alt + Z → Filtres de jeu** ou sur **Alt + F3**, sélectionnez votre profil puis **RTX Dynamic Vibrance** si le filtre est proposé. Réglez son intensité à votre goût. La case intégrée à Daytona est grisée dans la bêta 0.15. Le HDR10 du jeu se règle séparément.
 
 ## Si l’installation de la 0.13 s’est arrêtée après le choix de la ROM
 

@@ -253,7 +253,8 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/extern/sdl3/CMakeLists.txt)
     target_link_libraries(gpurender PUBLIC runtime ${M2_SDL_TARGET})
     add_library(daytona_app OBJECT src/app/main.cpp src/app/launcher.cpp src/app/i18n.cpp src/app/config.cpp src/app/controls.cpp src/app/ffb.cpp src/app/link_socket.cpp src/app/pacing.cpp)
     if(NOT M2_MOBILE)
-        target_sources(daytona_app PRIVATE src/app/home_menu.cpp src/app/gpu/home_scene.cpp)
+        target_sources(daytona_app PRIVATE src/app/home_menu.cpp src/app/gpu/home_scene.cpp
+            src/app/wheel_screen.cpp src/app/wheel_catalog.cpp src/app/haptic_test.cpp)
         target_include_directories(daytona_app PRIVATE tools)
     endif()
     target_link_libraries(daytona_app PRIVATE runtime imgui gpurender ${M2_SDL_TARGET})
@@ -357,6 +358,10 @@ if(EXISTS ${GEN_DIR}/gen_table.cpp AND EXISTS ${TGP_GEN} AND EXISTS ${SND_GEN})
             add_dependencies(daytona daytona_billboard)
         endif()
         # Interface languages (app/i18n.h): lang/<code>.po next to the game
+        add_custom_command(TARGET daytona POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/assets/sakura-branches.bin" "$<TARGET_FILE_DIR:daytona>/sakura-branches.bin" VERBATIM)
+        add_custom_command(TARGET daytona POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/assets/allee-lointaine.bin" "$<TARGET_FILE_DIR:daytona>/allee-lointaine.bin" VERBATIM)
         add_custom_command(TARGET daytona POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory
                            ${CMAKE_SOURCE_DIR}/lang $<TARGET_FILE_DIR:daytona>/lang)
         # Headless frames through the hardware renderer, to compare with m2run's.
@@ -581,7 +586,8 @@ if(TARGET SDL3::SDL3-static)
     target_include_directories(test_local_music PRIVATE src)
     target_link_libraries(test_local_music PRIVATE SDL3::SDL3-static)
     add_test(NAME local_music COMMAND test_local_music)
-    add_executable(test_app_controls tests/test_app_controls.cpp src/app/controls.cpp src/app/ffb.cpp)
+    add_executable(test_app_controls tests/test_app_controls.cpp src/app/controls.cpp src/app/ffb.cpp
+        src/app/wheel_catalog.cpp src/app/haptic_test.cpp)
     target_include_directories(test_app_controls PRIVATE src)
     target_link_libraries(test_app_controls PRIVATE runtime SDL3::SDL3-static)
     add_test(NAME app_controls COMMAND test_app_controls)

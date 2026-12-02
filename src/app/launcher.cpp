@@ -126,99 +126,11 @@ void Launcher::browse() {
 #endif
 }
 
-void Launcher::start_capture(int action, CaptureKind kind, const Devices &devices) {
-    capture_action_ = action;
-    capture_kind_ = kind;
-    joy_tracking_ = false;
-    joy_rest_.clear();
-    if (kind == CaptureJoy)
-        for (SDL_Joystick *j : devices.joys)
-            for (int i = 0; i < SDL_GetNumJoystickAxes(j); i++) joy_rest_[{SDL_GetJoystickID(j), i}] = SDL_GetJoystickAxis(j, i);
-}
-
 bool Launcher::handle_event(const SDL_Event &e) {
-    if (capture_action_ < 0) return false;
-    Binding &b = cfg_.controls.bind[capture_action_];
-    auto done = [&] {
-        capture_action_ = -1;
-        joy_tracking_ = false;
-        cfg_.save();
-    };
-    auto guid_of = [](SDL_JoystickID id) {
-        char g[64] = "";
-        SDL_GUIDToString(SDL_GetJoystickGUIDForID(id), g, sizeof g);
-        return std::string(g);
-    };
-    if (e.type == SDL_EVENT_KEY_DOWN) {
-        if (e.key.scancode == SDL_SCANCODE_ESCAPE) {
-            capture_action_ = -1; // cancel
-            joy_tracking_ = false;
-        } else if (capture_kind_ == CaptureKey) {
-            b.key = (e.key.scancode == SDL_SCANCODE_BACKSPACE || e.key.scancode == SDL_SCANCODE_DELETE) ? SDL_SCANCODE_UNKNOWN
-                                                                                                         : e.key.scancode;
-            done();
-        }
-        return true;
-    }
-    if (capture_kind_ == CapturePad && e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
-        b.pad.kind = PadInput::Button;
-        b.pad.index = e.gbutton.button;
-        done();
-        return true;
-    }
-    if (capture_kind_ == CapturePad && e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && std::abs(int(e.gaxis.value)) > 20000) {
-        b.pad.kind = PadInput::Axis;
-        b.pad.index = e.gaxis.axis;
-        b.pad.dir = e.gaxis.value > 0 ? 1 : -1;
-        done();
-        return true;
-    }
-    if (capture_kind_ == CaptureJoy && e.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN && !joy_tracking_) {
-        b.joy = JoyInput{};
-        b.joy.kind = JoyInput::Button;
-        b.joy.guid = guid_of(e.jbutton.which);
-        b.joy.index = e.jbutton.button;
-        done();
-        return true;
-    }
-    if (capture_kind_ == CaptureJoy && e.type == SDL_EVENT_JOYSTICK_HAT_MOTION && !joy_tracking_) {
-        const int v = e.jhat.value;
-        if (v == SDL_HAT_UP || v == SDL_HAT_DOWN || v == SDL_HAT_LEFT || v == SDL_HAT_RIGHT) {
-            b.joy = JoyInput{};
-            b.joy.kind = JoyInput::Hat;
-            b.joy.guid = guid_of(e.jhat.which);
-            b.joy.index = e.jhat.hat;
-            b.joy.mask = v;
-            done();
-        }
-        return true;
-    }
-    if (capture_kind_ == CaptureJoy && e.type == SDL_EVENT_JOYSTICK_AXIS_MOTION) {
-        // An axis binds once it has moved well away from where it rested and
-        // come back: its rest value and the furthest it went are its range.
-        const auto key = std::make_pair(e.jaxis.which, int(e.jaxis.axis));
-        const auto it = joy_rest_.find(key);
-        const int rest = it != joy_rest_.end() ? it->second : 0, v = e.jaxis.value;
-        if (!joy_tracking_) {
-            if (std::abs(v - rest) > 12000) {
-                joy_tracking_ = true;
-                joy_id_ = e.jaxis.which, joy_axis_ = e.jaxis.axis, joy_from_ = rest, joy_extreme_ = v;
-            }
-        } else if (e.jaxis.which == joy_id_ && e.jaxis.axis == joy_axis_) {
-            if (std::abs(v - joy_from_) > std::abs(joy_extreme_ - joy_from_)) joy_extreme_ = v;
-            if (std::abs(v - joy_from_) * 10 < std::abs(joy_extreme_ - joy_from_) * 3) { // let go: back within 30%
-                b.joy = JoyInput{};
-                b.joy.kind = JoyInput::Axis;
-                b.joy.guid = guid_of(joy_id_);
-                b.joy.index = joy_axis_;
-                b.joy.rest = joy_from_;
-                b.joy.full = joy_extreme_;
-                done();
-            }
-        }
-        return true;
-    }
-    return e.type == SDL_EVENT_KEY_UP || e.type == SDL_EVENT_GAMEPAD_BUTTON_UP || e.type == SDL_EVENT_JOYSTICK_BUTTON_UP;
+    bool changed = false;
+    const bool used = capture_.handle_event(e, cfg_.controls, changed);
+    if (changed) cfg_.save();
+    return used;
 }
 
 Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool from_home) {
@@ -730,24 +642,24 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                     ImGui::TableNextColumn();
                     ImGui::TextUnformatted(action_name(Action(a)));
                     ImGui::TableNextColumn();
-                    const bool cap_key = capture_action_ == a && capture_kind_ == CaptureKey;
+                    const bool cap_key = capture_.capturing(a, BindingCapture::Key);
                     const char *kn = c.bind[a].key == SDL_SCANCODE_UNKNOWN ? "-" : SDL_GetScancodeName(c.bind[a].key);
-                    if (ImGui::Button(cap_key ? TX("Appuyez sur une touche...") : kn, ImVec2(120, 0))) start_capture(a, CaptureKey, devices);
+                    if (ImGui::Button(cap_key ? TX("Appuyez sur une touche...") : kn, ImVec2(120, 0))) capture_.start(a, BindingCapture::Key, devices);
                     ImGui::TableNextColumn();
-                    const bool cap_pad = capture_action_ == a && capture_kind_ == CapturePad;
+                    const bool cap_pad = capture_.capturing(a, BindingCapture::Pad);
                     const std::string pn = cap_pad ? TX("Appuyez ou bougez...") : c.bind[a].pad.describe();
-                    if (ImGui::Button(pn.c_str(), ImVec2(190, 0))) start_capture(a, CapturePad, devices);
+                    if (ImGui::Button(pn.c_str(), ImVec2(190, 0))) capture_.start(a, BindingCapture::Pad, devices);
                     ImGui::SameLine();
                     if (ImGui::SmallButton(TX("effacer"))) {
                         c.bind[a].pad = PadInput{};
                         cfg_.save();
                     }
                     ImGui::TableNextColumn();
-                    const bool cap_joy = capture_action_ == a && capture_kind_ == CaptureJoy;
+                    const bool cap_joy = capture_.capturing(a, BindingCapture::Joy);
                     const std::string jn = !cap_joy ? c.bind[a].joy.describe(devices)
-                                           : joy_tracking_ ? TX("Aussi loin que voulu, puis relâchez...")
+                                           : capture_.tracking() ? TX("Aussi loin que voulu, puis relâchez...")
                                                            : TX("Appuyez, ou bougez à fond et relâchez...");
-                    if (ImGui::Button(jn.c_str(), ImVec2(300, 0))) start_capture(a, CaptureJoy, devices);
+                    if (ImGui::Button(jn.c_str(), ImVec2(300, 0))) capture_.start(a, BindingCapture::Joy, devices);
                     ImGui::SameLine();
                     if (ImGui::SmallButton(TX("effacer##joy"))) {
                         c.bind[a].joy = JoyInput{};

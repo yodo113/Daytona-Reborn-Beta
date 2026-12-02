@@ -1,4 +1,4 @@
-# Daytona Reborn 0.14 for Windows
+# Daytona Reborn 0.15 for Windows
 
 Daytona Arcade Native runs *Daytona USA* (Sega Model 2, Revision A, 1994)
 as native code on Windows. It builds on alphanu1's
@@ -15,17 +15,21 @@ Have your own *Daytona USA* Revision A ROM archive and an internet connection re
 
 Setup checks for **Git, CMake, Ninja and Python 3**, then for the **Visual Studio 2022 C++ Build Tools**, including **Clang and the Windows SDK**. The Build Tools provide the compiler without requiring the full Visual Studio IDE. On a clean PC, the SDK installs its components one at a time, which can take a while. Keep the setup window open. Setup reuses tools it already detects.
 
-On a clean Windows system, our test took 3 hours and 52 minutes to prepare the tools and build the game after adding WinGet. Once setup creates the shortcut, open **Daytona Reborn 0.14** from the desktop.
+On a clean Windows system, our test took 3 hours and 52 minutes to prepare the tools and build the game after adding WinGet. Once setup creates the shortcut, open **Daytona Reborn 0.15** from the desktop.
 
-## Updating from beta 0.13
+## Updating from beta 0.13 or 0.14
 
 Version 0.13 does not check for new releases. To move to the next beta on Windows, open the [official beta releases](https://github.com/yodo113/Daytona-Reborn-Beta/releases). Check the version number at the top of the release and expand **Assets**. Download **Daytona-Reborn-Setup-x64.exe**.
 
 Close the game before running the installer. Keep your current installation, profile and personal *Daytona USA* Revision A ROM archive. If the installer asks for your ROM, select that archive. When setup finishes, launch the game from the shortcut shown by the installer and check your language, settings and saved progress.
 
+## Cherry blossom avenue on Expert
+
+Enable **3D scenery** in graphics settings, exit the game and launch it again. Sun shadows use Direct3D 12 and a ray tracing-capable GPU. A few petals can still appear on the rear window during a skid.
+
 ## In-game colour on GeForce RTX
 
-Enable the overlay and game filters in the NVIDIA app. During a race, press **Alt + Z → Game Filters** or **Alt + F3**, choose a profile and select **RTX Dynamic Vibrance** if listed. Adjust the intensity to taste. The switch inside Daytona is greyed out in beta 0.14. The game has a separate setting for native HDR10.
+Enable the overlay and game filters in the NVIDIA app. During a race, press **Alt + Z → Game Filters** or **Alt + F3**, choose a profile and select **RTX Dynamic Vibrance** if listed. Adjust the intensity to taste. The switch inside Daytona is greyed out in beta 0.15. The game has a separate setting for native HDR10.
 
 ## If version 0.13 stopped after you selected your ROM
 

@@ -268,7 +268,13 @@ void hook_draw_list(Cpu &c) {
                     const double d = std::hypot(double(dx), double(dy));
                     const double cosine = (dx * ux + dy * uy) / d;
                     const auto cell = uint8_t(x + 16 * y);
-                    if (listed[cell] && cosine >= keep_cos) far[m++] = {0, d, cosine, cell};
+                    // Between the guaranteed near square and the directional horizon,
+                    // the approach crosses the same cell boundary several times. Keep
+                    // the landmark in this first outer ring irrespective of the coarse
+                    // heading mask. Its ordinary geometry still goes through clipping.
+                    const bool near_tower = extend_tower && expert && tower_approach &&
+                                            cell == kSkylineTowerCell && ring == 3;
+                    if (near_tower || (listed[cell] && cosine >= keep_cos)) far[m++] = {0, d, cosine, cell};
                     else if (cosine >= add_cos) far[m++] = {1, d, cosine, cell};
                 }
             if (extend_tower && expert && tower_approach && cx > 7) {
@@ -326,6 +332,14 @@ void hook_draw_list(Cpu &c) {
         std::stable_sort(list, list + n, [&](uint8_t a, uint8_t b) { return rank[a] < rank[b]; });
     }
     c.bus->write_byte(0x5016c0, uint8_t(n));
+    static std::FILE* skyline=[](){
+        const char* file=std::getenv("M2_EXPERT_LANDMARK_LOG");
+        return file?std::fopen(file,"w"):nullptr;
+    }();
+    if(skyline && c.bus->read_byte(0x501460)==1){
+        const bool selected=std::find(list,list+n,uint8_t(0x91))!=list+n;
+        std::fprintf(skyline,"%d,%d,%d,%d,%u\n",cx,cy,n,int(selected),unsigned(budget));
+    }
     for (int i = 0; i < n; i++) c.bus->write_byte(0x5016c1 + uint32_t(i), list[i]);
     if (state && state->diagnostics) state->measured.selected_cells = uint32_t(n);
 }

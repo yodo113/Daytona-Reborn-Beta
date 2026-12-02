@@ -1,7 +1,7 @@
 // Ray-tracing scene built from the current frame's
 // drawn polygons as one DXR acceleration structure (a bottom-level structure
-// of camera-space triangles and a top-level one with a single instance),
-// rebuilt every frame on SDL_GPU's own Direct3D 12 device and queue (published
+// of camera-space triangles and a top-level one with an optional static instance),
+// updated on SDL_GPU's own Direct3D 12 device and queue (published
 // by patches/sdl3/0002-d3d12-native-handles.patch).
 //
 // Nothing reads the structure yet, so the image is unchanged. It is off unless
@@ -16,6 +16,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -35,6 +36,12 @@ public:
     bool init(SDL_GPUDevice *dev);
     bool ok() const;
     const std::string &error() const { return error_; }
+
+    struct StaticInstance {
+        const std::vector<float> *xyz = nullptr; // triangles in sector space
+        uint64_t epoch = 0;
+        std::array<float, 12> transform{}; // row-major sector to scaled camera space
+    };
 
     // What the shadow pass needs from the frame (GpuRenderer::ShadowFrame,
     // plus the sun): view_z (R32_FLOAT) and light (R8_UNORM) are the D3D12
@@ -70,6 +77,7 @@ public:
         const std::vector<uint32_t> *cutout_records = nullptr;
         const void *tex0 = nullptr, *tex1 = nullptr; // the two sheets, 0x80000 words each
         uint64_t tex_generation = 0;
+        StaticInstance cherries;
     };
 
     // Records and executes the build of this frame's structure on the queue,

@@ -348,6 +348,10 @@ public:
     // The Revision A HUD groups drawn as tiny objects just in front of the eye
     // (minimap, rev needle...): the addresses is_camera_space_overlay checks
     // (geo.cpp). Not part of the world: they cast and receive no shadow.
+    // Local play build: the course being raced (rt::RaceCourse as int, -1
+    // before any race), for scenery replacements bound to one course.
+    static void set_scenery_course(int course);
+    static int scenery_course();
     static bool hud_overlay_address(uint32_t address) {
         switch (address & 0x1ffffffu) {
         case 0x8d5da4u: case 0x8d5efau: case 0x8d5f4bu: case 0x8d5f9cu: case 0x8d60cdu:

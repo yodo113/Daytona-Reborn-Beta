@@ -62,15 +62,7 @@ private:
     std::string dialog_result_;
     bool dialog_pending_ = false;
 
-    int capture_action_ = -1; // binding being captured
-    enum CaptureKind { CaptureKey, CapturePad, CaptureJoy } capture_kind_ = CaptureKey;
-    // joystick axis capture: every axis's value when the capture began; the
-    // axis being moved, its rest value and the furthest it has gone
-    std::map<std::pair<SDL_JoystickID, int>, int> joy_rest_;
-    bool joy_tracking_ = false;
-    SDL_JoystickID joy_id_ = 0;
-    int joy_axis_ = 0, joy_from_ = 0, joy_extreme_ = 0;
-    void start_capture(int action, CaptureKind kind, const Devices &devices);
+    BindingCapture capture_; // the binding being captured (app/controls.h)
 };
 
 } // namespace app

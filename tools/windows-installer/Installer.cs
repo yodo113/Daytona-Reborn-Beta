@@ -14,7 +14,7 @@ using System.Windows.Forms;
 // earlier shortcut is never touched before that.
 internal static class Installer
 {
-    private const string Version = "0.14";
+    private const string Version = "0.15";
     private const string Title = "Daytona Reborn " + Version;
     private const string CompleteMarker = "install-complete.txt";
     private const string ResultFile = "setup-result.txt";

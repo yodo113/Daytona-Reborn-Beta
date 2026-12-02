@@ -18,6 +18,8 @@
 #pragma once
 
 #include "app/gpu/opponent_bodies.h"
+#include "app/gpu/cherry_grove.h"
+#include "app/gpu/dxr_scene.h"
 #include "runtime/video.h"
 
 #include <SDL3/SDL.h>
@@ -29,10 +31,13 @@
 namespace app {
 
 class GpuRenderer {
+    CherryGrove cherry_grove_;
+    bool cherry_interpolated_ = false;
     std::array<float,3> sun_direction_{};
     float sun_disc_limit_ = 0;
 public:
     void set_surface_sun(const std::array<float,3>& light, float diameter_degrees);
+    void set_cherry_presentation(bool interpolated) { cherry_interpolated_ = interpolated; }
 
 public:
     // Creates the pipelines for drawing into textures of `format`. False (with
@@ -83,6 +88,7 @@ public:
         const std::vector<uint32_t> *cutout_records = nullptr; // their texture: info.x, info.y, u0 v0 u1 v1 u2 v2
         const void *tex0 = nullptr, *tex1 = nullptr;          // texture RAM sheets (0x80000 words each)
         uint64_t tex_generation = 0;
+        DxrScene::StaticInstance cherries;
     };
     // The last render's, or nullptr when it drew no shadow inputs.
     const ShadowFrame *shadow_frame() const { return shadow_ready_ ? &shadow_frame_ : nullptr; }
@@ -106,12 +112,22 @@ private:
     ShadowFrame shadow_frame_;
     int frame_w_ = 0, frame_h_ = 0;
     std::vector<std::pair<std::array<float, 5>, uint32_t>> cameras_; // origin x, y, focus x, y, window: polygons
-    struct ShadowPoly { uint32_t first, count, batch, camera, tri_first, tri_count; bool cutout, decal = false, fixed = false; }; // per drawn polygon
+    struct ShadowPoly { uint32_t first, count, batch, camera, tri_first, tri_count; bool cutout, decal = false, fixed = false, overlay = false; }; // per drawn polygon
     struct ZDraw { uint32_t first, count, batch; };                                    // view z pass runs
     std::vector<ShadowPoly> shadow_polys_;
     std::vector<float> cutout_xyz_;        // cut-out triangles, 9 floats each
     std::vector<uint32_t> cutout_records_; // 8 words each: texture info.x, info.y, then u, v of each corner
     std::vector<ZDraw> z_draws_, car_z_draws_; // the main camera's, the player's car's
+    // Cerisiers d'Expert en profondeur reelle (M2_EXPERT_PROFONDEUR_REELLE=1,
+    // vraie_profondeur.hlsl) : hors de l'ordre du peintre, traces apres le
+    // decor contre un tampon D32 de sa profondeur reelle (inverse : kNear / z).
+    bool cherry_deferred_ = false;
+    uint32_t cherry_batch_begin_ = ~0u, cherry_vert_begin_ = ~0u; // leurs lots, a la fin de batches_
+    std::vector<ZDraw> overlay_draws_; // HUD et autres fenetres : devant tout
+    SDL_GPUGraphicsPipeline *cherry_pipe_ = nullptr, *cherry_z_pipe_ = nullptr, *true_depth_pipe_ = nullptr,
+                            *view_depth_pipe_ = nullptr; // decor : depuis la z de vue
+    SDL_GPUTexture *true_depth_ = nullptr;
+    int true_depth_w_ = 0, true_depth_h_ = 0;
     uint32_t main_camera_ = ~0u, car_camera_ = ~0u;
     bool ensure_shadow_targets(int pixel_w, int pixel_h);
     struct PolyVertex {

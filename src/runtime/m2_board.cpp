@@ -11,6 +11,7 @@
 // THIRD_PARTY.md.
 
 #include "runtime/m2_board.h"
+#include "runtime/cherry_layout.h"
 #include "runtime/scene_cache.h"
 #include "runtime/msc2_frame_context.h"
 #include "runtime/msc2_layer_memory.h"
@@ -290,6 +291,7 @@ void M2Board::vblank_start() {
         rt::m2trace::frame_begin(frame_);
         if (geo_->overlay_role_probe().active())
             geo_->overlay_role_probe().begin_parse(frame_);
+        if (cherries::density()) cherries::board_tick(std::strcmp(M2_ROMSET, "daytona") == 0 && read_byte(0x501460) == 1, frame_);
         geo_->set_tick(frame_);
         load_canyon_fixed_scenery();
         geo_->parse(tgp_.geo_read_start());

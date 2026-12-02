@@ -90,5 +90,19 @@ int main() {
         loaded.aspect = value;
         check(loaded.aspect_ratio() == 0, "non-finite and invalid aspect rejected");
     }
+    {   // A wheel button's binding, the trace and the chosen wheel survive a restart.
+        app::Config wheel;
+        wheel.controls.bind[app::View1].joy = app::JoyInput::parse("button:030000b70e0000002000000000007600:39");
+        wheel.input_log = true;
+        wheel.wheel_model = "generic";
+        std::ostringstream out;
+        wheel.write(out);
+        app::Config back;
+        std::istringstream in(out.str());
+        back.read(in);
+        check(back.controls.bind[app::View1].joy.save() == "button:030000b70e0000002000000000007600:39",
+              "wheel button binding survives save/load");
+        check(back.input_log && back.wheel_model == "generic", "input trace and wheel model survive save/load");
+    }
     return failures ? 1 : 0;
 }

@@ -80,6 +80,8 @@ struct Config {
     bool link_framesync = false;         // hold every cabinet to the master's frame
     float ffb_strength = 0.7f; // force feedback (the drive board) on the steering device: 0 off .. 1
     bool ffb_invert = false;   // turn the wheel the other way
+    bool input_log = false;    // trace buttons, bindings and actions (daytona.log on Windows)
+    std::string wheel_model;   // the wheel screen's chosen model ("" automatic, "generic")
     bool ffb_log = false;      // log the force feedback device, failures and the commands (daytona.log on Windows)
     bool ffb_centring_override = false; // Linux: the game's centring worked out here, sent as constant force (#16)
     // Linux and macOS: Logitech wheels through the system's driver, not SDL's
