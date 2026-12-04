@@ -39,7 +39,7 @@ void HomeMenu::init() {
 #endif
 }
 
-HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const char *message, float opacity, const std::function<bool()> &preview) {
+HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const char *message, float opacity, const std::function<bool()> &preview, int local_seat) {
     const auto *view = ImGui::GetMainViewport();
     const float w = view->Size.x, h = view->Size.y;
     const float scale = std::max(0.13f, std::min(h / 900.f, w / 980.f));
@@ -87,7 +87,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
     text(body_, 15, left+43*scale, top-7*scale, ice, TX("M O D E L   2    /    É D I T I O N   P C"));
     text(display_, 94, left-4*scale, top+24*scale, cream, "DAYTONA");
     text(body_, 26, left, top+123*scale, mint, "A R C A D E   N A T I V E");
-    text(body_, 18, left, top+184*scale, cream, loading ? TX("Préparation de la course...") : TX("Course solo"));
+    text(body_, 18, left, top+184*scale, cream, local_seat ? (local_seat == 1 ? TX("Joueur 1") : TX("Joueur 2")) : loading ? TX("Préparation de la course...") : TX("Course solo"));
     const char *tracks[] = {"Three Seven Speedway", "Dinosaur Canyon", "Seaside Street Galaxy"};
     const unsigned course = unsigned(course_);
     text(display_, 24, left, top+211*scale, ice, tracks[course]);
@@ -103,8 +103,13 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         const float progress = phase * (panel_width - 68 * scale);
         draw->AddRectFilled(px(left+progress,row), px(left+progress+68*scale,row+4*scale), mint);
         if (focus_primary) ImGui::SetKeyboardFocusHere();
-        if (button(TX("Retour"),left,row+24*scale,panel_width,46*scale,false)) action = Cancel;
+        if (local_seat) text(body_,17,left,row-36*scale,cream,TX("Préparation de la course à deux…"));
+        if (button(local_seat ? TX("Quitter la course à deux") : TX("Retour"),left,row+24*scale,panel_width,46*scale,false))
+            action = local_seat ? Quit : Cancel;
         ImGui::SetItemDefaultFocus();
+    } else if (local_seat) {
+        if (button(TX("Reprendre"),left,row,panel_width,63*scale,true)) action = Resume;
+        if (button(TX("Quitter la course à deux"),left,row+76*scale,panel_width,42*scale,false)) action = Quit;
     } else {
         text(body_, 15, left, top+247*scale, subdued,
              has_race ? TX("Mode de la prochaine course") : TX("Mode de jeu"));
@@ -172,7 +177,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
     }
     const float bottom = h - 51 * scale;
     draw->AddLine(px(left,bottom), px(w-left,bottom), color({0.72f,0.85f,0.91f,0.38f}), scale);
-    text(body_, 13, left, bottom+12*scale, subdued, TX("SOLO   /   JEU LIBRE"));
+    text(body_, 13, left, bottom+12*scale, subdued, local_seat ? TX("DEUX JOUEURS   /   DEUX ÉCRANS") : TX("SOLO   /   JEU LIBRE"));
     const auto ratio = ImGui::GetIO().DisplayFramebufferScale;
     std::string mode=hdr10_status_text(hdr_,hdr_requested_,hdr_reason_);
     if(vibrance::active()) mode+="   /   RTX Dynamic Vibrance "+std::to_string(vibrance::intensity)+" %";
@@ -182,7 +187,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
     const float display_w = ImGui::CalcTextSize(display.c_str()).x;
     ImGui::PopFont();
     text(body_, 13, std::min(w-left-150*scale, w-left-display_w), bottom+12*scale, cream, display.c_str());
-    if (!loading && preview && preview()) action = Wheels;
+    if (!local_seat && !loading && preview && preview()) action = Wheels;
     ImGui::End();
     ImGui::PopStyleVar(3);
     return action;

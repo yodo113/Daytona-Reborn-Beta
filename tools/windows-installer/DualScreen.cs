@@ -18,7 +18,7 @@ internal static class DualScreen
         string settings = Path.Combine(solo, "launcher.ini");
         var lines = File.ReadAllLines(settings).ToList();
         var overrides = new Dictionary<string,string> {
-            {"fullscreen","0"}, {"aspect","16:9"}, {"renderer","hardware"}, {"draw_mode","0"},
+            {"fullscreen","0"}, {"aspect",""}, {"interpolate","1"}, {"renderer","hardware"}, {"draw_mode","0"},
             {"supersampling","native-direct"}, {"link","1"}, {"link_framesync","0"},
             {"sun_shadows","0"}, {"night_mode","0"}
         };
@@ -60,7 +60,7 @@ internal static class DualScreen
                             var start=new ProcessStartInfo(executable) {
                                 WorkingDirectory=Path.GetDirectoryName(executable), UseShellExecute=false,
                                 Arguments="--arcade --autostart --rom \"" + args[0] + "\" --profile "+ name +
-                                    " --gpu direct3d12 --window 1280x720 --interpolate-poses"
+                                    " --gpu direct3d12 --interpolate-poses"
                             };
                             string trace = Environment.GetEnvironmentVariable("DAYTONA_LOCAL_LOG");
                             if (!String.IsNullOrEmpty(trace))

@@ -20,7 +20,7 @@
 //           [--trace-software-presents FILE.csv] (bounded software solo race)
 //           [--trace-hardware-presents FILE.csv] (bounded hardware solo race at 1x)
 //           [--interpolate-poses] (desktop PC solo, experimental hardware presentation)
-//           [--hdr10 [--hdr10-paper-white N]] (desktop D3D12, N in cd/m², default 200)
+//           [--hdr10 [--hdr10-paper-white N]] (desktop D3D12, N in cd/mÂ², default 200)
 //           (--profile: a separate data folder, e.g. a second cabinet for link play)
 //
 // In the game: Esc opens the launcher (resume, reset, controls), F11
@@ -370,22 +370,22 @@ private:
 
 // The launcher's link play status line.
 std::string link_status(const rt::CommBoard *board, const rt::LinkTransport *link, const app::Config &cfg) {
-    if (!cfg.link) return "coupé";
-    if (!board || !link) return "pas démarré";
+    if (!cfg.link) return "coupÃ©";
+    if (!board || !link) return "pas dÃ©marrÃ©";
     switch (board->link()) {
-    case rt::CommBoard::Link::Off: return "actif (le jeu n'a pas lancé la liaison : régler LINK ID en mode test)";
+    case rt::CommBoard::Link::Off: return "actif (le jeu n'a pas lancÃ© la liaison : rÃ©gler LINK ID en mode test)";
     case rt::CommBoard::Link::Waiting: {
         // which half of the ring is missing
         std::string s = "en attente : ";
         s += link->tx_open() ? "borne suivante " + cfg.link_next + " jointe ; "
-                             : "borne suivante " + cfg.link_next + " pas encore jointe (écoute-t-elle sur ce port ?) ; ";
-        s += link->rx_open() ? "une borne est connectée au port " + std::to_string(cfg.link_port)
-                             : "aucune borne ne s'est encore connectée au port " + std::to_string(cfg.link_port);
+                             : "borne suivante " + cfg.link_next + " pas encore jointe (Ã©coute-t-elle sur ce port ?) ; ";
+        s += link->rx_open() ? "une borne est connectÃ©e au port " + std::to_string(cfg.link_port)
+                             : "aucune borne ne s'est encore connectÃ©e au port " + std::to_string(cfg.link_port);
         return s;
     }
     case rt::CommBoard::Link::Up:
-        return "relié : borne " + std::to_string(board->id()) + " sur " + std::to_string(board->count());
-    case rt::CommBoard::Link::Lost: return "perdu (réinitialiser pour réessayer)";
+        return "reliÃ© : borne " + std::to_string(board->id()) + " sur " + std::to_string(board->count());
+    case rt::CommBoard::Link::Lost: return "perdu (rÃ©initialiser pour rÃ©essayer)";
     }
     return "";
 }
@@ -781,6 +781,7 @@ int main(int argc, char **argv) {
     int screen_w = W; // this frame's width: W, or wider with widescreen
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | (cfg.fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
 #ifndef M2_MOBILE
+    if (pair.seat) flags |= SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (pc_home) {
         flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
         if (!window_width) {
@@ -962,8 +963,8 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
     app::HomeMenu home_menu;
     app::HomeScene home_scene;
-    const bool home_3d = pc_home && home_scene.init(dev, ii.ColorTargetFormat);
-    if (pc_home) {
+    const bool home_3d = (pc_home || pair.seat) && home_scene.init(dev, ii.ColorTargetFormat);
+    if (pc_home || pair.seat) {
         if (!home_3d) SDL_Log("3D home unavailable on this GPU backend: %s", SDL_GetError());
         ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         home_menu.init();
@@ -972,7 +973,7 @@ int main(int argc, char **argv) {
         ImGui::GetIO().Fonts->AddFontDefaultVector(); // the launcher's, with the other scripts merged in
         app::i18n::add_fonts();
     }
-    bool settings = false, pc_race = false;
+    bool settings = false, pc_race = false, local_menu = false;
     bool wheels = false; // the wheel screen (app/wheel_screen.h), from the home
     bool solo = false;
     std::string home_message;
@@ -1168,7 +1169,7 @@ int main(int argc, char **argv) {
                     throw std::runtime_error(std::string("Cannot open native audio: ") + SDL_GetError());
                 native_audio.volume(cfg.volume);
                 native_audio.volumes(cfg.music_volume, cfg.effects_volume);
-                native_audio.mute(cfg.mute);
+                native_audio.mute(cfg.mute || (pair.seat && !pair.raced));
             } else if (audio_initialized && pair.seat != 2) {
                 have_audio = audio.open(snd::SoundBoard::kYmClock / 144.0, snd::SoundBoard::kPcmClock / 224.0);
                 if (!have_audio) std::fprintf(stderr, "daytona: reference audio unavailable (%s)\n", SDL_GetError());
@@ -1221,11 +1222,11 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
     auto begin_solo = [&](rt::StartRaceRequest request) {
         if (!rt::valid_course(request.course) || !rt::valid_transmission(request.transmission)) {
-            home_message = "Paramètres de course invalides.";
+            home_message = "ParamÃ¨tres de course invalides.";
             return false;
         }
         if (!launcher.rom_ok()) {
-            home_message = "Choisis une archive Daytona Revision A valide dans Réglages.";
+            home_message = "Choisis une archive Daytona Revision A valide dans RÃ©glages.";
             return false;
         }
         // start_game replaces the old session even if loading fails. Once that
@@ -1247,7 +1248,7 @@ int main(int argc, char **argv) {
             game.reset();
             link.reset();
             have_audio = false;
-            home_message = "La demande de course a été refusée.";
+            home_message = "La demande de course a Ã©tÃ© refusÃ©e.";
             return false;
         }
         solo = true;
@@ -1282,7 +1283,7 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
         if (audio_initialized && std::strcmp(rt::rom_set_name(), "daytona") == 0) {
             local_music.configure(cfg.music_version, cfg.music_directory);
-            local_music.sync(game && !in_launcher && running, cfg.mute || solo ? 0.f : cfg.volume * cfg.music_volume);
+            local_music.sync(game && !in_launcher && running, cfg.mute || solo || (pair.seat && !pair.raced) ? 0.f : cfg.volume * cfg.music_volume);
         }
 #endif
         if (!native_audio.available()) return;
@@ -1292,7 +1293,7 @@ int main(int argc, char **argv) {
 #endif
             cfg.volume);
         native_audio.volumes(arcade_music_volume(), cfg.effects_volume);
-        native_audio.mute(cfg.mute);
+        native_audio.mute(cfg.mute || (pair.seat && !pair.raced));
         if (in_launcher || !running) {
             if (!native_audio.pause() && timed_audio_active) {
                 launcher.set_error(std::string("Timed native audio pause failed: ") + SDL_GetError());
@@ -1377,7 +1378,8 @@ int main(int argc, char **argv) {
             }
             cfg.controls.trace_frame = game ? game->frames() : 0;
         }
-        pair.pace();
+        const double refresh = display_refresh();
+        pair.pace(refresh, interpolate_poses);
         pair.pass_start=SDL_GetTicksNS();
         SDL_Event e;
 #ifndef M2_MOBILE
@@ -1462,7 +1464,7 @@ int main(int argc, char **argv) {
             if (e.type == SDL_EVENT_QUIT) {
                 ffb.stop();
                 running = false;
-            } else if (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_F11) {
+            } else if (!pair.seat && e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_F11) {
                 cfg.fullscreen = !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
                 SDL_SetWindowFullscreen(window, cfg.fullscreen);
                 cfg.save();
@@ -1472,7 +1474,13 @@ int main(int argc, char **argv) {
                 (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST);
             // The wheel screen first: its capture takes Escape; its buttons are
             // being tested, so a gamepad's East does not leave it.
-            if (pc_home && wheels) {
+            if (pair.seat) {
+                if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_ESCAPE) {
+                    if (pair.raced) local_menu = !local_menu;
+                    else running = false;
+                }
+                if (local_menu || !pair.raced || in_launcher) ImGui_ImplSDL3_ProcessEvent(&e);
+            } else if (pc_home && wheels) {
                 if (!wheel_screen.handle_event(e, cfg, devices)) {
                     if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_ESCAPE)
                         wheel_screen.close(), wheels = false;
@@ -1538,7 +1546,11 @@ int main(int argc, char **argv) {
         // shown whenever the launcher is open. ImGui sets the cursor on every
         // frame it draws (mobile draws its touch controls in play), so it is
         // told to leave the cursor alone while hidden.
-        if (const bool hide = cfg.hide_cursor && game && !in_launcher; hide != cursor_hidden) {
+        bool hide_game_cursor = cfg.hide_cursor && game && !in_launcher;
+#ifndef M2_MOBILE
+        if (pair.seat && (!pair.raced || local_menu)) hide_game_cursor = false;
+#endif
+        if (const bool hide = hide_game_cursor; hide != cursor_hidden) {
             hide ? SDL_HideCursor() : SDL_ShowCursor();
             if (hide) ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
             else ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
@@ -1570,10 +1582,9 @@ int main(int argc, char **argv) {
 
         // Game: arcade speed (57.52 frames/s), presented at the display's rate,
         // unless a frame pacing setting says otherwise.
-        const double refresh = display_refresh();
         if (const app::Pacing p = app::choose_pacing(refresh,
 #ifndef M2_MOBILE
-            pc_home ? app::PacingSettings{} :
+            (pc_home || pair.seat) ? app::PacingSettings{} :
 #endif
             app::PacingSettings{cfg.pace_smooth, cfg.pace_sync_display, cfg.pace_vrr});
             !(p == pacer.pacing())) {
@@ -1602,7 +1613,10 @@ int main(int argc, char **argv) {
             {
                 const double window = native_resolution ? double(pixel_width) / pixel_height : 0.0;
                 const double chosen = cfg.aspect_ratio();
-                game->set_aspect(cfg.arcade_43() ? 0.0
+                if (pair.seat && window > 0) {
+                    // A portrait monitor still gets a landscape race in its centre.
+                    game->set_aspect(window >= 1.0 ? std::min(window, app::Config::kMaxAspect) : 16.0 / 9.0);
+                } else game->set_aspect(cfg.arcade_43() ? 0.0
                                  : !native_resolution ? chosen
                                  : chosen > 0 ? std::min(chosen, window) : window);
             }
@@ -1751,13 +1765,13 @@ int main(int argc, char **argv) {
                         reveal_at = now;
                     } else if (status != rt::RaceStatus::Starting) {
                         if (status == rt::RaceStatus::WrongCourse)
-                            home_message = "Le jeu a sélectionné un autre circuit.";
+                            home_message = "Le jeu a sÃ©lectionnÃ© un autre circuit.";
                         else if (status == rt::RaceStatus::WrongMode)
-                            home_message = "Le jeu a sélectionné un autre mode.";
+                            home_message = "Le jeu a sÃ©lectionnÃ© un autre mode.";
                         else if (status == rt::RaceStatus::WrongTransmission)
-                            home_message = "Le jeu a sélectionné une autre boîte de vitesses.";
+                            home_message = "Le jeu a sÃ©lectionnÃ© une autre boÃ®te de vitesses.";
                         else
-                            home_message = "Le jeu n’a pas confirmé le départ.";
+                            home_message = "Le jeu nâ€™a pas confirmÃ© le dÃ©part.";
                         cancel_start();
                         if (start_solo && max_frames) running = false;
                         break;
@@ -1792,7 +1806,7 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
                     solo || in_launcher ? 0.f :
 #endif
-                    cfg.mute ? 0.f : cfg.volume, pacer.pacing().game_hz / kArcadeHz);
+                    cfg.mute || (pair.seat && !pair.raced) ? 0.f : cfg.volume, pacer.pacing().game_hz / kArcadeHz);
                 else game->sound()->take_fm(), game->sound()->take_pcm(); // nowhere to play it
             }
         } else {
@@ -1906,6 +1920,12 @@ int main(int argc, char **argv) {
                     const double fit = std::min(double(sw) / screen_w, double(sh) / H);
                     w = std::max(1u, Uint32(std::lround(screen_w * fit)));
                     h = std::max(1u, Uint32(std::lround(H * fit)));
+                }
+                // One scene per display. Preserve the wide field of view and
+                // render the interface at display resolution.
+                if (pair.seat && h > 900) {
+                    w = std::max(1u, Uint32(std::lround(double(w) * 900 / h)));
+                    h = 900;
                 }
                 // Mip 1 averages four samples per output pixel. Leave the
                 // exact arcade raster alone and bound the intermediate size.
@@ -2163,7 +2183,8 @@ int main(int argc, char **argv) {
             home_message = launcher.error();
             cancel_start();
         }
-        const bool draw_home = pc_home && !settings && !wheels && (in_launcher || solo);
+        const bool local_screen = pair.seat && (!pair.raced || local_menu || in_launcher);
+        const bool draw_home = local_screen || (pc_home && !settings && !wheels && (in_launcher || solo));
         const float reveal = reveal_at ? std::clamp(float(now - reveal_at) / 240'000'000.f, 0.f, 1.f) : 1.f;
 #endif
         if (in_launcher
@@ -2185,9 +2206,10 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
             if (draw_home) {
                 home_menu.set_hdr(hdr_active, hdr10, hdr_reason);
-                const auto home_action = home_menu.draw(pc_race, solo, cfg.night_mode, home_message.c_str(), 1.f, [&] {
+                const auto home_action = home_menu.draw(pc_race || (local_screen && pair.raced), solo || (local_screen && !pair.raced),
+                    cfg.night_mode, local_screen && in_launcher ? launcher.error().c_str() : home_message.c_str(), 1.f, [&] {
                     return wheel_screen.draw_preview(cfg, devices);
-                });
+                }, pair.seat);
                 switch (home_action) {
 #ifdef _WIN32
                 case app::HomeMenu::Day:
@@ -2227,7 +2249,7 @@ int main(int argc, char **argv) {
 #endif
                     begin_solo(home_menu.request());
                     break;
-                case app::HomeMenu::Resume: in_launcher = false; break;
+                case app::HomeMenu::Resume: if (pair.seat) local_menu = false; else in_launcher = false; break;
                 case app::HomeMenu::Settings: settings = true; break;
                 case app::HomeMenu::Wheels: wheels = true; break;
 #ifdef _WIN32
@@ -2237,7 +2259,7 @@ int main(int argc, char **argv) {
                     SDL_free(displays);
                     if(count<2 || !std::filesystem::is_regular_file(std::filesystem::u8path(cfg.rom_path))) {
                         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Daytona Reborn",
-                            TX("Sélectionnez votre ROM et activez deux écrans en bureau étendu."), window);
+                            TX("SÃ©lectionnez votre ROM et activez deux Ã©crans en bureau Ã©tendu."), window);
                         break;
                     }
                     cfg.save();

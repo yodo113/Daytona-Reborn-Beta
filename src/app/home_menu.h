@@ -19,7 +19,7 @@ public:
         mode_ = request.mode;
     }
     Action draw(bool has_race, bool loading, bool night, const char *message, float opacity,
-                const std::function<bool()> &preview = {});
+                const std::function<bool()> &preview = {}, int local_seat = 0);
     // The output actually in use, shown at the bottom right (HDR10 or SDR,
     // with why when HDR10 was asked for).
     void set_hdr(bool hdr, bool requested, const std::string &reason) {

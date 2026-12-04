@@ -853,3 +853,18 @@ msgstr "Night"
 
 msgid "Impossible de lancer la course."
 msgstr "Could not start the race."
+
+msgid "Joueur 1"
+msgstr "Player 1"
+
+msgid "Joueur 2"
+msgstr "Player 2"
+
+msgid "Préparation de la course à deux…"
+msgstr "Starting the two-player race…"
+
+msgid "Quitter la course à deux"
+msgstr "Quit two-player race"
+
+msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
+msgstr "TWO PLAYERS   /   TWO SCREENS"

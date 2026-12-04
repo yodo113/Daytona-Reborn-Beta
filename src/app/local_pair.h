@@ -7,12 +7,12 @@
 
 struct LocalPair {
   uint64_t next_present = 0;
-  void pace() {
+  void pace(double refresh, bool smooth) {
     if (!seat)
       return;
-    // The two displays may have different refresh rates. Budget each view at 60
-    // Hz.
-    constexpr uint64_t period = 1'000'000'000 / 60;
+    const double target = smooth && raced ? 120.0 : 60.0;
+    const double hz = refresh > 0 ? std::min(target, refresh) : target;
+    const auto period = uint64_t(1'000'000'000.0 / hz);
     uint64_t now = SDL_GetTicksNS();
     if (next_present > now)
       SDL_DelayPrecise(next_present - now);
@@ -77,11 +77,10 @@ struct LocalPair {
     if (list && n) {
       auto id = list[seat == 2 && n > 1 ? 1 : 0];
       SDL_Rect area{};
-      if (SDL_GetDisplayUsableBounds(id, &area)) {
-        int w, h;
-        SDL_GetWindowSize(win, &w, &h);
-        SDL_SetWindowPosition(win, area.x + std::max(0, (area.w - w) / 2),
-                              area.y + std::max(0, (area.h - h) / 2));
+      if (SDL_GetDisplayBounds(id, &area)) {
+        SDL_SetWindowPosition(win, area.x, area.y);
+        SDL_SetWindowSize(win, area.w, area.h);
+        SDL_SyncWindow(win);
       }
       if (trace)
         std::fprintf(trace, "display,%d,%s,%d,%d\n", seat,

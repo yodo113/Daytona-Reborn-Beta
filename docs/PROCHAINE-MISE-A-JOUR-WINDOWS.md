@@ -8,7 +8,7 @@ Sur le PC d’essai, en Natif direct, HDR10, ombres par lancer de rayons et liss
 
 Sur Expert de nuit, un essai en solo a donné **75,1 images affichées par seconde en moyenne sur une minute** sur le PC de test, en HDR10 avec lissage 120 FPS et ombres par lancer de rayons. Le lissage vise 120 FPS. La cadence effective dépend de la configuration et du passage. Ce rendu est conservé pour la mise à jour.
 
-Le prototype à deux joueurs en local a été essayé sur Beginner, avec un écran par joueur en 1280 × 720. Sur le passage mesuré du dernier essai, le jeu a produit en moyenne 55,0 FPS sur l’écran HDR et 59,6 FPS sur l’écran SDR. La mesure d’Expert de nuit ci-dessus concerne le jeu en solo.
+Sur Beginner à deux, chaque joueur voit l’accueil PC pendant la connexion, puis la course au format paysage de son écran. Le lissage vise jusqu’à 120 images/s par écran. Sur le PC d’essai, un passage de quinze secondes avec commandes simulées a donné 114 images/s sur l’écran large HDR10 et 116 sur l’écran SDR en orientation portrait.
 
 ## Downloads and feedback
 
@@ -26,6 +26,6 @@ If you use a wheel, pedals, a shifter, or a gamepad, please include the make and
 
 Choose **Night** on the home screen before selecting **Play**. Choose **Day** for a daytime solo race. The preset keeps your VRR preference. G-SYNC and FreeSync are optional. The 120 FPS smoothing target depends on your hardware, display and graphics settings.
 
-For **experimental local multiplayer**, connect two displays in extended desktop mode and choose the two-player option on the home screen. Both players race on Beginner at 1280 × 720 per screen. Player one uses the keyboard or a configured wheel, player two uses an Xbox-compatible gamepad. The local race uses daytime lighting and arcade shadows.
+For **experimental local multiplayer**, connect two displays in extended desktop mode and choose the two-player option on the home screen. Each player sees the PC interface while connecting, then races on Beginner in a borderless window covering their display. A portrait display shows a centered landscape view. Frame smoothing targets up to 120 FPS per display. Race audio plays once, using player one’s volume settings. Player one uses the keyboard or a configured wheel, player two uses an Xbox-compatible gamepad. The local race uses daytime lighting and arcade shadows.
 
 Use **Check for updates** on the home screen to check GitHub for newer Windows betas. If one is available, the game offers to open its official download page.
