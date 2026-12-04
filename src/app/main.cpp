@@ -465,7 +465,15 @@ int main(int argc, char **argv) {
     app::Config cfg;
     cfg.load();
 #ifdef _WIN32
-    if (cfg.night_mode && !pair.seat) _putenv_s("M2_NIGHTONA", "1");
+    // Take a copy before installing process-local scenery overrides. Each
+    // subsequent race should derive its scenery from its own graphics preset.
+    std::unique_ptr<SDL_Environment, decltype(&SDL_DestroyEnvironment)> race_environment(
+        SDL_CreateEnvironment(true), SDL_DestroyEnvironment);
+    const bool night_at_start = cfg.night_mode && !pair.seat;
+    if (night_at_start) {
+        _putenv_s("M2_NIGHTONA", "1");
+        cfg.apply_night_graphics();
+    }
 #endif
     rua::load_choice(std::filesystem::u8path(app::Config::pref_dir()));
     app::i18n::set(cfg.language.empty() ? app::i18n::system_default() : cfg.language); // before the fonts
@@ -2177,10 +2185,48 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
             if (draw_home) {
                 home_menu.set_hdr(hdr_active, hdr10, hdr_reason);
-                switch (home_menu.draw(pc_race, solo, home_message.c_str(), 1.f, [&] {
+                const auto home_action = home_menu.draw(pc_race, solo, cfg.night_mode, home_message.c_str(), 1.f, [&] {
                     return wheel_screen.draw_preview(cfg, devices);
-                })) {
-                case app::HomeMenu::Play: begin_solo(home_menu.request()); break;
+                });
+                switch (home_action) {
+#ifdef _WIN32
+                case app::HomeMenu::Day:
+                case app::HomeMenu::Night:
+                    cfg.night_mode = home_action == app::HomeMenu::Night;
+                    cfg.save();
+                    break;
+#endif
+                case app::HomeMenu::Play:
+#ifdef _WIN32
+                    if (cfg.night_mode != night_at_start && launcher.rom_ok()) {
+                        const auto request = home_menu.request();
+                        const auto course = std::to_string(1 + unsigned(request.course));
+                        const auto size = std::to_string(window_width) + "x" + std::to_string(window_height);
+                        const char *args[] = {argv[0], "--rom", cfg.rom_path.c_str(), "--profile", app::Config::profile.c_str(),
+                            "--start-solo", course.c_str(), "--transmission",
+                            request.transmission == rt::RaceTransmission::Manual ? "manual" : "automatic",
+                            "--race-mode", request.mode == rt::RaceMode::TimeAttack ? "time-attack" : "normal",
+                            cfg.fullscreen ? nullptr : "--window", size.c_str(), nullptr};
+                        cfg.save();
+                        save_nv();
+                        const SDL_PropertiesID props = SDL_CreateProperties();
+                        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, const_cast<char **>(args));
+                        SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
+                        if (race_environment) {
+                            SDL_SetEnvironmentVariable(race_environment.get(), "M2_NIGHTONA", cfg.night_mode ? "1" : "0", true);
+                            SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, race_environment.get());
+                        }
+                        SDL_Process *race = SDL_CreateProcessWithProperties(props);
+                        SDL_DestroyProperties(props);
+                        if (race) {
+                            SDL_DestroyProcess(race);
+                            running = false;
+                        } else home_message = TX("Impossible de lancer la course.");
+                        break;
+                    }
+#endif
+                    begin_solo(home_menu.request());
+                    break;
                 case app::HomeMenu::Resume: in_launcher = false; break;
                 case app::HomeMenu::Settings: settings = true; break;
                 case app::HomeMenu::Wheels: wheels = true; break;

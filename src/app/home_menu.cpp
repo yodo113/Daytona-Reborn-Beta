@@ -39,12 +39,18 @@ void HomeMenu::init() {
 #endif
 }
 
-HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, const char *message, float opacity, const std::function<bool()> &preview) {
+HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const char *message, float opacity, const std::function<bool()> &preview) {
     const auto *view = ImGui::GetMainViewport();
     const float w = view->Size.x, h = view->Size.y;
     const float scale = std::max(0.13f, std::min(h / 900.f, w / 980.f));
     const float left = std::max(w * 0.052f, 31.f * scale);
-    const float top = std::max(30.f * scale, h * 0.5f - 315.f * scale);
+    #ifdef _WIN32
+    constexpr float extra_row = 66.f;
+#else
+    constexpr float extra_row = 0.f;
+    (void)night;
+#endif
+    const float top = std::max(16.f * scale, h * 0.5f - (315.f + extra_row * .70f) * scale);
     const float panel_width = 363.f * scale;
     const auto px = [&](float x, float y) { return ImVec2(view->Pos.x + x, view->Pos.y + y); };
     ImGui::SetNextWindowPos(view->Pos);
@@ -90,7 +96,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, const char *message
     const bool focus_primary = screen != screen_;
     screen_ = screen;
     Action action = Stay;
-    const float row = top + 400.f * scale;
+    const float row = top + (400.f + extra_row) * scale;
     if (loading) {
         const float phase = float(ImGui::GetTime() * 0.72 - int(ImGui::GetTime() * 0.72));
         draw->AddRectFilled(px(left,row), px(left+panel_width,row+4*scale), color({0.19f,0.32f,0.34f,1}));
@@ -116,6 +122,11 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, const char *message
         if (button(TX("Manuelle"),left+189*scale,top+343*scale,174*scale,42*scale,
                    transmission_==rt::RaceTransmission::Manual,16.f))
             transmission_ = rt::RaceTransmission::Manual;
+#ifdef _WIN32
+        text(body_, 15, left, top+390*scale, subdued, TX("Ambiance de la course"));
+        if (button(TX("Jour"),left,top+414*scale,174*scale,38*scale,!night,16.f)) action = Day;
+        if (button(TX("Nuit"),left+189*scale,top+414*scale,174*scale,38*scale,night,16.f)) action = Night;
+#endif
         if (focus_primary) ImGui::SetKeyboardFocusHere();
         if (button(has_race ? TX("Reprendre") : TX("Jouer"),left,row,panel_width,63*scale,true))
             action = has_race ? Resume : Play;

@@ -24,7 +24,7 @@ If you use a wheel, pedals, a shifter, or a gamepad, please include the make and
 
 ### Playing the beta
 
-Enable **Nightona** in graphics settings and restart. The preset keeps your VRR preference. G-SYNC and FreeSync are optional. The 120 FPS smoothing target depends on your hardware, display and graphics settings.
+Choose **Night** on the home screen before selecting **Play**. Choose **Day** for a daytime solo race. The preset keeps your VRR preference. G-SYNC and FreeSync are optional. The 120 FPS smoothing target depends on your hardware, display and graphics settings.
 
 For **experimental local multiplayer**, connect two displays in extended desktop mode and choose the two-player option on the home screen. Both players race on Beginner at 1280 × 720 per screen. Player one uses the keyboard or a configured wheel, player two uses an Xbox-compatible gamepad. The local race uses daytime lighting and arcade shadows.
 

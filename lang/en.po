@@ -841,3 +841,15 @@ msgstr "Could not start the update check."
 #~ msgid ""
 #~ "Pour un écran réglé en HDR dans Windows (rendu Matériel, Direct3D 12).\n"
 #~ "Le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."
+
+msgid "Ambiance de la course"
+msgstr "Race lighting"
+
+msgid "Jour"
+msgstr "Day"
+
+msgid "Nuit"
+msgstr "Night"
+
+msgid "Impossible de lancer la course."
+msgstr "Could not start the race."

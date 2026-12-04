@@ -132,9 +132,30 @@ void Config::read(std::istream &f) {
     }
 }
 
+void Config::apply_night_graphics() {
+    if (before_night) return;
+    before_night = NightDefaults{renderer, gpu, draw_mode, supersampling, interpolate, scenery_3d};
+    renderer = "hardware";
+    gpu = "direct3d12";
+    draw_mode = 0;
+    supersampling = kNativeDirect;
+    interpolate = scenery_3d = true;
+}
+
 void Config::save() const {
     std::ofstream f(path());
-    write(f);
+    if (!before_night) {
+        write(f);
+        return;
+    }
+    Config disk = *this;
+    if (renderer == "hardware") disk.renderer = before_night->renderer;
+    if (gpu == "direct3d12") disk.gpu = before_night->gpu;
+    if (draw_mode == 0) disk.draw_mode = before_night->draw_mode;
+    if (supersampling == kNativeDirect) disk.supersampling = before_night->supersampling;
+    if (interpolate) disk.interpolate = before_night->interpolate;
+    if (scenery_3d) disk.scenery_3d = before_night->scenery;
+    disk.write(f);
 }
 
 void Config::write(std::ostream &f) const {

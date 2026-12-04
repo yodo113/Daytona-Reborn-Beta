@@ -321,20 +321,6 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                                       "un mode à 57,52 Hz créé dans les réglages du pilote graphique."));
                 SDL_free(modes);
             }
-#ifdef _WIN32
-            if (ImGui::Checkbox(TX("Nightona : mode nuit (au redémarrage)"), &cfg_.night_mode)) {
-                if (cfg_.night_mode) {
-                    cfg_.renderer = "hardware";
-                    cfg_.gpu = "direct3d12";
-                    cfg_.draw_mode = 0;
-                    cfg_.supersampling = app::Config::kNativeDirect;
-                    cfg_.interpolate = true;
-                    cfg_.scenery_3d = true;
-                }
-                cfg_.save();
-            }
-            ImGui::SetItemTooltip(TX("Préréglage : rendu matériel natif direct, décor en volume et lissage. G-SYNC et FreeSync sont facultatifs."));
-#endif
             ImGui::TextUnformatted(TX("Cadence d'affichage"));
             ImGui::SameLine();
             ImGui::TextDisabled(TX("(tout décoché : la vitesse de la borne sur tout écran)"));

@@ -9,6 +9,7 @@
 #include <string>
 #include <cstdint>
 #include <iosfwd>
+#include <optional>
 
 namespace app {
 
@@ -103,6 +104,15 @@ struct Config {
     // e.g. a second cabinet on the same computer for link play.
     static inline std::string profile;
     static std::string pref_dir(); // where this set's (and profile's) data lives, with a trailing separator
+    // Night racing uses its own rendering preset. Keep the daytime settings
+    // when the launcher saves shared options such as controls or sound.
+    struct NightDefaults {
+        std::string renderer, gpu;
+        int draw_mode, supersampling;
+        bool interpolate, scenery;
+    };
+    std::optional<NightDefaults> before_night;
+    void apply_night_graphics();
     void load();
     void save() const;
     void read(std::istream &input);
