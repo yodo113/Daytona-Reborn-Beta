@@ -816,6 +816,27 @@ msgid "VRR, 57,52 images/s, chacune tenue 17,38 ms%s"
 msgstr "VRR, 57.52 frames/s, each held 17.38 ms%s"
 
 # Plus utilisés (no longer used):
+msgid "Rechercher les mises à jour"
+msgstr "Check for updates"
+
+msgid "Nightona : mode nuit (au redémarrage)"
+msgstr "Nightona: night mode (restart required)"
+
+msgid "Préréglage : rendu matériel natif direct, décor en volume et lissage. G-SYNC et FreeSync sont facultatifs."
+msgstr "Preset: Native Direct hardware rendering, 3D scenery and smoothing. G-SYNC and FreeSync are optional."
+
+msgid "Deux joueurs · deux écrans"
+msgstr "Two players · two screens"
+
+msgid "Expérimental : Beginner, un écran par joueur. J1 : volant ou clavier. J2 : manette Xbox."
+msgstr "Experimental: Beginner, one screen per player. P1: wheel or keyboard. P2: Xbox controller."
+
+msgid "Sélectionnez votre ROM et activez deux écrans en bureau étendu."
+msgstr "Select your ROM and enable two screens in extended desktop mode."
+
+msgid "Impossible de lancer la recherche de mises à jour."
+msgstr "Could not start the update check."
+
 #~ msgid "Affichage HDR10 (redémarrer le jeu)"
 #~ msgid ""
 #~ "Pour un écran réglé en HDR dans Windows (rendu Matériel, Direct3D 12).\n"

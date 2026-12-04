@@ -11,7 +11,7 @@ namespace app {
 
 class HomeMenu {
 public:
-    enum Action { Stay, Play, Resume, Settings, Wheels, Quit, Cancel };
+    enum Action { Stay, Play, Resume, Settings, Wheels, Quit, Cancel, DualScreen };
     void init();
     void select(rt::StartRaceRequest request) {
         course_ = request.course;

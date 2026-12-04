@@ -51,6 +51,7 @@ void Config::read(std::istream &f) {
         else if (k == "stretch_backdrop") stretch_backdrop = v == "1";
         else if (k == "draw_distance") draw_distance = std::clamp(std::atoi(v.c_str()), -2, 2);
         else if (k == "scenery_3d") scenery_3d = v == "1";
+        else if (k == "night_mode") night_mode = v == "1";
         else if (k == "interpolate") interpolate = v == "1";
         else if (k == "cars_near_model") cars_near_model = v == "1";
         else if (k == "sun_shadows") sun_shadows = v == "1";
@@ -149,6 +150,7 @@ void Config::write(std::ostream &f) const {
     f << "stretch_backdrop=" << (stretch_backdrop ? 1 : 0) << "\n";
     f << "draw_distance=" << draw_distance << "\n";
     f << "scenery_3d=" << (scenery_3d ? 1 : 0) << "\n";
+    f << "night_mode=" << (night_mode ? 1 : 0) << "\n";
     f << "interpolate=" << (interpolate ? 1 : 0) << "\n";
     f << "cars_near_model=" << (cars_near_model ? 1 : 0) << "\n";
     f << "sun_shadows=" << (sun_shadows ? 1 : 0) << "\n";

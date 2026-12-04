@@ -337,6 +337,32 @@ if(EXISTS ${GEN_DIR}/gen_table.cpp AND EXISTS ${TGP_GEN} AND EXISTS ${SND_GEN})
         endif()
         if(WIN32)
             enable_language(RC)
+            set(update_tools "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows-installer")
+            set(update_checker "${CMAKE_CURRENT_BINARY_DIR}/update-tools/Daytona-CheckUpdate.exe")
+            add_custom_command(OUTPUT "${update_checker}"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/update-tools"
+                COMMAND "$ENV{WINDIR}/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+                    /nologo /target:winexe /optimize+ /reference:System.Windows.Forms.dll
+                    /reference:System.Runtime.Serialization.dll "/out:${update_checker}"
+                    "${update_tools}/CheckUpdate.cs" "${update_tools}/ReleaseVersion.cs"
+                DEPENDS "${update_tools}/CheckUpdate.cs" "${update_tools}/ReleaseVersion.cs" VERBATIM)
+            add_custom_target(copy_update_checker
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:daytona>"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${update_checker}" "$<TARGET_FILE_DIR:daytona>/Daytona-CheckUpdate.exe"
+                DEPENDS "${update_checker}" VERBATIM)
+            add_dependencies(daytona copy_update_checker)
+            set(dual_helper "${CMAKE_CURRENT_BINARY_DIR}/update-tools/Daytona-DualScreen.exe")
+            add_custom_command(OUTPUT "${dual_helper}"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/update-tools"
+                COMMAND "$ENV{WINDIR}/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+                    /nologo /target:winexe /optimize+ /reference:System.Windows.Forms.dll
+                    "/out:${dual_helper}" "${update_tools}/DualScreen.cs"
+                DEPENDS "${update_tools}/DualScreen.cs" VERBATIM)
+            add_custom_target(copy_dual_helper
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:daytona>"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${dual_helper}" "$<TARGET_FILE_DIR:daytona>/Daytona-DualScreen.exe"
+                DEPENDS "${dual_helper}" VERBATIM)
+            add_dependencies(daytona copy_dual_helper)
             target_sources(daytona PRIVATE assets/windows/daytona.rc)
             target_include_directories(daytona PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/assets/windows")
             target_link_libraries(daytona PRIVATE ws2_32) # link play's sockets

@@ -14,7 +14,7 @@ using System.Windows.Forms;
 // earlier shortcut is never touched before that.
 internal static class Installer
 {
-    private const string Version = "0.15";
+    private const string Version = ReleaseVersion.Number;
     private const string Title = "Daytona Reborn " + Version;
     private const string CompleteMarker = "install-complete.txt";
     private const string ResultFile = "setup-result.txt";
@@ -42,7 +42,11 @@ internal static class Installer
             }
             if (run == null)
             {
+#if UPDATE_EXISTING
+                string rom = PickInstalledRom();
+#else
                 string rom = PickRom();
+#endif
                 if (rom == null) return 0;
                 run = Prepare(root, rom);
             }
@@ -67,6 +71,48 @@ internal static class Installer
             if (MessageBox.Show(message, Title, MessageBoxButtons.OKCancel) != DialogResult.OK) return null;
             return picker.FileName;
         }
+    }
+
+    private static string InstalledRom(string folder)
+    {
+        if (String.IsNullOrEmpty(folder)) return null;
+        string marker = Path.Combine(folder, CompleteMarker);
+        if (!File.Exists(marker)) return null;
+        string record = File.ReadAllText(marker).Trim();
+        if (!record.StartsWith("0.15 ", StringComparison.Ordinal)) return null;
+        if (!File.Exists(Path.Combine(folder, "build-daytona", "Release", "daytona.exe")) &&
+            !File.Exists(Path.Combine(folder, "build-daytona", "daytona.exe"))) return null;
+        return new[] {"daytona.zip", "daytona.7z"}.Select(name => Path.Combine(folder, "roms", name))
+            .FirstOrDefault(File.Exists);
+    }
+
+    private static string PickInstalledRom()
+    {
+        string oldRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                      "Daytona Reborn", "0.15");
+        var matches = Directory.Exists(oldRoot) ? Directory.GetDirectories(oldRoot, "setup-*")
+            .Select(InstalledRom).Where(path => path != null).ToArray() : new string[0];
+        string rom = matches.Length == 1 ? matches[0] : null;
+        while (rom == null)
+        {
+            using (var picker = new FolderBrowserDialog())
+            {
+                picker.Description = T("Choisissez le dossier de votre installation 0.15 contenant setup.ps1 et roms.",
+                                       "Select your 0.15 installation folder containing setup.ps1 and roms.");
+                picker.ShowNewFolderButton = false;
+                if (Directory.Exists(oldRoot)) picker.SelectedPath = oldRoot;
+                if (picker.ShowDialog() != DialogResult.OK) return null;
+                rom = InstalledRom(picker.SelectedPath);
+            }
+            if (rom == null && MessageBox.Show(T("Installation 0.15 complète introuvable. Choisir un autre dossier ?",
+                                                  "A complete 0.15 installation was not found. Choose another folder?"),
+                    Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return null;
+        }
+        string question = T("Mettre à jour cette installation vers la ", "Update this installation to ") + Version +
+            "?\n\n" + Path.GetDirectoryName(Path.GetDirectoryName(rom)) + "\n\n" +
+            T("Le jeu sera reconstruit avec votre ROM. Votre profil et vos sauvegardes seront réutilisés.",
+              "The game will be rebuilt using your ROM. Your existing profile and saves will be reused.");
+        return MessageBox.Show(question, Title, MessageBoxButtons.OKCancel) == DialogResult.OK ? rom : null;
     }
 
     // Most recent setup folder of this version that has its ROM but no finished build.

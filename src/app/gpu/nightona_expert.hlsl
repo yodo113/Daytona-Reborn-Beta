@@ -1,0 +1,284 @@
+static const float3 lantern=float3(-88.0,86.3,1008.0);
+static const float3 padLeft=float3(500.,22.,-946.);
+static const float3 padRight=float3(548.,24.,-938.);
+float3 beaconDirection() {
+    float s,c; sincos(seconds*.62831853,s,c);
+    return normalize(float3(c,.012,s));
+}
+// A view ray traverses only the part of each light volume ahead of the eye
+// and before the first visible surface. Clip against its widening aperture.
+float searchlightAir(float3 eye,float3 ray,float limit,float3 source,float3 axis,
+                     float reach,float2 spread,float density) {
+    float3 rel=source+axis*(reach*.5)-eye;
+    float3 nearest=rel-ray*clamp(dot(rel,ray),0.,limit);
+    if(dot(nearest,nearest)>reach*reach*(.26+dot(spread,spread))) return 0.;
+    float3 lateral=normalize(cross(float3(0,1,0),axis));
+    float3 up=cross(axis,lateral), offset=eye-source;
+    float3 o=float3(dot(offset,lateral),dot(offset,up),dot(offset,axis));
+    float3 d=float3(dot(ray,lateral),dot(ray,up),dot(ray,axis));
+    float2 span=float2(0.,limit), width=.8+o.z*spread, dw=d.z*spread;
+    clipPlane(o.z,d.z,span); clipPlane(reach-o.z,-d.z,span);
+    clipPlane(width.x-o.x,dw.x-d.x,span); clipPlane(width.x+o.x,dw.x+d.x,span);
+    clipPlane(width.y-o.y,dw.y-d.y,span); clipPlane(width.y+o.y,dw.y+d.y,span);
+    if(span.y<=span.x) return 0.;
+    float weight=0.;
+    [unroll] for(int j=0;j<3;++j) {
+        float3 q=o+lerp(span.x,span.y,(j+.5)/3.)*d;
+        float2 uv=q.xy/(.8+max(0.,q.z)*spread);
+        weight+=(1.-smoothstep(.08,1.,dot(uv,uv)))*(1.-smoothstep(.56*reach,reach,q.z))/(1.+.011*q.z);
+    }
+    return min(.65,density*weight*(span.y-span.x)/3.);
+}
+float3 shuttleAim(float3 source) {return normalize(float3(522.,54.,-955.)-source);}
+float padSpot(float3 p,float3 source) {
+    float3 v=p-source,axis=shuttleAim(source);float z=dot(v,axis);
+    float3 off=v-axis*z;
+    return smoothstep(0.,3.,z)*(1.-smoothstep(55.,82.,z))*
+           (1.-smoothstep(.10,1.,dot(off,off)/max(1.,pow(.85+.39*max(z,0.),2.))));
+}
+float3 expertAir(float3 view,float depth) {
+    float3 eye=float3(worldAxis[0].w,worldAxis[1].w,worldAxis[2].w);
+    float mag=length(view), limit=depth*mag;float3 ray=view/mag;
+    float3 light=0.;
+    if(distance(eye,lantern)<1700.) {
+        float3 axis=beaconDirection();
+        light+=float3(1.,.90,.68)*searchlightAir(eye,ray,limit,lantern,axis,670.,float2(.059,.028),.026);
+        float3 reverse=axis*float3(-1.,1.,-1.);
+        light+=float3(1.,.90,.68)*searchlightAir(eye,ray,limit,lantern,reverse,670.,float2(.059,.028),.026);
+        // Subpixel glow at long range. The same depth limit hides it behind scenery.
+        float3 offset=lantern-eye;
+        float t=dot(offset,ray);
+        if(t>0. && t<limit+4.) {
+            float3 sep=offset-t*ray; float radius=1.3+.0028*t;
+            float facing=smoothstep(.86,.996,max(dot(axis,-ray),dot(reverse,-ray)));
+            light+=float3(1.,.87,.56)*(.43+.54*facing)*exp2(-dot(sep,sep)/(radius*radius));
+        }
+    }
+    if(distance(eye,padLeft)<500.) {
+        light+=float3(.70,.83,1.)*searchlightAir(eye,ray,limit,padLeft,shuttleAim(padLeft),68.,float2(.24,.20),.019);
+        light+=float3(1.,.80,.57)*searchlightAir(eye,ray,limit,padRight,shuttleAim(padRight),65.,float2(.23,.20),.020);
+    }
+    return light;
+}
+float windowHash(float2 cell) {return frac(52.9829189*frac(dot(cell,float2(.06711056,.00583715))));}
+// Architectural light is evaluated at the actual surface, also on passing cars.
+float3 streetAccents(float3 p,float3 reflected,float gloss,float material,out float sheen) {
+    bool ground=material==42.;
+    sheen=0.;
+    int2 cell=int2(floor((p.xz+1152.)/96.));
+    if(any(cell<0)||any(cell>=24)) return 0.;
+    int index=cell.y*24+cell.x;
+    uint entry=decorGrid[index/4][index%4],first=entry&65535u;
+    float3 add=0.;
+    [loop] for(uint j=first;j<first+(entry>>16);++j) {
+        uint bits=decorRefs[j/16][(j/4)%4];
+        float4 lamp=decor[(bits>>(8*(j%4)))&255u];
+        float3 d=p-lamp.xyz;
+        int kind=(int)lamp.w;
+        float dist2=dot(d.xz,d.xz);
+        if(kind==6 && (dist2>289. || (material!=43. && material!=44. && !(ground && dist2<24.)))) continue;
+        if(dist2>784.) continue;
+        float sn,cs; sincos(frac(lamp.w)*(6.2831853/.875),sn,cs);
+        float2 axis=float2(cs,sn);
+        float along=dot(d.xz,axis),side=dot(d.xz,float2(-sn,cs));
+        if(kind==7) {
+            // Native overhanging heads aim across the shoulder onto the carriageway.
+            float down=-d.y;
+            if(down<=0. || down>21.) continue;
+            float2 q=float2((along-.72*down)/(1.1+.40*down),side/(1.4+.55*down));
+            float radius2=dot(q,q);
+            float poolLight=(.74*exp2(-1.6*radius2)+.26*exp2(-.68*radius2))*
+                            (1.-smoothstep(21.,28.,sqrt(dist2)))*smoothstep(.3,2.,down);
+            add+=float3(2.05,1.21,.51)*poolLight;
+        } else if(kind==6) {
+            float h=d.y;
+            if(ground) {
+                add+=float3(.72,.55,.36)*exp2(-.35*dist2)*exp2(-h*h);
+            } else {
+                float2 q=float2(along-(1.5+.105*max(0.,h)),side)/(2.1+.28*max(h,0.));
+                float cone=exp2(-1.36*dot(q,q))*smoothstep(-1.2,1.1,h)*(1.-smoothstep(30.,43.,h));
+                float3 tint=material==44.?float3(1.39,1.46,1.09):float3(1.30,1.04,.75);
+                add+=tint*cone;
+            }
+        } else if(kind==5) {
+            // Five native lenses per side of the same traverse, pointing down
+            // and slightly towards the middle of the road.
+            float down=-d.y;
+            float2 q=float2(max(abs(along-.42*down)-4.6,0.)/(2.+.57*max(down,0.)),
+                            side/(1.3+.63*max(down,0.)));
+            float beam=exp2(-1.25*dot(q,q))*smoothstep(.15,2.,down)*(1.-smoothstep(12.,22.,down));
+            add+=float3(.86,.67,.37)*beam;
+            if(ground && down>1.) {
+                float offset=along-.23*down;
+                float nearest=clamp(round(offset/3.),-2.,2.)*3.;
+                float2 floorUV=float2((offset-nearest)/(1.5+.16*down),side/(2.5+.32*down));
+                float poolShape=dot(floorUV,floorUV);
+                add+=float3(.87,.63,.33)*exp2(-1.45*poolShape)*(1.-smoothstep(12.,21.,down));
+            }
+        } else if(kind==4) {
+            float down=-d.y;
+            float2 q=float2(along-.66*down,side)/float2(2.+.71*max(down,0.),2.+.49*max(down,0.));
+            float edge=dot(q,q);
+            float beam=(1.-smoothstep(.35,2.6,edge))*smoothstep(.2,2.,down)*(1.-smoothstep(21.,34.,down));
+            add+=float3(.83,.79,.65)*beam;
+        } else if(kind==3) {
+            float down=-d.y;
+            float2 q=float2(max(abs(along)-2.9,0.),side)/(.9+.78*max(0.,down));
+            float w=smoothstep(-.6,.3,down)*(1.-smoothstep(15.,27.,down))/(1.+dot(q,q)*1.9);
+            add+=float3(.18,.22,.25)*w;
+            if(gloss>0. && reflected.y>.14 && down>.3) {
+                float reach=down/reflected.y;
+                float2 hit=d.xz+reflected.xz*reach;
+                float end=max(0.,abs(dot(hit,axis))-2.9);
+                float width=.20+.043*reach;
+                float perp=dot(hit,float2(-sn,cs));
+                float streak=exp2(-(end*end+perp*perp)/(width*width));
+                sheen=max(sheen,gloss*streak*(1.-smoothstep(10.,35.,reach)));
+            }
+        } else if(kind==2) {
+            float3 q=float3(along/7.,side/5.,d.y/3.);
+            float spill=saturate(1.-dot(q,q))*smoothstep(-.6,1.,along);
+            add+=float3(1.14,.58,.23)*spill*spill;
+        } else {
+            float h=d.y;
+            float2 q=float2(along+1.7-.14*max(h-8.,0.),side)/(2.2+.49*max(h,0.));
+            float beam=smoothstep(-1.,.7,h)*(1.-smoothstep(24.,38.,h))/(1.+2.7*dot(q,q));
+            add+=float3(1.27,.98,.84)*beam;
+        }
+    }
+    return add;
+}
+float3 bridgeLight(float3 p) {
+    float2 centre=p.x>302.?float2(407.,-51.5):float2(205.7,79.2);
+    float2 d=p.xz-centre, span=float2(.545,.839);
+    float lateral=dot(d,span),along=dot(d,float2(span.y,-span.x));
+    float h=max(0.,p.y-48.);
+    float dx=(abs(lateral)-24.)/(3.7+.15*h);
+    float wash=exp2(-.88*dx*dx)*(.76+.24*cos(along*.23));
+    float crown=smoothstep(87.,105.,p.y)*(.38+.26*exp2(-abs(lateral)*.06));
+    // The narrow centre pier has its own warm-white grazing light at deck level.
+    float width=2.6+.065*h;
+    float middle=exp2(-lateral*lateral/(width*width))*
+                 (1.-.56*smoothstep(5.,61.,h))*(.78+.22*cos(along*.38));
+    return float3(1.65,1.19,.74)*wash+float3(.83,.83,.87)*crown+float3(1.06,.92,.72)*middle;
+}
+// Three deck projectors fan across different heights of the rig. Their beams
+// overlap on the canvas; the printed shading of the cloth remains visible.
+float sailBeam(float3 p,float3 from,float3 target,float slope){
+    float3 aim=normalize(target-from),d=p-from;
+    float rise=dot(d,aim);
+    float3 off=d-aim*rise;
+    float width=3.6+slope*max(rise,0.);
+    return smoothstep(-2.,3.,rise)*(1.-smoothstep(48.,74.,rise))*exp2(-dot(off,off)/(width*width));
+}
+float3 vesselLight(float3 p,float tag) {
+    float fore=sailBeam(p,float3(928.,13.,-156.),float3(939.,37.,-172.),.49);
+    float main=sailBeam(p,float3(949.5,15.,-179.),float3(959.,50.,-185.),.54);
+    float aft=sailBeam(p,float3(981.,13.,-208.),float3(974.,38.,-199.),.51);
+    if(tag==38.) {
+        float along=dot(p.xz-float2(956.,-184.),float2(.7071,-.7071));
+        float pier=.48+.52*pow(cos((along+4.)*.12),2.);
+        return float3(.35,.40,.46)+float3(.99,.79,.60)*pier*smoothstep(3.,9.,p.y);
+    }
+    float3 fill=tag==37.?float3(.47,.43,.40):float3(.37,.40,.48);
+    return fill+fore*float3(1.38,1.07,.74)+main*float3(1.16,1.23,1.37)+aft*float3(1.22,.92,.69);
+}
+float3 expertSurface(float3 base,float3 p,float tag,float3 ray,float depth,float2 uv) {
+    float3 ill=float3(.285,.33,.47),emission=0.;
+    int2 cell=clamp(int2(floor((p.xz+float2(1280,1152))/float2(128,192))),int2(0,0),int2(19,11));
+    uint4 packed=lightGrid[cell.y*20+cell.x];
+    [loop] for(int n=0;n<16;++n) {
+        uint id=(packed[n/4]>>((n%4)*8))&255u;
+        if(!id) break;
+        float4 lamp=pool[id-1];float3 d=p-lamp.xyz;
+        float3 v=d/float3(112.,42.,112.);
+        float w=saturate(1.-dot(v,v));
+        float3 color=lerp(float3(.52,.65,.92),float3(.96,.62,.40),lamp.w);
+        ill+=(tag==42.?.44:.73)*color*w*w;
+        if(tag==42.) {
+            float4 target=groundSpots[id-1];
+            float3 delta=p-target.xyz;
+            float2 flat=delta.xz;
+            if(dot(flat,flat)<560. && abs(delta.y)<7.) {
+                float sn,cs;sincos(target.w,sn,cs);
+                float2 dir=float2(cs,sn);
+                float height=clamp(lamp.y-target.y,3.,11.);
+                float2 q=float2(dot(flat,dir)/(7.5+.52*height),dot(flat,float2(-sn,cs))/(4.2+.39*height));
+                float d2=dot(q,q);
+                float core=exp2(-2.6*d2), fringe=exp2(-.88*d2);
+                float halo=(.67*core+.33*fringe)*(1.-smoothstep(2.8,6.8,abs(delta.y)));
+                float3 tint=lerp(float3(.97,.87,.68),float3(1.12,.74,.40),lamp.w);
+                if(p.x < -490. && p.z>78. && p.z<560.) halo*=.42;
+                ill+=tint*(1.02*halo);
+            }
+        }
+        emission+=.76*color*saturate(1.-dot(d.xz,d.xz)/2.4-d.y*d.y/.19);
+    }
+    if (tag==30. || tag==31.) {
+        float3 n=cross(ddx(p),ddy(p)); n*=rsqrt(max(1e-9,dot(n,n)));
+        float horizontal=abs(n.x)>abs(n.z)?p.z:p.x;
+        float2 block=float2(horizontal,p.y)/(tag==31.?float2(4.7,3.8):float2(3.3,3.4));
+        float2 pane=frac(block);
+        float seed=windowHash(floor(block)+floor((p.x+p.z-horizontal)*.25));
+        float glass=1.-smoothstep(.13,.32,dot(base,float3(.25,.58,.17)));
+        if(tag==31.) {
+            glass=max(glass*.25,.88);
+            ill+=float3(.12,.17,.27);
+        }
+        float frame=smoothstep(.09,.21,pane.x)*(1.-smoothstep(.77,.90,pane.x))*
+                    smoothstep(.13,.22,pane.y)*(1.-smoothstep(.72,.83,pane.y));
+        float window=frame*glass*step(.45,seed)*(1.-smoothstep(.28,.52,abs(n.y)));
+        emission+=lerp(float3(.99,.65,.33),float3(.64,.75,.89),step(.90,seed))*window*(.48+.46*seed);
+    } else if(tag==32.) {
+        float3 toward=normalize(float3(p.x-lantern.x,0,p.z-lantern.z));
+        float sweep=smoothstep(.79,.985,abs(dot(toward,beaconDirection())));
+        emission+=float3(1.,.84,.53)*(.24+.75*sweep)*smoothstep(83.9,85.0,p.y)*(1.-smoothstep(87.8,88.7,p.y));
+    } else if(tag>=33. && tag<34.) {
+        // The shared atlas is 64 units tall by 128 across. Put the lens on
+        // one figure, with a soft sub-frame rise and fall and a stable phase.
+        float seed=frac(tag);
+        float2 st=uv/float2(64.,128.);
+        float pulse=1.-smoothstep(.012,.045,abs(frac(seconds*.4+seed)-.5));
+        float2 spot=(st-float2(.29,.23+.54*seed))*float2(10.,19.);
+        float flare=exp2(-dot(spot,spot))+.16*exp2(-dot(spot,spot)*.20);
+        emission+=float3(1.,.98,.91)*pulse*flare;
+    }
+    if(distance(p.xz,padLeft.xz)<110.) {
+        float3 normal=cross(ddx(p),ddy(p));normal*=rsqrt(max(1e-9,dot(normal,normal)));
+        float left=padSpot(p,padLeft)*(.22+.78*abs(dot(normal,shuttleAim(padLeft))));
+        float right=padSpot(p,padRight)*(.22+.78*abs(dot(normal,shuttleAim(padRight))));
+        ill+=left*float3(.95,1.07,1.19)+right*float3(1.17,.98,.79);
+        emission+=float3(.9,.90,.81)*(exp2(-dot(p-padLeft,p-padLeft)*.22)+exp2(-dot(p-padRight,p-padRight)*.22));
+    }
+    float gloss=tag==41.?.16:(tag==40.?.092:0.);
+    float3 reflected=float3(0.,-1.,0.);
+    if(gloss>0.) {
+        float3 normal=cross(ddx(p),ddy(p));normal*=rsqrt(max(1e-9,dot(normal,normal)));
+        reflected=reflect(normalize(ray),normal);
+    }
+    float sheen;
+    float3 localized=streetAccents(p,reflected,gloss,tag,sheen);
+    if(p.x < -490. && p.z>78. && p.z<560.) localized=localized/(1.+5.5*localized);
+    emission+=float3(.76,.87,1.)*sheen;
+    if(tag==39.) {
+        float lens=smoothstep(.015,.16,base.r-base.b);
+        emission+=float3(.97,.78,.48)*lens;
+    }
+    if(tag==45.) emission+=float3(1.,.86,.57)*(.83+.17*saturate(base.r));
+    if(tag==47.) {
+        float lateral=dot(p.xz-float2(407.,-51.5),float2(.544639,.838671));
+        float edge=abs(abs(lateral)-30.);
+        float aa=clamp(fwidth(lateral),.025,.24);
+        emission+=float3(.77,.85,.97)*(1.-smoothstep(.25-aa,.25+aa,edge));
+    }
+    ill+=localized/(1.+.66*localized);
+    if(tag==44.) emission+=float3(.036,.055,.020)*saturate(localized.g)*smoothstep(.012,.14,base.g);
+    if(tag==35.) ill+=bridgeLight(p);
+    if(tag>=36. && tag<=38.) ill+=vesselLight(p,tag);
+    float3 exposed=base*ill+emission;
+    // Preserve the folds and seams of the highly reflective canvas under
+    // overlapping beams; leave the existing HDR display mapping downstream.
+    if(tag==36. || tag==37.) exposed=1.06*exposed/(.91+exposed);
+    float3 lit=saturate(exposed);
+    return lit+(1.-lit)*saturate(expertAir(ray,depth));
+}

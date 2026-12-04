@@ -4,6 +4,11 @@
 
 #include "imgui.h"
 #include <SDL3/SDL_stdinc.h>
+#ifdef _WIN32
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_messagebox.h>
+#include <SDL3/SDL_process.h>
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -122,9 +127,32 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, const char *message
         if (button(TX("Volants"),left+126*scale,row+131*scale,111*scale,47*scale,false)) action = Wheels;
         if (button(TX("Quitter"),left+252*scale,row+131*scale,111*scale,47*scale,false)) action = Quit;
         if (has_race && button(TX("Nouvelle course"),left,row+190*scale,panel_width,42*scale,false)) action = Play;
+#ifdef _WIN32
+        static SDL_Process *checker = nullptr;
+        if (checker && SDL_WaitProcess(checker, false, nullptr)) {
+            SDL_DestroyProcess(checker);
+            checker = nullptr;
+        }
+        if (!has_race) {
+            ImGui::BeginDisabled(checker != nullptr);
+            if (button(TX("Rechercher les mises à jour"),left,row+190*scale,panel_width,42*scale,false)) {
+                const char *base = SDL_GetBasePath();
+                if (base) {
+                    const std::string exe = std::string(base) + "Daytona-CheckUpdate.exe";
+                    const char *args[] = {exe.c_str(), i18n::current().c_str(), nullptr};
+                    checker = SDL_CreateProcess(args, false);
+                }
+                if (!checker) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Daytona Reborn",
+                    TX("Impossible de lancer la recherche de mises à jour."), nullptr);
+            }
+            ImGui::EndDisabled();
+            if (button(TX("Deux joueurs · deux écrans"),left,row+239*scale,panel_width,42*scale,false)) action=DualScreen;
+            ImGui::SetItemTooltip(TX("Expérimental : Beginner, un écran par joueur. J1 : volant ou clavier. J2 : manette Xbox."));
+        }
+#endif
     }
     if (message && *message) {
-        at(left, row + (loading ? 85.f : 243.f)*scale);
+        at(left, row + (loading ? 85.f : has_race ? 243.f : 289.f)*scale);
         ImGui::PushFont(body_, 16*scale);
         ImGui::PushTextWrapPos(left + panel_width);
         ImGui::TextColored({1,0.74f,0.45f,1}, "%s", message);

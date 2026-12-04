@@ -1,4 +1,8 @@
-# Daytona Reborn 0.15 sous Windows
+# Daytona Reborn 0.16 bêta sous Windows
+
+La version 0.16 est en préparation. [Parcours Setup et Update prévus pour la 0.16](PROCHAINE-MISE-A-JOUR-WINDOWS.md).
+
+## Guide de la version publique 0.15
 
 Daytona Arcade Native est une édition PC de *Daytona USA* (Sega Model 2,
 Revision A, 1994). Elle s'appuie sur la recompilation statique

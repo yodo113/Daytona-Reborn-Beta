@@ -1,4 +1,8 @@
 #include "aretes.h"
+#include "nightona.h"
+#include "nightona_canyon.h"
+#include "nightona_expert.h"
+#include "nightona_gen.h"
 #include "app/choix.h"
 #include "colour_chart.h"
 #include "app/gpu/gpu_renderer.h"
@@ -209,6 +213,7 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
     frame_format_ = format;
     auto formats = SDL_GetGPUShaderFormats(dev_);
     const bool use_dxil = (formats & SDL_GPU_SHADERFORMAT_DXIL) && !(formats & SDL_GPU_SHADERFORMAT_SPIRV);
+    const bool night = use_dxil && nightona::requested();
     if(use_dxil){
         SDL_GPUBufferCreateInfo ci{};ci.usage=SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;ci.size=wall_mips::bytes;
         wall_mips::buffer=SDL_CreateGPUBuffer(dev_,&ci);
@@ -226,15 +231,15 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
 
     SDL_GPUShader *vs_poly = shader(k_vs_poly_spv, sizeof k_vs_poly_spv, k_vs_poly_dxil, sizeof k_vs_poly_dxil,
                                     k_vs_poly_msl, "vs_poly", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
-    SDL_GPUShader *ps_poly = shader(k_ps_poly_spv, sizeof k_ps_poly_spv, wall_mips::buffer?cache_shader:filtered_dxil, wall_mips::buffer?sizeof cache_shader:sizeof filtered_dxil,
-                                    k_ps_poly_msl, "ps_poly", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, wall_mips::buffer ? 6 : 4);
+    SDL_GPUShader *ps_poly = shader(k_ps_poly_spv, sizeof k_ps_poly_spv, night ? night_ps_poly : wall_mips::buffer?cache_shader:filtered_dxil, night ? sizeof night_ps_poly : wall_mips::buffer?sizeof cache_shader:sizeof filtered_dxil,
+                                    k_ps_poly_msl, "ps_poly", SDL_GPU_SHADERSTAGE_FRAGMENT, night ? 1 : 0, 0, wall_mips::buffer ? 6 : 4);
     SDL_GPUShader *vs_quad = shader(k_vs_quad_spv, sizeof k_vs_quad_spv, k_vs_quad_dxil, sizeof k_vs_quad_dxil,
                                     k_vs_quad_msl, "vs_quad", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
     SDL_GPUShader *ps_quad = shader(k_ps_quad_spv, sizeof k_ps_quad_spv, k_ps_quad_dxil, sizeof k_ps_quad_dxil,
                                     k_ps_quad_msl, "ps_quad", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
-    SDL_GPUShader *ps_back = shader(k_ps_tiles_back_spv, sizeof k_ps_tiles_back_spv, k_ps_tiles_back_dxil,
-                                    sizeof k_ps_tiles_back_dxil, k_ps_tiles_back_msl, "ps_tiles_back",
-                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 2);
+    SDL_GPUShader *ps_back = shader(k_ps_tiles_back_spv, sizeof k_ps_tiles_back_spv, night ? night_ps_tiles_back : k_ps_tiles_back_dxil,
+                                    night ? sizeof night_ps_tiles_back : sizeof k_ps_tiles_back_dxil, k_ps_tiles_back_msl, "ps_tiles_back",
+                                    SDL_GPU_SHADERSTAGE_FRAGMENT, night ? 1 : 0, 0, 2);
     SDL_GPUShader *ps_front = shader(k_ps_tiles_front_spv, sizeof k_ps_tiles_front_spv, k_ps_tiles_front_dxil,
                                      sizeof k_ps_tiles_front_dxil, k_ps_tiles_front_msl, "ps_tiles_front",
                                      SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 2);
@@ -479,7 +484,16 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     const int lod_bias = int(std::lround(128.0 * std::log2(double(scale))));
 
     // Raster::render: windows from the last down to 0, low z first, newest first within z.
+    std::vector<rt::GeoPoly> fixtures;
+    const bool lit_course = nightona::requested() && rua::beginner;
+    const bool lit_canyon = nightona::requested() && rt::Geo::scenery_course()==1;
+    const bool lit_expert = nightona::requested() && rt::Geo::scenery_course()==2;
+    const auto *expert_camera=lit_expert ? nightona::expert::camera(polys) : nullptr;
+    if (lit_course)
+        if (const auto *cam = nightona::course_camera(polys)) nightona::fixtures(fixtures, *cam);
+    if (expert_camera) nightona::expert::pad_fixtures(fixtures,*expert_camera,polys);
     const auto &blossoms = cherry_grove_.drawn();
+    const size_t first_blossom=polys.size()+fixtures.size();
     // M2_EXPERT_PROFONDEUR_REELLE=1 : les faces des cerisiers (bois, bouquets,
     // petales en vol, touffes au sol) quittent l'ordre du peintre. Triees en
     // dernier, dans leurs propres lots, elles sont tracees apres le decor
@@ -492,14 +506,15 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     cherry_deferred_ = true_depth_wanted && shadows_ && triangles_ && cherry_pipe_ && cherry_z_pipe_ &&
                        true_depth_pipe_ && view_depth_pipe_ && !blossoms.empty();
     const auto polygon = [&](size_t index) -> const rt::GeoPoly & {
-        return index < polys.size() ? polys[index] : blossoms[index - polys.size()];
+        if(index<polys.size()) return polys[index];
+        return index<first_blossom ? fixtures[index-polys.size()] : blossoms[index-first_blossom];
     };
-    order_.resize(polys.size() + blossoms.size());
+    order_.resize(first_blossom + blossoms.size());
     std::iota(order_.begin(), order_.end(), size_t(0));
     std::sort(order_.begin(), order_.end(), [&](size_t a, size_t b) {
         const auto &left = polygon(a), &right = polygon(b);
         if (cherry_deferred_) {
-            const bool ca = a >= polys.size(), cb = b >= polys.size();
+            const bool ca = a >= first_blossom, cb = b >= first_blossom;
             if (ca != cb) return cb;
         }
         if (left.window != right.window) return left.window > right.window;
@@ -590,7 +605,7 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         const int y0 = std::max((384 - poly.viewport[3]) + render_y, 0), y1 = std::min((384 - poly.viewport[1]) + render_y, h - 1);
         if (x0 > x1 || y0 > y1) continue;
         const SDL_Rect clip{x0, y0, x1 - x0 + 1, y1 - y0 + 1};
-        const bool first_cherry = cherry_deferred_ && i >= polys.size() && cherry_batch_begin_ == ~0u;
+        const bool first_cherry = cherry_deferred_ && i >= first_blossom && cherry_batch_begin_ == ~0u;
         if (batches_.empty() || first_cherry || std::memcmp(&batches_.back().clip, &clip, sizeof clip) != 0)
             batches_.push_back({uint32_t(verts_.size()), 0, clip});
         if (first_cherry) cherry_batch_begin_ = uint32_t(batches_.size() - 1), cherry_vert_begin_ = uint32_t(verts_.size());
@@ -651,6 +666,31 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
                     r, g, b, texture_slot, {material.info[0], material.info[1], material.info[2], material.info[3]},
                     {material.more[0], material.more[1]}};
         }
+        const bool bulb=i>=polys.size() && i<first_blossom && poly.local_solid_palette==nightona::lamp_bulb;
+        if(lit_expert && i>=polys.size() && i<first_blossom && poly.local_solid_palette==nightona::expert::cable_lens)
+            for(int k=0;k<poly.num_vertices;++k) v[k].a=-46.f;
+        if (lit_expert && i>=polys.size() && i<first_blossom &&
+            poly.local_solid_palette>=0x76e1 && poly.local_solid_palette<=0x76e4)
+            for(int k=0;k<poly.num_vertices;++k) v[k].a=-float(19+poly.local_solid_palette-0x76e1);
+        if (bulb || (lit_course && rt::Geo::hud_overlay_address(poly.object_oba)))
+            for (int k=0;k<poly.num_vertices;++k) v[k].a = bulb ? -18.f : -16.f;
+        if (lit_course && texture_slot == 1.f && !(material.info[0] & ((1u<<29)|(1u<<30)))) {
+            if (int accent=nightona::accent(poly))
+                for (int k=0;k<poly.num_vertices;++k) v[k].a = -float(accent);
+        }
+        if (lit_canyon || lit_expert) {
+            const bool hud=rt::Geo::hud_overlay_address(poly.object_oba);
+            int tag=hud ? 16 : 0;
+            if (!hud && lit_expert && poly.mobile_key.part && !painted_vehicle_shadow(poly))
+                tag=poly.mobile_key.part==0x7d94 ? 41 : 40;
+            if (!tag && texture_slot==1.f && !(material.info[0]&((1u<<29)|(1u<<30))))
+                tag=lit_expert ? nightona::expert::material(poly) : nightona::canyon::material(poly);
+            if (tag) {
+                float marker=float(tag);
+                if (tag==33 && expert_camera) marker+=nightona::expert::crowd_phase(poly,*expert_camera);
+                for (int k=0;k<poly.num_vertices;++k) v[k].a=-marker;
+            }
+        }
         if (wall_mips::buffer && external_tank_face(poly)) {
             const float first = std::atan2(poly.v[0].oz - tank_z, poly.v[0].ox - tank_x);
             constexpr float turns = 1.0f / 6.28318530718f;
@@ -666,7 +706,7 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         }
         // Cerisier en profondeur reelle : kTrueNear / z sur les sommets, lineaire a
         // l'ecran comme 1 / z, donc la meme valeur par pixel que ps_true_depth.
-        if (cherry_deferred_ && i >= polys.size())
+        if (cherry_deferred_ && i >= first_blossom)
             for (int k = 0; k < poly.num_vertices; k++) {
                 const float z = poly.v[k].p[0];
                 v[k].depth = z > 0.0f ? std::min(kTrueNear * kCherryBias / z, 1.0f) : 1.0f;
@@ -721,11 +761,14 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
                                      uint32_t(batches_.size() - 1), camera_index, tri_first,
                                      uint32_t(xyz.size() / 9) - tri_first, cutout, decal, fixed});
             const bool player_glass = player_car(poly) && poly.mobile_key.part == 0x7d94;
+            // The opaque body also frames the rear window. In a skid its
+            // projected outline can extend beyond the separate glass mesh.
+            const bool player_body = player_car(poly) && poly.mobile_key.part == 0x7d68 && renderer != 3;
             // The window and its reflection can have transparent texels in the
             // original colour pass. Cover their actual projected shape for the
             // cherry pass, including during pose interpolation and skids.
             shadow_polys_.back().overlay = dx != 0 || rt::Geo::hud_overlay_address(poly.object_oba)
-                || player_glass || reflection;
+                || player_body || player_glass || reflection;
         }
         for (int k = 1; k + 1 < poly.num_vertices; k++) {
             // Store the true view-space plane of each triangle in two octahedral coordinates.
@@ -1197,6 +1240,24 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
         }
         SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
     };
+    nightona::Uniforms night_uniforms;
+    if (nightona::requested() && wall_mips::buffer) {
+        const bool canyon=rt::Geo::scenery_course()==1;
+        const bool expert=rt::Geo::scenery_course()==2;
+        auto &lighting=night_uniforms;
+        lighting = expert ? nightona::expert::layout() : (canyon ? nightona::canyon::layout() : nightona::fixed_lighting());
+        lighting.time = float(SDL_GetTicksNS() % 60000000000ull) * 1e-9f;
+        if (rua::beginner || canyon || expert) {
+            if (const auto *cam = expert ? nightona::expert::camera(original) :
+                                  (canyon ? nightona::canyon::camera(original) : nightona::course_camera(original))) {
+                const float ox = float(video.crtc_x()+(w-rt::Video::W)/2+cam->center[0]);
+                const float oy = float(384-cam->center[1]+video.crtc_y());
+                nightona::prepare_lights(lighting,*cam,ox,oy,float(w)/pixel_w,float(h)/pixel_h);
+                lighting.active = expert ? 4.f : (canyon ? 3.f : 2.f);
+            }
+        }
+        SDL_PushGPUFragmentUniformData(cmd,0,&lighting,sizeof lighting);
+    }
     draw_quad(back_pipe_);
     if (!verts_.empty()) {
         SDL_BindGPUGraphicsPipeline(pass, poly_pipe_);
@@ -1344,6 +1405,8 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
                 SDL_SetGPUViewport(pass, &viewport);
                 SDL_PushGPUVertexUniformData(cmd, 0, screen, sizeof screen);
                 SDL_BindGPUGraphicsPipeline(pass, cherry_pipe_);
+                if (nightona::requested() && wall_mips::buffer)
+                    SDL_PushGPUFragmentUniformData(cmd,0,&night_uniforms,sizeof night_uniforms);
                 SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
                 SDL_GPUBuffer *storage[6] = {texram_, luma_, xlat_, opponent_atlas_ ? opponent_atlas_ : texram_,
                                              poster_buffer ? poster_buffer : texram_,

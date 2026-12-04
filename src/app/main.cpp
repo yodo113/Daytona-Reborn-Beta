@@ -369,7 +369,7 @@ private:
 };
 
 // The launcher's link play status line.
-std::string link_status(const rt::CommBoard *board, const app::TcpLink *link, const app::Config &cfg) {
+std::string link_status(const rt::CommBoard *board, const rt::LinkTransport *link, const app::Config &cfg) {
     if (!cfg.link) return "coupé";
     if (!board || !link) return "pas démarré";
     switch (board->link()) {
@@ -443,7 +443,9 @@ void open_log() {
 #endif
 }
 
+#include "app/local_pair.h"
 int main(int argc, char **argv) {
+    LocalPair pair;
     bool autostart = false;
 #ifndef M2_MOBILE
     bool pc_home = std::strcmp(rt::rom_set_name(), "daytona") == 0;
@@ -462,6 +464,9 @@ int main(int argc, char **argv) {
     open_log();
     app::Config cfg;
     cfg.load();
+#ifdef _WIN32
+    if (cfg.night_mode && !pair.seat) _putenv_s("M2_NIGHTONA", "1");
+#endif
     rua::load_choice(std::filesystem::u8path(app::Config::pref_dir()));
     app::i18n::set(cfg.language.empty() ? app::i18n::system_default() : cfg.language); // before the fonts
     app::i18n::translate = &app::i18n::tr; // controls and force feedback labels
@@ -639,7 +644,7 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "daytona: --hdr10-paper-white requires --hdr10\n");
         return 1;
     }
-    if (interpolate_poses && (!pc_home || cfg.renderer != "hardware" || cfg.draw_mode != 0)) {
+    if (interpolate_poses && ((!pc_home && !pair.seat) || cfg.renderer != "hardware" || cfg.draw_mode != 0)) {
         // The launcher option is simply not applied there; the flag is an error.
         if (!interpolate_flag) {
             std::fprintf(stderr, "daytona: smoothing needs PC mode, hardware rendering and draw mode 0; off\n");
@@ -749,6 +754,7 @@ int main(int argc, char **argv) {
             SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, "0");
     }
 #endif
+    if(pair.seat) SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,"1");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail("SDL_Init");
     if (!SDL_InitSubSystem(SDL_INIT_HAPTIC)) std::fprintf(stderr, "daytona: no force feedback (%s)\n", SDL_GetError());
     Audio audio;
@@ -786,6 +792,7 @@ int main(int argc, char **argv) {
                                           window_height ? window_height : H * 2, flags);
     if (!window) return fail("SDL_CreateWindow");
     app::apply_fullscreen_mode(window, cfg.fullscreen_mode);
+    pair.place(window);
     SDL_Log("SDL %d; compiled GPU backends: %d", SDL_GetVersion(), SDL_GetNumGPUDrivers());
     for (int i = 0; i < SDL_GetNumGPUDrivers(); ++i)
         SDL_Log("GPU backend: %s", SDL_GetGPUDriver(i));
@@ -894,6 +901,11 @@ int main(int argc, char **argv) {
                 hdr_active = want_hdr;
             }
             if (!hdr_active) hdr_present.reset();
+        }
+        if (pair.seat &&
+            SDL_WindowSupportsGPUPresentMode(dev,window,SDL_GPU_PRESENTMODE_IMMEDIATE)) {
+            const auto comp=hdr_active?SDL_GPU_SWAPCHAINCOMPOSITION_HDR10_ST2084:SDL_GPU_SWAPCHAINCOMPOSITION_SDR;
+            if(!SDL_SetGPUSwapchainParameters(dev,window,comp,SDL_GPU_PRESENTMODE_IMMEDIATE)) return false;
         }
         const char *name = display ? SDL_GetDisplayName(display) : nullptr;
         const auto format = SDL_GetGPUSwapchainTextureFormat(dev, window);
@@ -1093,7 +1105,7 @@ int main(int argc, char **argv) {
     app::WheelScreen wheel_screen;
 #endif
     app::ForceFeedback ffb; // the drive board on the steering device
-    std::unique_ptr<app::TcpLink> link; // link play (declared first: outlives the game, which holds it)
+    std::unique_ptr<rt::LinkTransport> link; // link play (declared first: outlives the game, which holds it)
     std::unique_ptr<rt::GameLoop> game;
     bool pose_session = false, last_render_was_pose = false;
     uint64_t pose_interval_ns = 0;
@@ -1132,7 +1144,7 @@ int main(int argc, char **argv) {
         have_audio = false;
         native_fault = false;
         timed_audio_active = audio_timing_probe && solo_mode;
-        native_active = cfg.native_audio || timed_audio_active;
+        native_active = pair.seat != 2 && (cfg.native_audio || timed_audio_active);
         try {
             auto images = rt::import_rom_set(cfg.rom_path);
             if (native_active) {
@@ -1149,21 +1161,30 @@ int main(int argc, char **argv) {
                 native_audio.volume(cfg.volume);
                 native_audio.volumes(cfg.music_volume, cfg.effects_volume);
                 native_audio.mute(cfg.mute);
-            } else if (audio_initialized) {
+            } else if (audio_initialized && pair.seat != 2) {
                 have_audio = audio.open(snd::SoundBoard::kYmClock / 144.0, snd::SoundBoard::kPcmClock / 224.0);
                 if (!have_audio) std::fprintf(stderr, "daytona: reference audio unavailable (%s)\n", SDL_GetError());
             }
-            game = std::make_unique<rt::GameLoop>(std::move(images), !native_active);
+            game = std::make_unique<rt::GameLoop>(std::move(images), !native_active && pair.seat != 2);
             if (timed_audio_active) std::printf("daytona: experimental UART audio timing probe\n");
             std::printf("daytona: audio backend %s\n", native_active
                 ? "native (experimental, 48000 Hz device clock; no reference sound board)" : "reference");
             load_file(eeprom_path, game->board().io().eeprom);
             load_file(backup_path, game->board().backup_ram());
             if (cfg.link && !solo_mode) { // link play: the communication board on TCP
-                link = std::make_unique<app::TcpLink>(uint16_t(cfg.link_port), cfg.link_next);
-                if (!link->error().empty()) throw std::runtime_error("Link play: " + link->error());
-                game->board().set_link(link.get(), cfg.link_framesync);
-                std::printf("daytona: link play: listening on port %d, next cabinet %s\n", cfg.link_port, cfg.link_next.c_str());
+#ifdef _WIN32
+                if (pair.seat) {
+                    rt::PcSolo::configure(game->board(), unsigned(pair.seat));
+                    link = std::make_unique<LocalCable>(std::getenv("DAYTONA_LOCAL_SESSION"),pair.seat);
+                    std::printf("daytona: local arcade link, player %d\n",pair.seat);
+                } else
+#endif
+                {
+                    auto tcp = std::make_unique<app::TcpLink>(uint16_t(cfg.link_port),cfg.link_next);
+                    if(!tcp->error().empty()) throw std::runtime_error("Link play: "+tcp->error());
+                    link = std::move(tcp);
+                }
+                game->board().set_link(link.get(),cfg.link_framesync);
             }
             launcher.set_error("");
             return true;
@@ -1276,6 +1297,7 @@ int main(int argc, char **argv) {
         }
     };
     sync_native_audio();
+    pair.setup(cfg.controls);
     app::Devices devices; // the gamepad and every joystick (wheels, pedals, shifters)
     // Frame pacing (launcher > Display; app/pacing.h): the arcade's speed on
     // the wall clock unless a setting syncs to the display or holds frames for VRR.
@@ -1347,6 +1369,8 @@ int main(int argc, char **argv) {
             }
             cfg.controls.trace_frame = game ? game->frames() : 0;
         }
+        pair.pace();
+        pair.pass_start=SDL_GetTicksNS();
         SDL_Event e;
 #ifndef M2_MOBILE
         // Diagnostic: M2_INPUT_STALL_LOG=FILE logs each event pump longer than
@@ -1595,9 +1619,10 @@ int main(int argc, char **argv) {
                                       cfg.renderer == "hardware" && gpu.ok();
             game->board().track_shaft_route(track_shafts);
 #endif
+            pair.pre_input=SDL_GetTicksNS();
             const int due = pacer.frames(now);
             for (int frames = due; frames > 0; --frames) {
-                rt::Inputs inputs = cfg.controls.sample(SDL_GetKeyboardState(nullptr), devices);
+                rt::Inputs inputs = pair.seat ? pair.inputs(game->board(),cfg.controls,devices,game->frames()) : cfg.controls.sample(SDL_GetKeyboardState(nullptr), devices);
 #ifndef M2_MOBILE
                 if (solo) inputs = {}; // the runtime owns native startup inputs
                 else if (pc_home) {
@@ -1620,9 +1645,11 @@ int main(int argc, char **argv) {
                     game->complete_deferred_sound(game->execute_deferred_sound());
                 } else
 #endif
+                    pair.board_start=SDL_GetTicksNS();
                     game->run_frame(inputs);
+                    pair.board_ns+=SDL_GetTicksNS()-pair.board_start;
 #ifndef M2_MOBILE
-                if (interpolate_poses && !pose_session && (solo || pc_race)) {
+                if (interpolate_poses && !pose_session && (solo || pc_race || (pair.seat && pair.raced))) {
                     pose_session = game->board().enable_pose_presentation();
                     if (!pose_session) {
                         std::fprintf(stderr, "daytona: interpolation unavailable for this program revision\n");
@@ -1638,9 +1665,9 @@ int main(int argc, char **argv) {
                     const uint64_t tick_time = last_due > owed ? last_due - owed : 0;
                     if (auto stamp = rt::completed_snapshot_stamp(game->frames(), tick_time,
                                                                  game->board().video().instance())) {
-                        stamp->discontinuity_before |= pose_discontinuity || !pc_race || solo;
+                        stamp->discontinuity_before |= pose_discontinuity || (!pc_race && !pair.raced) || solo;
                         game->board().stamp_pose_scene(*stamp);
-                        pose_discontinuity = !pc_race || solo;
+                        pose_discontinuity = (!pc_race && !pair.raced) || solo;
                         // How long after its due instant this snapshot became
                         // available (the loop waits on vsync: about 7 ms at
                         // 119 Hz). Sampling exactly one interval back ran past
@@ -1680,6 +1707,7 @@ int main(int argc, char **argv) {
                 cfg.controls.touch = touch.values;
                 cfg.controls.touch_steering = touch.steering;
 #endif
+                if (pair.seat == 2) game->board().take_sound_bytes();
                 if (native_active) {
                     const auto bytes = game->board().take_sound_bytes();
 #ifndef M2_MOBILE
@@ -1768,6 +1796,7 @@ int main(int argc, char **argv) {
             ffb.stop(); // paused in the launcher: let the wheel go
         }
 
+        pair.acquire_start=SDL_GetTicksNS();
         SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(dev);
         if (!cmd) return fail("SDL_AcquireGPUCommandBuffer");
 #ifndef M2_MOBILE
@@ -1785,6 +1814,7 @@ int main(int argc, char **argv) {
             continue;
         }
 #endif
+        pair.acquire_end=SDL_GetTicksNS();
         const bool hardware = game && game->board().video().external_3d();
         if (game && hardware != reported_hardware) { // say which renderer is drawing, whenever it changes
             std::printf("daytona: renderer %s\n", hardware ? "hardware (GPU)" : "software (CPU)");
@@ -1792,7 +1822,7 @@ int main(int argc, char **argv) {
         }
         const std::vector<rt::GeoPoly> *pose_polys = nullptr;
 #ifndef M2_MOBILE
-        if (pose_session && hardware && pc_race && !in_launcher && cfg.draw_mode == 0) {
+        if (pose_session && hardware && (pc_race || (pair.seat && pair.raced)) && !in_launcher && cfg.draw_mode == 0) {
             // The drawn instant is the real time of this pass minus a fixed
             // delay: 1.25 intervals plus the measured lag (1.5 before the display clock: centred, 23/11). Snapshots n-2, n-1
             // and n are kept (the third snapshot), so the instant stays
@@ -2154,6 +2184,31 @@ int main(int argc, char **argv) {
                 case app::HomeMenu::Resume: in_launcher = false; break;
                 case app::HomeMenu::Settings: settings = true; break;
                 case app::HomeMenu::Wheels: wheels = true; break;
+#ifdef _WIN32
+                case app::HomeMenu::DualScreen: {
+                    int count=0;
+                    auto *displays=SDL_GetDisplays(&count);
+                    SDL_free(displays);
+                    if(count<2 || !std::filesystem::is_regular_file(std::filesystem::u8path(cfg.rom_path))) {
+                        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Daytona Reborn",
+                            TX("Sélectionnez votre ROM et activez deux écrans en bureau étendu."), window);
+                        break;
+                    }
+                    cfg.save();
+                    const char *base=SDL_GetBasePath();
+                    const std::string helper=std::string(base ? base : "")+"Daytona-DualScreen.exe";
+                    const auto profile=app::Config::pref_dir();
+                    const char *args[]={helper.c_str(), cfg.rom_path.c_str(), profile.c_str(), app::i18n::current().c_str(), nullptr};
+                    const SDL_PropertiesID props=SDL_CreateProperties();
+                    SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, const_cast<char **>(args));
+                    SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN,true);
+                    SDL_Process *helper_process=SDL_CreateProcessWithProperties(props);
+                    SDL_DestroyProperties(props);
+                    if (helper_process) { SDL_DestroyProcess(helper_process); running=false; }
+                    else SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Daytona Reborn",SDL_GetError(),window);
+                    break;
+                }
+#endif
                 case app::HomeMenu::Quit: running = false; break;
                 case app::HomeMenu::Cancel: cancel_start(); break;
                 default: break;
@@ -2392,8 +2447,7 @@ int main(int argc, char **argv) {
             if (capture_every && capture_dir && *capture_dir && swap && shown && hardware_rasterized) {
                 if (capture_game_frame) {
                     capture_count = game->board().frame();
-                    capture_now = capture_count != capture_last && capture_count >= capture_from &&
-                                  capture_count % capture_every == 0;
+                    capture_now = capture_count >= capture_from && (capture_last == ~0ull || capture_count / capture_every != capture_last / capture_every);
                     if (capture_now) capture_last = capture_count;
                 } else {
                     capture_now = ++capture_count >= capture_from && capture_count % capture_every == 0;
@@ -2409,6 +2463,7 @@ int main(int argc, char **argv) {
             } else {
                 submitted = SDL_SubmitGPUCommandBuffer(cmd);
             }
+            if(swap && submitted && game) pair.rendered(game->frames());
             if (present_trace) {
                 const bool eligible = swap && pc_race && !in_launcher && have_frame &&
                                       !draw_home && !draw && !hardware && reveal >= 1.f;

@@ -46,6 +46,7 @@ struct Config {
     bool stretch_backdrop = false; // with widescreen, in-game: the tile backdrop stretched across the width, else plain sky
     int draw_distance = 0;     // scenery: 0 = the game's own, -2..+2 (rt::Enhance)
     bool scenery_3d = false;   // fir trees in volume, filled stands, Dinosaur Canyon piers (next start)
+    bool night_mode = false;
     bool interpolate = false;  // pose smoothing between game frames, as --interpolate-poses (next start)
     bool cars_near_model = false; // every opponent drawn with its near model (next start)
     // HDR10 output (Direct3D 12, a display set to HDR in Windows), as --hdr10 (next start)

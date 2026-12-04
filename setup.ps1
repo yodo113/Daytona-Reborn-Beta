@@ -21,7 +21,7 @@ Set-Location -LiteralPath $PSScriptRoot
 $logFile = Join-Path $PSScriptRoot 'setup.log'
 try { Start-Transcript -LiteralPath $logFile -Append | Out-Null } catch { $logFile = $null }
 
-$daytonaVersion = if ($env:DAYTONA_VERSION) { $env:DAYTONA_VERSION } else { '0.15' }
+$daytonaVersion = if ($env:DAYTONA_VERSION) { $env:DAYTONA_VERSION } else { '0.16' }
 $french = (Get-UICulture).TwoLetterISOLanguageName -eq 'fr'
 function T([string]$Fr, [string]$En) { if ($french) { $Fr } else { $En } }
 

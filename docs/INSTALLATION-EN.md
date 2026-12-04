@@ -1,4 +1,8 @@
-# Daytona Reborn 0.15 for Windows
+# Daytona Reborn 0.16 beta for Windows
+
+Version 0.16 is in development. [Planned 0.16 Setup and Update options](PROCHAINE-MISE-A-JOUR-WINDOWS.md).
+
+## Public version 0.15 installation guide
 
 Daytona Arcade Native runs *Daytona USA* (Sega Model 2, Revision A, 1994)
 as native code on Windows. It builds on alphanu1's

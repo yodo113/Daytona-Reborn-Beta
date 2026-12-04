@@ -21,7 +21,7 @@ public:
                     RaceMode mode = RaceMode::Normal)
         : course_(course), transmission_(transmission), mode_(mode) {}
 
-    template <class Board> static void configure(Board &board) {
+    template <class Board> static void configure(Board &board, unsigned local_seat = 0) {
         auto &settings = board.io().eeprom;
         constexpr uint32_t factory = 0x239d60;
         bool valid = true;
@@ -29,7 +29,8 @@ public:
         valid &= (unsigned(settings[8]) | (unsigned(settings[9]) << 8)) == crc(settings);
         if (!valid)
             for (unsigned i = 0; i < settings.size(); ++i) settings[i] = board.read_byte(factory + i);
-        settings[0x0b] = 0;  // Link ID SINGLE
+        settings[0x0b] = uint8_t(local_seat);  // SINGLE, MASTER or SLAVE
+        if (local_seat) settings[0x0c] = uint8_t(local_seat - 1);
         settings[0x10] = 26; // coin assignment 27, FREE PLAY (zero-based)
         settings[0x14] = 1;  // free-play flag consumed by the guest's credit gate
         const auto checksum = crc(settings);

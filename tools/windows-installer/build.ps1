@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$OutputFile)
+param([Parameter(Mandatory=$true)][string]$OutputFile, [switch]$Update)
 $ErrorActionPreference='Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $output = [IO.Path]::GetFullPath($OutputFile)
@@ -12,13 +12,16 @@ try {
     $zip = [IO.Compression.ZipFile]::OpenRead($source)
     try {
         [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('tools/windows-installer/Installer.cs'), (Join-Path $stage 'Installer.cs'))
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('tools/windows-installer/ReleaseVersion.cs'), (Join-Path $stage 'ReleaseVersion.cs'))
         [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('assets/windows/rua.ico'), (Join-Path $stage 'rua.ico'))
     }
     finally { $zip.Dispose() }
-    & $csc /nologo /utf8output /platform:x64 /target:winexe "/win32icon:$stage/rua.ico" /optimize+ /debug- /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll "/resource:$source,source.zip" "/out:$output" (Join-Path $stage 'Installer.cs')
+    $defines = @()
+    if ($Update) { $defines += '/define:UPDATE_EXISTING' }
+    & $csc @defines /nologo /utf8output /platform:x64 /target:winexe "/win32icon:$stage/rua.ico" /optimize+ /debug- /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll "/resource:$source,source.zip" "/out:$output" (Join-Path $stage 'Installer.cs') (Join-Path $stage 'ReleaseVersion.cs')
     if ($LASTEXITCODE) {throw 'C# compilation failed'}
 } finally {
-    foreach ($name in 'source.zip','Installer.cs','rua.ico') {
+    foreach ($name in 'source.zip','Installer.cs','ReleaseVersion.cs','rua.ico') {
         $file = Join-Path $stage $name
         if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
     }
