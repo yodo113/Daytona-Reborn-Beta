@@ -344,7 +344,8 @@ if(EXISTS ${GEN_DIR}/gen_table.cpp AND EXISTS ${TGP_GEN} AND EXISTS ${SND_GEN})
                 COMMAND "$ENV{WINDIR}/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
                     /nologo /target:winexe /optimize+ /reference:System.Windows.Forms.dll
                     /reference:System.Runtime.Serialization.dll "/out:${update_checker}"
-                    "${update_tools}/CheckUpdate.cs" "${update_tools}/ReleaseVersion.cs"
+                    CheckUpdate.cs ReleaseVersion.cs
+                WORKING_DIRECTORY "${update_tools}"
                 DEPENDS "${update_tools}/CheckUpdate.cs" "${update_tools}/ReleaseVersion.cs" VERBATIM)
             add_custom_target(copy_update_checker
                 COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:daytona>"
@@ -356,7 +357,8 @@ if(EXISTS ${GEN_DIR}/gen_table.cpp AND EXISTS ${TGP_GEN} AND EXISTS ${SND_GEN})
                 COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/update-tools"
                 COMMAND "$ENV{WINDIR}/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
                     /nologo /target:winexe /optimize+ /reference:System.Windows.Forms.dll
-                    "/out:${dual_helper}" "${update_tools}/DualScreen.cs"
+                    "/out:${dual_helper}" DualScreen.cs
+                WORKING_DIRECTORY "${update_tools}"
                 DEPENDS "${update_tools}/DualScreen.cs" VERBATIM)
             add_custom_target(copy_dual_helper
                 COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:daytona>"
