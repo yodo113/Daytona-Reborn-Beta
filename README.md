@@ -1,12 +1,12 @@
 # Daytona USA static recompilation
 
-**Daytona Reborn 0.16 bêta pour Windows x64 · Windows x64 beta 0.16 (in development)**
+**Daytona Reborn 0.16 beta for Windows x64 · Nightona**
 
-[Préparation de la 0.16 / Upcoming Setup and Update options](docs/PROCHAINE-MISE-A-JOUR-WINDOWS.md) · [Version publique 0.15 / Public 0.15 release](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.15-beta)
+[Download Setup or Update / Télécharger Setup ou Update](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.16-beta)
 
-**Français** — Pour la 0.16, Setup est prévu pour une première installation et Update pour passer de la 0.15 à la 0.16. Les téléchargements seront proposés après les essais. [Prérequis et guide Windows](docs/INSTALLATION-FR.md)
+Choose **Setup** for a first installation or **Update** to move from 0.15 with your existing ROM and player settings. [Windows installation guide](docs/INSTALLATION-EN.md)
 
-**English** — The planned 0.16 downloads are Setup for a first installation and Update for existing 0.15 installations. Downloads will follow testing. [Windows prerequisites and guide](docs/INSTALLATION-EN.md)
+Choisissez **Setup** pour une première installation ou **Update** pour passer de la 0.15 à la 0.16 avec votre ROM et votre profil. [Guide d’installation Windows](docs/INSTALLATION-FR.md)
 
 Daytona USA (Sega Model 2) rebuilt as native code: the game's i960 program
 and the TGP program it uploads are statically recompiled to portable C++,

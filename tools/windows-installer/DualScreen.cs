@@ -62,6 +62,9 @@ internal static class DualScreen
                                 Arguments="--arcade --autostart --rom \"" + args[0] + "\" --profile "+ name +
                                     " --gpu direct3d12 --window 1280x720 --interpolate-poses"
                             };
+                            string trace = Environment.GetEnvironmentVariable("DAYTONA_LOCAL_LOG");
+                            if (!String.IsNullOrEmpty(trace))
+                                start.EnvironmentVariables["DAYTONA_LOCAL_LOG"] = trace + "." + seat;
                             start.EnvironmentVariables["DAYTONA_LOCAL_SESSION"]=session;
                             start.EnvironmentVariables["DAYTONA_LOCAL_SEAT"]=seat.ToString(CultureInfo.InvariantCulture);
                             start.EnvironmentVariables["M2_DXR_SHADOWS"]="0";

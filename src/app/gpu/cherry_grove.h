@@ -387,7 +387,10 @@ class CherryGrove {
         for(auto &c:road_cells_)c.clear();
         road_origin_={eye.x-road_grid*road_cell*.5f,0,eye.z-road_grid*road_cell*.5f};
         for(const auto &p:scene){
-            if(p.window!=1 || p.mobile_key.part || p.num_vertices<3 || replaces(p))continue;
+            // Ground cover needs a fixed support. RAM draws include transient
+            // overlays and reflections that have no mobile identity.
+            if(p.window!=1 || (p.object_oba & 0x01800000u)!=0x00800000u || p.object_direct ||
+               p.mobile_key.part || p.num_vertices<3 || replaces(p))continue;
             if(((p.texheader[0]>>13)&3)==1 || p.object_focus_x<=0.f || p.object_focus_y<=0.f)continue;
             const unsigned n=std::min<unsigned>(p.num_vertices,8);
             Point v[8];
@@ -494,7 +497,7 @@ class CherryGrove {
         ground_pushed_=0;ground_moving_=0;
         const float dt=float(time-ground_time_);
         if(ground_time_>=0 && dt>0.f && dt<.15f){
-            struct Move {Point from,to,heading,lateral; float speed, half;};
+            struct Move {Point from,to,heading,lateral; float speed, half, trailing_extent;};
             std::array<Move,40> moves{};
             std::array<bool,40> moving{};
             for(size_t i=0;i<now.size();++i){
@@ -504,7 +507,7 @@ class CherryGrove {
                 const float distance=std::sqrt(dot(motion,motion)),speed=distance/dt;
                 if(speed<1.f||speed>400.f)continue;
                 const Point heading=motion*(1.f/distance);
-                moves[i]={a.position,b.position,heading,{-heading.z,0,heading.x},speed,0.f};
+                moves[i]={a.position,b.position,heading,{-heading.z,0,heading.x},speed,0.f,0.f};
                 moving[i]=true;
             }
             // demi-largeur de chaque caisse, mesuree sur ses sommets
@@ -514,7 +517,9 @@ class CherryGrove {
                 auto &m=moves[size_t(i)];
                 for(unsigned k=0;k<std::min<unsigned>(p.num_vertices,8);++k){
                     const Point v=local_point(camera_->object_matrix,{p.v[k].x/p.object_focus_x,p.v[k].y/p.object_focus_y,p.v[k].p[0]});
-                    m.half=std::max(m.half,std::abs(dot(v-m.to,m.lateral)));
+                    const Point offset=v-m.to;
+                    m.half=std::max(m.half,std::abs(dot(offset,m.lateral)));
+                    m.trailing_extent=std::max(m.trailing_extent,-dot(offset,m.heading));
                 }
             }
             for(size_t i=0;i<moves.size();++i){
@@ -524,7 +529,10 @@ class CherryGrove {
                 m.half=std::min(m.half,8.f);
                 if(i==0)player_half_=m.half;
                 ++ground_moving_;
-                sweep(m.from,m.to,m.heading,m.lateral,m.half,m.speed,time);
+                // Release petals when the trailing edge clears them. Projecting the
+                // current body onto its direction of travel also covers a sideways skid.
+                const Point trail=m.heading*m.trailing_extent;
+                sweep(m.from-trail,m.to-trail,m.heading,m.lateral,m.half,m.speed,time);
             }
         }
         if(dt!=0 || ground_time_<0){ground_last_=now;ground_time_=time;}
