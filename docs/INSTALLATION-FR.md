@@ -1,6 +1,6 @@
-# Daytona Reborn 0.16 bêta sous Windows
+# Daytona Reborn 0.16.1 bêta sous Windows
 
-Fermez le jeu. Sur la [page de la 0.16](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.16-beta), choisissez **Update** si vous utilisez déjà la 0.15. Il retrouve votre ROM ou vous demande le dossier du jeu, compile la nouvelle version et crée le raccourci **Daytona Reborn 0.16**. Votre profil conserve les commandes, les sauvegardes, la langue et les réglages. Pour une première installation, choisissez **Setup**.
+Fermez le jeu. Sur la [page de la 0.16.1](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.16.1-beta), choisissez **Update** si vous utilisez déjà la 0.15 ou la 0.16. Il retrouve votre ROM ou vous demande le dossier du jeu, compile la nouvelle version et crée le raccourci **Daytona Reborn 0.16.1**. Votre profil conserve les commandes, les sauvegardes, la langue et les réglages. Pour une première installation, choisissez **Setup**.
 
 ## Installer la bêta Windows
 
@@ -11,7 +11,7 @@ d'alphanu1, et y ajoute un menu PC, l'écran large, une distance d'affichage
 allongée et un décor en volume.
 
 **Aucune donnée du jeu n'est fournie.** Le jeu est reconstruit sur votre
-ordinateur, à partir de **votre propre copie** de la ROM. Pour Windows x64, téléchargez **Daytona-Reborn-Setup-x64.exe** dans les pièces jointes de la publication 0.16 sur GitHub. Ouvrez l’installateur et sélectionnez votre archive Revision A. La préparation initiale télécharge les outils nécessaires et construit le jeu. Gardez la fenêtre de préparation ouverte. À la fin, utilisez le raccourci indiqué par l’installateur sur le bureau. Les étapes ci-dessous permettent de construire manuellement la même version depuis les sources.
+ordinateur, à partir de **votre propre copie** de la ROM. Pour Windows x64, téléchargez **Daytona-Reborn-Setup-x64.exe** dans les pièces jointes de la publication 0.16.1 sur GitHub. Ouvrez l’installateur et sélectionnez votre archive Revision A. La préparation initiale télécharge les outils nécessaires et construit le jeu. Gardez la fenêtre de préparation ouverte. À la fin, utilisez le raccourci indiqué par l’installateur sur le bureau. Les étapes ci-dessous permettent de construire manuellement la même version depuis les sources.
 
 ## Prérequis pour une première installation sur Windows x64
 
@@ -19,7 +19,7 @@ Prévoyez votre archive personnelle de *Daytona USA* Revision A, une connexion I
 
 L’installateur vérifie la présence de **Git, CMake, Ninja et Python 3**, puis celle des **outils de génération Visual Studio 2022 pour C++**, avec **Clang et le SDK Windows**. Les outils de génération suffisent pour cette étape, même si vous n’avez jamais installé l’éditeur Visual Studio. Sur un Windows vierge, le SDK installe ses composants un par un et cette étape peut être longue. Gardez la fenêtre de préparation ouverte. Les outils déjà détectés sont réutilisés.
 
-Sur un Windows vierge, notre essai a pris 3 h 52 pour préparer les outils et compiler le jeu après l’ajout de WinGet. Une fois le raccourci créé, ouvrez **Daytona Reborn 0.16** depuis le bureau.
+Sur un Windows vierge, notre essai a pris 3 h 52 pour préparer les outils et compiler le jeu après l’ajout de WinGet. Une fois le raccourci créé, ouvrez **Daytona Reborn 0.16.1** depuis le bureau.
 
 ## Mettre à jour depuis les bêtas 0.13 et 0.14
 

@@ -73,13 +73,15 @@ internal static class Installer
         }
     }
 
+    private static readonly string[] UpgradeVersions = { "0.16", "0.15" };
+
     private static string InstalledRom(string folder)
     {
         if (String.IsNullOrEmpty(folder)) return null;
         string marker = Path.Combine(folder, CompleteMarker);
         if (!File.Exists(marker)) return null;
         string record = File.ReadAllText(marker).Trim();
-        if (!record.StartsWith("0.15 ", StringComparison.Ordinal)) return null;
+        if (!UpgradeVersions.Any(v => record.StartsWith(v + " ", StringComparison.Ordinal))) return null;
         if (!File.Exists(Path.Combine(folder, "build-daytona", "Release", "daytona.exe")) &&
             !File.Exists(Path.Combine(folder, "build-daytona", "daytona.exe"))) return null;
         return new[] {"daytona.zip", "daytona.7z"}.Select(name => Path.Combine(folder, "roms", name))
@@ -88,24 +90,29 @@ internal static class Installer
 
     private static string PickInstalledRom()
     {
-        string oldRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                      "Daytona Reborn", "0.15");
-        var matches = Directory.Exists(oldRoot) ? Directory.GetDirectories(oldRoot, "setup-*")
-            .Select(InstalledRom).Where(path => path != null).ToArray() : new string[0];
+        string oldRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Daytona Reborn");
+        var matches = new string[0];
+        foreach (string previous in UpgradeVersions)
+        {
+            string folder = Path.Combine(oldRoot, previous);
+            if (!Directory.Exists(folder)) continue;
+            matches = Directory.GetDirectories(folder, "setup-*").Select(InstalledRom).Where(path => path != null).ToArray();
+            if (matches.Length > 0) { oldRoot = folder; break; }
+        }
         string rom = matches.Length == 1 ? matches[0] : null;
         while (rom == null)
         {
             using (var picker = new FolderBrowserDialog())
             {
-                picker.Description = T("Choisissez le dossier de votre installation 0.15 contenant setup.ps1 et roms.",
-                                       "Select your 0.15 installation folder containing setup.ps1 and roms.");
+                picker.Description = T("Choisissez le dossier de votre installation 0.15 ou 0.16 contenant setup.ps1 et roms.",
+                                       "Select your 0.15 or 0.16 installation folder containing setup.ps1 and roms.");
                 picker.ShowNewFolderButton = false;
                 if (Directory.Exists(oldRoot)) picker.SelectedPath = oldRoot;
                 if (picker.ShowDialog() != DialogResult.OK) return null;
                 rom = InstalledRom(picker.SelectedPath);
             }
             if (rom == null && MessageBox.Show(T("Installation 0.15 complète introuvable. Choisir un autre dossier ?",
-                                                  "A complete 0.15 installation was not found. Choose another folder?"),
+                                                  "A complete 0.15 or 0.16 installation was not found. Choose another folder?"),
                     Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return null;
         }
         string question = T("Mettre à jour cette installation vers la ", "Update this installation to ") + Version +
