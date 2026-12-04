@@ -253,19 +253,20 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             ImGui::TextUnformatted(TX("Affichage"));
             {   // the picture's format first, easy to find (viewers' request, Daytona-Reborn issues 1 and 2)
                 const char *aspects[] = {TX("Arcade 4:3 (la borne d'origine)"), TX("Automatique"), "16:10", "16:9",
-                                         TX("21:9 (ultra-large)")};
-                static const char *aspect_ids[] = {"4:3", "", "16:10", "16:9", "21:9"};
+                                         TX("21:9 (ultra-large)"), "32:9", "48:9"};
+                static const char *aspect_ids[] = {"4:3", "", "16:10", "16:9", "21:9", "32:9", "48:9"};
                 int aspect = 1;
-                for (int i = 0; i < 5; i++)
+                static_assert(IM_ARRAYSIZE(aspects) == IM_ARRAYSIZE(aspect_ids));
+                for (int i = 0; i < IM_ARRAYSIZE(aspect_ids); i++)
                     if (cfg_.aspect == aspect_ids[i]) aspect = i;
                 ImGui::SetNextItemWidth(260);
-                if (ImGui::Combo(TX("Format de l'image"), &aspect, aspects, 5)) {
+                if (ImGui::Combo(TX("Format de l'image"), &aspect, aspects, IM_ARRAYSIZE(aspects))) {
                     cfg_.aspect = aspect_ids[aspect];
                     cfg_.save();
                 }
                 ImGui::SetItemTooltip("%s", TX("Arcade 4:3 : le cadrage de la borne, centré, avec des bandes sur les côtés d'un écran large.\n"
                                                "Automatique : la forme de la fenêtre en rendu natif, sinon le 4:3 d'origine.\n"
-                                               "16:10, 16:9, 21:9 : la scène s'élargit sur les côtés, la voiture garde ses proportions."));
+                                               "16:10, 16:9, 21:9, 32:9, 48:9 : la scène s'élargit sur les côtés, la voiture garde ses proportions."));
             }
             const char *apis[] = {TX("Automatique"), "Vulkan", "Direct3D 12", "Metal"};
             static const char *api_ids[] = {"", "vulkan", "direct3d12", "metal"};

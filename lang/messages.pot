@@ -223,7 +223,7 @@ msgstr ""
 msgid ""
 "Arcade 4:3 : le cadrage de la borne, centré, avec des bandes sur les côtés d'un écran large.\n"
 "Automatique : la forme de la fenêtre en rendu natif, sinon le 4:3 d'origine.\n"
-"16:10, 16:9, 21:9 : la scène s'élargit sur les côtés, la voiture garde ses proportions."
+"16:10, 16:9, 21:9, 32:9, 48:9 : la scène s'élargit sur les côtés, la voiture garde ses proportions."
 msgstr ""
 
 msgid "API graphique (redémarrer le jeu)"

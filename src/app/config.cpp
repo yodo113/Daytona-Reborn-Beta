@@ -234,4 +234,12 @@ double Config::aspect_ratio() const {
     return std::min(w / h, kMaxAspect);
 }
 
+double Config::solo_race_aspect(double native_window_aspect) const {
+    if (arcade_43()) return 0.0;
+    const double chosen = aspect_ratio();
+    if (native_window_aspect <= 0.0 || chosen >= 32.0 / 9.0) return chosen;
+    if (chosen == 0.0) return std::min(native_window_aspect, kMaxAspect);
+    return std::min(chosen, native_window_aspect);
+}
+
 } // namespace app

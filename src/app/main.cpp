@@ -1606,19 +1606,13 @@ int main(int argc, char **argv) {
 #endif
         if (game && !in_launcher) {
 #ifndef M2_MOBILE
-            // "4:3": the cabinet's picture in every mode, centred with bars. In the
-            // native mode, "" (automatic) takes the window's shape, as before, and
-            // 16:10, 16:9, 21:9 their own, centred with bars on a wider window
-            // (a narrower one keeps its own shape: no bars above and below).
+            // The solo panorama can be previewed letterboxed on a narrower display.
             {
                 const double window = native_resolution ? double(pixel_width) / pixel_height : 0.0;
-                const double chosen = cfg.aspect_ratio();
                 if (pair.seat && window > 0) {
                     // A portrait monitor still gets a landscape race in its centre.
-                    game->set_aspect(window >= 1.0 ? std::min(window, app::Config::kMaxAspect) : 16.0 / 9.0);
-                } else game->set_aspect(cfg.arcade_43() ? 0.0
-                                 : !native_resolution ? chosen
-                                 : chosen > 0 ? std::min(chosen, window) : window);
+                    game->set_aspect(window >= 1.0 ? std::min(window, 21.0 / 9.0) : 16.0 / 9.0);
+                } else game->set_aspect(cfg.solo_race_aspect(window));
             }
 #else
             game->set_aspect(cfg.arcade_43() ? 0.0 : cfg.aspect_ratio());

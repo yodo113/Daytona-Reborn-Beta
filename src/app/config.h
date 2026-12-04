@@ -42,7 +42,7 @@ struct Config {
     // Enhancements (off by default).
     std::string language;      // interface (app/i18n.h): "fr", "en", ...; "" the system's (first run)
     std::string aspect;        // "4:3" (the cabinet's, in every mode), "" (automatic: the window's shape in the
-                               // native mode, else the original), "16:10", "16:9", "21:9"
+                               // native mode, else the original), "16:10", "16:9", "21:9", "32:9", "48:9"
     bool arcade_43() const { return aspect == "4:3"; }
     bool hud_edges = false;    // with widescreen: lap times, position and maps at the screen edges
     bool stretch_backdrop = false; // with widescreen, in-game: the tile backdrop stretched across the width, else plain sky
@@ -71,8 +71,9 @@ struct Config {
     bool uses_native_resolution() const {
         return supersampling == kNativeResolution || supersampling == kNativeDirect;
     }
-    static constexpr double kMaxAspect = 21.0 / 9.0;
+    static constexpr double kMaxAspect = 48.0 / 9.0;
     double aspect_ratio() const; // width / height; 0 = original
+    double solo_race_aspect(double native_window_aspect) const;
     Controls controls;
     // Link play (the communication board; Revision A): this cabinet listens
     // for the one before it in the ring and connects to the next. Master or

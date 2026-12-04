@@ -36,7 +36,22 @@ int main() {
     loaded.read(automatic);
     check(loaded.draw_budget == 0 && loaded.aspect_ratio() == 21.0 / 9.0, "return to Automatic survives load");
     loaded.aspect = "32:9";
-    check(loaded.aspect_ratio() == 21.0 / 9.0, "saved future aspect is capped at the supported view");
+    check(loaded.solo_race_aspect(16.0 / 9.0) == 32.0 / 9.0, "32:9 preview on a narrower screen");
+    loaded.aspect = "48:9";
+    std::ostringstream panorama;
+    loaded.write(panorama);
+    std::istringstream saved_panorama(panorama.str());
+    app::Config restored;
+    restored.read(saved_panorama);
+    check(restored.solo_race_aspect(21.0 / 9.0) == 48.0 / 9.0, "48:9 survives save and relaunch");
+    loaded.aspect = "64:9";
+    check(loaded.aspect_ratio() == 48.0 / 9.0, "unsupported ratio capped");
+    loaded.aspect = "21:9";
+    check(loaded.solo_race_aspect(16.0 / 9.0) == 16.0 / 9.0, "legacy native fit");
+    loaded.aspect.clear();
+    check(loaded.solo_race_aspect(48.0 / 9.0) == 48.0 / 9.0, "automatic on a flat panoramic desktop");
+    loaded.aspect = "4:3";
+    check(loaded.solo_race_aspect(48.0 / 9.0) == 0.0, "arcade framing on a panoramic desktop");
     for (auto value : {"-1", "1000001", "4294967296", "123oops", ""}) {
         std::istringstream bad(std::string("draw_budget=") + value + "\n");
         loaded.draw_budget = 9000;
