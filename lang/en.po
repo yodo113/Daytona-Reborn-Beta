@@ -868,3 +868,12 @@ msgstr "Quit two-player race"
 
 msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
 msgstr "TWO PLAYERS   /   TWO SCREENS"
+
+msgid "Musique de course"
+msgstr "Race music"
+
+msgid "Musique du circuit"
+msgstr "Course soundtrack"
+
+msgid "Créations Retro Upgrade Atelier"
+msgstr "Retro Upgrade Atelier originals"

@@ -337,6 +337,10 @@ if(EXISTS ${GEN_DIR}/gen_table.cpp AND EXISTS ${TGP_GEN} AND EXISTS ${SND_GEN})
         endif()
         if(WIN32)
             enable_language(RC)
+            add_custom_target(daytona_original_music
+                COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets/music"
+                    "$<TARGET_FILE_DIR:daytona>/atelier-music" VERBATIM)
+            add_dependencies(daytona daytona_original_music)
             set(update_tools "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows-installer")
             set(update_checker "${CMAKE_CURRENT_BINARY_DIR}/update-tools/Daytona-CheckUpdate.exe")
             add_custom_command(OUTPUT "${update_checker}"

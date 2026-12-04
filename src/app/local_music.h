@@ -21,12 +21,13 @@ public:
     LocalMusic &operator=(const LocalMusic &) = delete;
     ~LocalMusic() { close(); }
 
-    void configure(MusicVersion version, const std::string &directory) {
-        if (version_ == version && directory_ == directory) return;
+    void configure(MusicVersion version, const std::string &directory, int original = 0) {
+        if (version_ == version && directory_ == directory && original_ == original) return;
         close();
         version_ = version;
         directory_ = directory;
-        if (version == MusicVersion::Arcade) return;
+        original_ = original;
+        if (version == MusicVersion::Arcade && !original) return;
         std::string root = directory;
         if (root.empty()) {
             const char *base = SDL_GetBasePath();
@@ -34,7 +35,12 @@ public:
         }
         if (root.back() != '/' && root.back() != '\\') root += '/';
         bool found = false;
-        for (int i = 0; i < int(tracks_.size()); ++i) {
+        if (original > 0 && original <= int(original_tracks.size())) {
+            const char *base = SDL_GetBasePath();
+            const std::string file = std::string(base ? base : "") + "atelier-music/" + original_tracks[original-1].file;
+            found = load(tracks_[0], file);
+            if (!found) SDL_Log("Race music unavailable: %s", file.c_str());
+        } else for (int i = 0; i < int(tracks_.size()); ++i) {
             for (const char *name : music_paths(version, i)) {
                 if (!name) break;
                 if (load(tracks_[i], root + name)) { found = true; break; }
@@ -58,6 +64,7 @@ public:
         playing_ = running_ = failed_ = false;
         version_ = MusicVersion::Arcade;
         directory_.clear();
+        original_ = 0;
         gain_ = -1.f;
     }
 
@@ -115,6 +122,7 @@ private:
 
     void select(int slot) {
         if (!available()) return;
+        if (original_ && slot >= 0) slot = 0;
         if (slot < 0 || slot >= int(tracks_.size()) || !tracks_[slot].data) slot = -1;
         if (slot == slot_) return;
         if (!SDL_LockAudioStream(stream_)) { failed_ = true; return; }
@@ -124,6 +132,8 @@ private:
         const bool cleared = SDL_ClearAudioStream(stream_);
         const bool unlocked = SDL_UnlockAudioStream(stream_);
         if (!cleared || !unlocked) failed_ = true;
+        else if (playing_ && original_)
+            SDL_Log("Race music: %s (%u PCM frames)", original_tracks[original_-1].file, tracks_[slot].frames);
     }
 
     static void SDLCALL callback(void *context, SDL_AudioStream *stream, int additional, int) noexcept {
@@ -156,6 +166,7 @@ private:
     std::array<Clip, 3> tracks_;
     MusicCue cue_;
     SDL_AudioStream *stream_ = nullptr;
+    int original_ = 0;
     int slot_ = -1; // protected by the SDL stream lock
     unsigned offset_ = 0, faded_ = 0;
     bool playing_ = false, running_ = false;

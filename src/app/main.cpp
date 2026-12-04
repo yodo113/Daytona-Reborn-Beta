@@ -1282,7 +1282,7 @@ int main(int argc, char **argv) {
         if (native_fault) in_launcher = true;
 #ifndef M2_MOBILE
         if (audio_initialized && std::strcmp(rt::rom_set_name(), "daytona") == 0) {
-            local_music.configure(cfg.music_version, cfg.music_directory);
+            local_music.configure(cfg.music_version, cfg.music_directory, cfg.original_track);
             local_music.sync(game && !in_launcher && running, cfg.mute || solo || (pair.seat && !pair.raced) ? 0.f : cfg.volume * cfg.music_volume);
         }
 #endif
@@ -1667,9 +1667,11 @@ int main(int argc, char **argv) {
                     game->complete_deferred_sound(game->execute_deferred_sound());
                 } else
 #endif
+                {
                     pair.board_start=SDL_GetTicksNS();
                     game->run_frame(inputs);
                     pair.board_ns+=SDL_GetTicksNS()-pair.board_start;
+                }
 #ifndef M2_MOBILE
                 if (interpolate_poses && !pose_session && (solo || pc_race || (pair.seat && pair.raced))) {
                     pose_session = game->board().enable_pose_presentation();
@@ -2209,9 +2211,10 @@ int main(int argc, char **argv) {
                 const auto home_action = home_menu.draw(pc_race || (local_screen && pair.raced), solo || (local_screen && !pair.raced),
                     cfg.night_mode, local_screen && in_launcher ? launcher.error().c_str() : home_message.c_str(), 1.f, [&] {
                     return wheel_screen.draw_preview(cfg, devices);
-                }, pair.seat);
+                }, pair.seat, cfg.original_track);
                 switch (home_action) {
 #ifdef _WIN32
+                case app::HomeMenu::MusicChanged: cfg.save(); break;
                 case app::HomeMenu::Day:
                 case app::HomeMenu::Night:
                     cfg.night_mode = home_action == app::HomeMenu::Night;

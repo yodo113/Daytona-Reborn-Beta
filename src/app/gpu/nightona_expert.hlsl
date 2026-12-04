@@ -183,6 +183,36 @@ float3 vesselLight(float3 p,float tag) {
     float3 fill=tag==37.?float3(.47,.43,.40):float3(.37,.40,.48);
     return fill+fore*float3(1.38,1.07,.74)+main*float3(1.16,1.23,1.37)+aft*float3(1.22,.92,.69);
 }
+// Centres and horizontal axes of the original portable signs in the underpass.
+float redSignSpill(float3 p) {
+    if (p.x < -960. || p.x > -855. || p.z < 284. || p.z > 482.) return 0.;
+    static const float4 signs[] = {
+        float4(-879.93,25.31,471.00,1),
+        float4(-866.05,25.31,471.43,1),
+        float4(-893.00,25.31,469.85,1),
+        float4(-905.93,25.31,465.91,1),
+        float4(-940.56,31.31,349.93,0),
+        float4(-938.44,31.31,340.39,0),
+        float4(-931.88,31.31,331.60,0),
+        float4(-924.17,31.31,324.28,0),
+        float4(-943.45,31.31,294.75,0),
+        float4(-950.00,31.31,303.54,0),
+        float4(-952.13,31.31,313.08,0)
+    };
+    float light=0.;
+    [loop] for (int i=0;i<11;++i) {
+        float3 d=p-signs[i].xyz;
+        if (dot(d,d)>42.) continue;
+        float2 alongAcross=lerp(d.zx,d.xz,signs[i].w);
+        [unroll] for (int arrow=0;arrow<3;++arrow) {
+            float phase=frac(seconds-float(arrow)/3.+.018);
+            float pulse=smoothstep(0.,.046,phase)*(1.-smoothstep(.27,.35,phase));
+            float2 q=(alongAcross-float2((arrow-1)*.85,0.))/float2(1.3,2.2);
+            light+=(.045+.48*pulse)*exp2(-dot(q,q)-.4*d.y*d.y);
+        }
+    }
+    return light;
+}
 float3 expertSurface(float3 base,float3 p,float tag,float3 ray,float depth,float2 uv) {
     float3 ill=float3(.285,.33,.47),emission=0.;
     int2 cell=clamp(int2(floor((p.xz+float2(1280,1152))/float2(128,192))),int2(0,0),int2(19,11));
@@ -275,6 +305,7 @@ float3 expertSurface(float3 base,float3 p,float tag,float3 ray,float depth,float
     if(tag==44.) emission+=float3(.036,.055,.020)*saturate(localized.g)*smoothstep(.012,.14,base.g);
     if(tag==35.) ill+=bridgeLight(p);
     if(tag>=36. && tag<=38.) ill+=vesselLight(p,tag);
+    if(tag==42.) emission+=float3(1.,.032,.024)*redSignSpill(p)*(.48+.7*base);
     float3 exposed=base*ill+emission;
     // Preserve the folds and seams of the highly reflective canvas under
     // overlapping beams; leave the existing HDR display mapping downstream.

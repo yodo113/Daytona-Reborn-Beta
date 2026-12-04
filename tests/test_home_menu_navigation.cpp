@@ -19,6 +19,7 @@ struct Screen {
     bool has_race = false;
     bool loading = false;
     bool shown = true;
+    int original_track = 0;
 
     Screen(SDL_Window *surface, SDL_Gamepad *gamepad) : window(surface), pad(gamepad) {
         ImGui::CreateContext();
@@ -41,7 +42,7 @@ struct Screen {
         ImGui_ImplSDL3_NewFrame();
         ImGui::GetIO().DeltaTime = 1.f / 60.f;
         ImGui::NewFrame();
-        const auto result = shown ? menu.draw(has_race, loading, nullptr, 1.f) : app::HomeMenu::Stay;
+        const auto result = shown ? menu.draw(has_race, loading, false, nullptr, 1.f, {}, 0, original_track) : app::HomeMenu::Stay;
         ImGui::Render();
         return result;
     }
@@ -102,12 +103,16 @@ int main() try {
         };
         auto confirm = [&]() { return screen.press(SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_SOUTH); };
         require(std::string_view(screen.focus()) == "Jouer", "home default action is not Play");
-        expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        for (int i = 0; i < 4 && std::string_view(screen.focus()) != "Automatique" &&
+             std::string_view(screen.focus()) != "Manuelle"; ++i)
+            expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
         if (std::string_view(screen.focus()) == "Automatique") expect_move(SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
         require(std::string_view(screen.focus()) == "Manuelle", "cannot focus Manual");
         require(confirm() == app::HomeMenu::Stay && screen.menu.request().transmission == rt::RaceTransmission::Manual,
                 "Manual choice not applied");
-        expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        for (int i = 0; i < 4 && std::string_view(screen.focus()) != "Jouer"; ++i)
+            expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        require(std::string_view(screen.focus()) == "Jouer", "cannot return to Play");
         expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
         for (int i = 0; i < 2 && std::string_view(screen.focus()) != "03"; ++i)
             expect_move(SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);

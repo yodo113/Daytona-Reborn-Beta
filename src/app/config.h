@@ -35,6 +35,7 @@ struct Config {
     bool mute = false;
     float music_volume = 1.0f;   // 0..1: the music against the effects (both 1: as the arcade mixes them)
     float effects_volume = 1.0f; // 0..1
+    int original_track = 0;
     MusicVersion music_version = MusicVersion::Arcade;
     std::string music_directory; // empty: musiques-locales beside the executable
     bool native_audio = false; // applies on reset; reference remains the default

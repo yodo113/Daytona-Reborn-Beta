@@ -1,6 +1,7 @@
 #include "app/dvc.h"
 #include "app/home_menu.h"
 #include "app/i18n.h"
+#include "app/music_cue.h"
 
 #include "imgui.h"
 #include <SDL3/SDL_stdinc.h>
@@ -39,17 +40,20 @@ void HomeMenu::init() {
 #endif
 }
 
-HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const char *message, float opacity, const std::function<bool()> &preview, int local_seat) {
+HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const char *message, float opacity, const std::function<bool()> &preview, int local_seat, int &original_track) {
     const auto *view = ImGui::GetMainViewport();
     const float w = view->Size.x, h = view->Size.y;
-    const float scale = std::max(0.13f, std::min(h / 900.f, w / 980.f));
-    const float left = std::max(w * 0.052f, 31.f * scale);
-    #ifdef _WIN32
-    constexpr float extra_row = 66.f;
+#ifdef _WIN32
+    const float extra_row = local_seat ? 66.f : 122.f;
+    const float layout_height = local_seat ? 900.f : 958.f;
 #else
     constexpr float extra_row = 0.f;
+    constexpr float layout_height = 900.f;
     (void)night;
+    (void)original_track;
 #endif
+    const float scale = std::max(0.13f, std::min(h / layout_height, w / 980.f));
+    const float left = std::max(w * 0.052f, 31.f * scale);
     const float top = std::max(16.f * scale, h * 0.5f - (315.f + extra_row * .70f) * scale);
     const float panel_width = 363.f * scale;
     const auto px = [&](float x, float y) { return ImVec2(view->Pos.x + x, view->Pos.y + y); };
@@ -131,6 +135,23 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         text(body_, 15, left, top+390*scale, subdued, TX("Ambiance de la course"));
         if (button(TX("Jour"),left,top+414*scale,174*scale,38*scale,!night,16.f)) action = Day;
         if (button(TX("Nuit"),left+189*scale,top+414*scale,174*scale,38*scale,night,16.f)) action = Night;
+        text(body_,15,left,top+458*scale,subdued,TX("Musique de course"));
+        at(left,top+478*scale);
+        ImGui::PushFont(body_,17*scale);
+        ImGui::SetNextItemWidth(panel_width);
+        const char *automatic = TX("Musique du circuit");
+        if (ImGui::BeginCombo("##race-music", original_track ? original_tracks[original_track-1].title : automatic)) {
+            if (ImGui::Selectable(automatic,original_track==0)) { original_track=0; action=MusicChanged; }
+            ImGui::SeparatorText(TX("Créations Retro Upgrade Atelier"));
+            for (unsigned i=0;i<original_tracks.size();++i) {
+                if (ImGui::Selectable(original_tracks[i].title,original_track==int(i)+1)) {
+                    original_track=int(i)+1;
+                    action=MusicChanged;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::PopFont();
 #endif
         if (focus_primary) ImGui::SetKeyboardFocusHere();
         if (button(has_race ? TX("Reprendre") : TX("Jouer"),left,row,panel_width,63*scale,true))

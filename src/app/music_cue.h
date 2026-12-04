@@ -7,6 +7,19 @@
 
 namespace app {
 
+// Index zero keeps the edition and circuit cue chosen by the player.
+struct OriginalTrack { const char *file; const char *title; };
+inline constexpr std::array<OriginalTrack, 3> original_tracks{{
+    {"sunrise.wav", "Chasing the Sunrise"},
+    {"circuit-mix.wav", "Nightona After Dark - Circuit Mix"},
+    {"midnight-mix.wav", "Nightona After Dark - Midnight Mix"}
+}};
+inline int original_track_index(std::string_view file) {
+    for (unsigned i = 0; i < original_tracks.size(); ++i)
+        if (file == original_tracks[i].file) return int(i) + 1;
+    return 0;
+}
+
 enum class MusicVersion { Arcade, SaturnWindows, Dreamcast };
 
 inline constexpr int music_slot(uint8_t index) {

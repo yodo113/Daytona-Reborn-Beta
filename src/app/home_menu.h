@@ -11,7 +11,7 @@ namespace app {
 
 class HomeMenu {
 public:
-    enum Action { Stay, Play, Resume, Settings, Wheels, Quit, Cancel, DualScreen, Day, Night };
+    enum Action { Stay, Play, Resume, Settings, Wheels, Quit, Cancel, DualScreen, Day, Night, MusicChanged };
     void init();
     void select(rt::StartRaceRequest request) {
         course_ = request.course;
@@ -19,7 +19,7 @@ public:
         mode_ = request.mode;
     }
     Action draw(bool has_race, bool loading, bool night, const char *message, float opacity,
-                const std::function<bool()> &preview = {}, int local_seat = 0);
+                const std::function<bool()> &preview, int local_seat, int &original_track);
     // The output actually in use, shown at the bottom right (HDR10 or SDR,
     // with why when HDR10 was asked for).
     void set_hdr(bool hdr, bool requested, const std::string &reason) {

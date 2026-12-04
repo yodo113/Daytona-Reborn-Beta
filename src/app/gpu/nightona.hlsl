@@ -182,7 +182,7 @@ float grandstandExposure(float3 p) {
 
 // Thirteen inset markers follow the inside edge as the apron opens out. The
 // lens stays visible between sweeps and the amber spill sits on the pavement.
-float3 pit_markers(float3 p) {
+float pit_markers(float3 p) {
     float t=(p.x+245.)/5.;
     float k=clamp(floor(t+.5),0.,12.);
     float2 centre=float2(-245.+5.*k, -1.7-.53*k*5.+.012*k*k*5.);
@@ -190,9 +190,22 @@ float3 pit_markers(float3 p) {
     float d2=dot(d,d);
     float timeSince=frac(seconds*.65-k/16.);
     float pulse=exp2(-timeSince*timeSince*225.);
-    float bulb=exp2(-d2*4.);
-    float halo=exp2(-d2*.19);
-    return float3(1.,.58,.13)*((.35+.65*pulse)*bulb+pulse*.44*halo);
+    // Orient each projected dash along the changing tangent at pit entry.
+    float2 forward=normalize(float2(1.,-.53+.024*k));
+    float along=dot(d,forward), across=dot(d,float2(-forward.y,forward.x));
+    float aa=clamp(fwidth(across),.035,.25);
+    float dash=(1.-smoothstep(.25-aa,.25+aa,abs(across)))*(1.-smoothstep(.96,1.22,abs(along)));
+    float halo=exp2(-d2*.48);
+    // The approach arrow starts on the racing side of the divider and
+    // points diagonally to the first yellow dash, towards the pit apron.
+    float2 arrowDirection=normalize(float2(1.,.36));
+    float2 v=p.xz-float2(-247.,-.9);
+    float tip=dot(v,arrowDirection);
+    float side=abs(dot(v,float2(-arrowDirection.y,arrowDirection.x)));
+    float edge=clamp(fwidth(side),.04,.24);
+    float head=(1.-smoothstep(.28-edge,.42+edge,abs(tip+1.12*side)))*(1.-smoothstep(2.08,2.4,side));
+    float stem=(1.-smoothstep(.32-edge,.43+edge,side))*smoothstep(-7.3,-6.9,tip)*(1.-smoothstep(-.8,0.,tip));
+    return saturate((.72+.28*pulse)*dash+(.10+.16*pulse)*halo+.98*max(head,stem));
 }
 float3 rock_light(float3 p,float3 normal) {
     float3 origin=float3(-251,7,147);
@@ -266,8 +279,15 @@ float4 ps_poly(PolyOut i) : SV_Target {
         float t=frac(seconds-arrow/3.+.018);
         float pulse=smoothstep(0.,.046,t)*(1.-smoothstep(.27,.35,t));
         float marking=smoothstep(.025,.18,surface.r-max(surface.g,surface.b));
-        float3 lit=lerp(float3(.34,.012,.016),float3(1.,.025,.035),pulse);
+        float3 lit=lerp(float3(.53,.014,.022),float3(1.,.070,.058),pulse);
         return float4(lerp(surface.rgb*.39,lit,marking),surface.a);
+    }
+    if(enabled>2.5 && enabled<3.5 && tag==51.) {
+        float v=saturate(i.oz.z/(i.oz.x*128.));
+        float phase=frac(seconds-(2.-min(2.,floor(v*3.)))/3.);
+        float pulse=smoothstep(0.,.05,phase)*(1.-smoothstep(.28,.38,phase));
+        float ink=smoothstep(.03,.23,surface.r-surface.b);
+        return float4(lerp(surface.rgb*.55,lerp(float3(.56,.16,.012),float3(1.,.46,.025),pulse),ink),surface.a);
     }
     if(enabled>3.5 && tag==49.) {
         float white=smoothstep(.085,.48,min(surface.r,min(surface.g,surface.b)));
@@ -285,6 +305,7 @@ float4 ps_poly(PolyOut i) : SV_Target {
     if (enabled>2.5) return float4(canyonSurface(surface.rgb,p,tag),surface.a);
     float3 illum=enabled>1.5 ? track_lighting(p) : float3(.30,.345,.455);
     float3 emit=0;
+    float pitPaint=0;
     if (tag==24.) {
         // The original amber texels define the lens; gaps and steel stay intact.
         float amber=smoothstep(.05,.32,surface.r-surface.b)*smoothstep(.02,.13,surface.g-surface.b);
@@ -309,8 +330,6 @@ float4 ps_poly(PolyOut i) : SV_Target {
         illum+=float3(.62,.53,.38)*smoothstep(7.,18.,p.y);
     } else if(enabled>1.5 && tag==23.) {
         float side=p.z+.57735*p.x+154.;
-        if(p.x>-252 && p.x<-177 && p.y<.26 && p.y>-.25)
-            emit+=pit_markers(p);
         if(p.x>-172 && p.x<12 && side>27 && side<80) {
             float bay=(p.x+172.)/14.;
             float light=1.-smoothstep(.06,.48,abs(frac(bay)-.5));
@@ -329,6 +348,10 @@ float4 ps_poly(PolyOut i) : SV_Target {
             emit+=step(.973,seed)*burst*exp2(-35.*dot(local,local))*float3(.86,.90,1.);
         }
     }
+    if(enabled>1.5 && (tag==23. || tag==0.) && p.x>-257. && p.x<-177. && abs(p.y)<.8 && p.z>-28. && p.z<4.) {
+        float3 normal=cross(ddx(p),ddy(p));
+        if(normal.y*normal.y>.70*dot(normal,normal)) pitPaint=pit_markers(p);
+    }
     float3 lit=saturate(surface.rgb*illum+emit);
     if (enabled>1.5) {
         // Reserve highlight detail on the white track stripes and roof when
@@ -337,5 +360,6 @@ float4 ps_poly(PolyOut i) : SV_Target {
         lit+=(1.-lit)*reflected;
         lit+=(1.-lit)*projectorAir(ray,depth);
     }
+    lit=lerp(lit,float3(1.,.82,.065)*(.86+.14*surface.r),pitPaint);
     return float4(lit,surface.a);
 }

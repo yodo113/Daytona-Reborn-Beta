@@ -85,6 +85,7 @@ inline const rt::GeoPoly *camera(const std::vector<rt::GeoPoly> &polys) {
     return fallback;
 }
 inline int material(const rt::GeoPoly &p) {
+    if (p.window==1 && (p.object_oba==0x81f69f || p.object_oba==0xa02de9) && p.texheader[2]==0xa2c) return 51;
     if (!terrain(p)) return 0;
     const auto page=p.texheader[2];
     if (page==0xd1b || page==0xd1c || page==0xd1d) return 27; // tunnel vault
