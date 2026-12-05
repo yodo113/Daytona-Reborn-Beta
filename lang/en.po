@@ -93,8 +93,41 @@ msgstr "gamepad (rumble)"
 msgid "aucun"
 msgstr "none"
 
+msgid "Impulsion courte"
+msgstr ""
+
+msgid "Force constante"
+msgstr ""
+
+msgid "Effet ressort"
+msgstr ""
+
+msgid "Friction"
+msgstr ""
+
+msgid "Vibrations"
+msgstr ""
+
+msgid "Aucun périphérique choisi."
+msgstr ""
+
+msgid "Le retour de force n'a pas pu être ouvert : "
+msgstr ""
+
+msgid " (un autre logiciel du volant l'utilise peut-être en exclusivité)."
+msgstr ""
+
+msgid "Ce périphérique ne déclare ni retour de force ni vibrations à SDL : pilote absent, mode de compatibilité, ou effets réservés au logiciel du fabricant."
+msgstr ""
+
 msgid "M O D E L   2    /    É D I T I O N   P C"
 msgstr "M O D E L   2    /    P C   E D I T I O N"
+
+msgid "Joueur 1"
+msgstr "Player 1"
+
+msgid "Joueur 2"
+msgstr "Player 2"
 
 msgid "Préparation de la course..."
 msgstr "Preparing the race..."
@@ -102,8 +135,17 @@ msgstr "Preparing the race..."
 msgid "Course solo"
 msgstr "Solo race"
 
+msgid "Préparation de la course à deux…"
+msgstr "Starting the two-player race…"
+
+msgid "Quitter la course à deux"
+msgstr "Quit two-player race"
+
 msgid "Retour"
 msgstr "Back"
+
+msgid "Reprendre"
+msgstr "Resume"
 
 msgid "Mode de la prochaine course"
 msgstr "Mode for the next race"
@@ -123,14 +165,29 @@ msgstr "Gearbox for the next race"
 msgid "Boîte de vitesses"
 msgstr "Gearbox"
 
-msgid "Automatique"
-msgstr "Automatic"
-
 msgid "Manuelle"
 msgstr "Manual"
 
-msgid "Reprendre"
-msgstr "Resume"
+msgid "Automatique"
+msgstr "Automatic"
+
+msgid "Ambiance de la course"
+msgstr "Race lighting"
+
+msgid "Nuit"
+msgstr "Night"
+
+msgid "Jour"
+msgstr "Day"
+
+msgid "Musique de course"
+msgstr "Race music"
+
+msgid "Musique du circuit"
+msgstr "Course soundtrack"
+
+msgid "Créations Retro Upgrade Atelier"
+msgstr "Retro Upgrade Atelier originals"
 
 msgid "Jouer"
 msgstr "Play"
@@ -138,11 +195,44 @@ msgstr "Play"
 msgid "Réglages"
 msgstr "Settings"
 
+msgid "Volants"
+msgstr "Wheels"
+
 msgid "Quitter"
 msgstr "Quit"
 
 msgid "Nouvelle course"
 msgstr "New race"
+
+msgid "Rechercher les mises à jour"
+msgstr "Check for updates"
+
+msgid "Impossible de lancer la recherche de mises à jour."
+msgstr "Could not start the update check."
+
+msgid "Deux joueurs · deux écrans"
+msgstr "Two players · two screens"
+
+msgid "Expérimental : Beginner, un écran par joueur. J1 : volant ou clavier. J2 : manette Xbox."
+msgstr "Experimental: Beginner, one screen per player. P1: wheel or keyboard. P2: Xbox controller."
+
+msgid "Ombres"
+msgstr "Shadows"
+
+msgid "Lumière du ciel"
+msgstr "Sky light"
+
+msgid "Lissage 120 i/s"
+msgstr "120 fps smoothing"
+
+msgid "Pris en compte au prochain lancement du jeu"
+msgstr "Applied the next time the game starts"
+
+msgid "Demande le rendu Matériel (Réglages > Affichage)"
+msgstr "Needs Hardware rendering (Settings > Display)"
+
+msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
+msgstr "TWO PLAYERS   /   TWO SCREENS"
 
 msgid "SOLO   /   JEU LIBRE"
 msgstr "SOLO   /   FREE PLAY"
@@ -183,14 +273,41 @@ msgstr "ROM set (zip, 7z)"
 msgid "Tous les fichiers"
 msgstr "All files"
 
-msgid "Retour à l'accueil"
-msgstr "Back to the home screen"
-
-msgid "  recompilation statique, moteur natif"
-msgstr "  static recompilation, native engine"
-
 msgid "Jeu"
 msgstr "Game"
+
+msgid "Image et HUD"
+msgstr "Picture and HUD"
+
+msgid "Améliorations"
+msgstr "Enhancements"
+
+msgid "Commandes"
+msgstr "Controls"
+
+msgid "Son"
+msgstr "Sound"
+
+msgid "Multijoueur"
+msgstr "Multiplayer"
+
+msgid "D A Y T O N A   U S A    /    M O D E L   2"
+msgstr "D A Y T O N A   U S A    /    M O D E L   2"
+
+msgid "RÉGLAGES"
+msgstr "SETTINGS"
+
+msgid "Échap / B"
+msgstr "Esc / B"
+
+msgid "Réinitialiser"
+msgstr "Reset"
+
+msgid "Démarrer"
+msgstr "Start"
+
+msgid "Onglet : L / R, %s / %s ou les palettes du volant"
+msgstr "Tab: L / R, %s / %s or the wheel's paddles"
 
 msgid "Jeu de ROM"
 msgstr "ROM set"
@@ -207,8 +324,32 @@ msgstr "Check"
 msgid "Fichiers"
 msgstr "Files"
 
-msgid "Affichage"
-msgstr "Display"
+msgid "Démarrage"
+msgstr "Startup"
+
+msgid "Passer le lanceur"
+msgstr "Skip the launcher"
+
+msgid "(lance le jeu tout de suite ; Échap ouvre ce lanceur)"
+msgstr "(starts the game right away; Esc opens this launcher)"
+
+msgid "Maintenir le bouton Test"
+msgstr "Hold the Test button"
+
+msgid "Ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2."
+msgstr "Opens the test menu: coin settings, game type; without an F2 key."
+
+msgid "(ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2)"
+msgstr "(opens the test menu: coin settings, game type; without an F2 key)"
+
+msgid ""
+"Cochez, puis Démarrer ou Reprendre : une fois le jeu lancé, le bouton Test est maintenu\n"
+"3 secondes, ce qui ouvre le menu de test, puis la case se décoche toute seule.\n"
+"F2, ou tout bouton affecté à Test, fonctionne toujours."
+msgstr ""
+"Check, then Start or Resume: once the game runs, the Test button is held\n"
+"for 3 seconds, which opens the test menu, then the box unchecks itself.\n"
+"F2, or any button assigned to Test, still works."
 
 msgid "Arcade 4:3 (la borne d'origine)"
 msgstr "Arcade 4:3 (the original cabinet)"
@@ -227,6 +368,9 @@ msgstr ""
 "Arcade 4:3: the cabinet's framing, centred, with bars at the sides of a wide screen.\n"
 "Automatic: the window's shape with the native renderer, else the original 4:3.\n"
 "16:10, 16:9, 21:9, 32:9, 48:9: the scene widens at the sides, the car keeps its proportions."
+
+msgid "Affichage"
+msgstr "Display"
 
 msgid "API graphique (redémarrer le jeu)"
 msgstr "Graphics API (restart the game)"
@@ -330,12 +474,6 @@ msgstr ""
 msgid "Actuellement : %s."
 msgstr "Currently: %s."
 
-msgid "Passer le lanceur"
-msgstr "Skip the launcher"
-
-msgid "(lance le jeu tout de suite ; Échap ouvre ce lanceur)"
-msgstr "(starts the game right away; Esc opens this launcher)"
-
 msgid "Double tampon"
 msgstr "Double buffer"
 
@@ -373,9 +511,6 @@ msgid ""
 msgstr ""
 "The native modes follow the window under Direct3D 12.\n"
 "2x to 4x enlarge the original resolution."
-
-msgid "Améliorations"
-msgstr "Enhancements"
 
 msgid "Compteurs au bord de l'écran (expérimental)"
 msgstr "Gauges at the screen edges (experimental)"
@@ -522,6 +657,15 @@ msgstr ""
 "For a display set to HDR in Windows (Hardware renderer). The game uses Direct3D 12 when the API is automatic.\n"
 "Applies at once; the game menu shows at the bottom right whether the picture is HDR10 or SDR."
 
+msgid "Intensité des couleurs RTX"
+msgstr ""
+
+msgid "Profondeur des noirs HDR10"
+msgstr ""
+
+msgid "En direct. 0 % retrouve les noirs d’origine. Maintenez F8 pour comparer en jeu."
+msgstr ""
+
 msgid "Personnalisé"
 msgstr "Custom"
 
@@ -544,6 +688,42 @@ msgid ""
 msgstr ""
 "Current allowance: %u. It follows widescreen and the draw distance.\n"
 "Resolution and supersampling do not change it."
+
+msgid "Course de nuit"
+msgstr "Night race"
+
+msgid "Courir de nuit"
+msgstr "Race at night"
+
+msgid "Le même interrupteur que « Ambiance » sur l'accueil. Pris en compte à la prochaine course."
+msgstr "The same switch as \"Mood\" on the home screen. Applied at the next race."
+
+msgid "Ce que la nuit change"
+msgstr "What night changes"
+
+msgid "La nuit a son propre rendu : Matériel Direct3D 12, résolution Natif direct, double tampon, lissage 120 images/s et décor en volume."
+msgstr "Night has its own rendering: Direct3D 12 hardware, Native direct resolution, double buffering, 120 fps smoothing and 3D scenery."
+
+msgid "Vos réglages de jour restent enregistrés : ils reviennent dès que vous repassez en Jour."
+msgstr "Your daytime settings stay saved: they come back as soon as you switch to Day."
+
+msgid "Rendu de nuit en cours ; réglages de jour gardés de côté."
+msgstr "Night rendering active; daytime settings kept aside."
+
+msgid "Lumière"
+msgstr "Light"
+
+msgid "Les mêmes boutons que sur l'accueil ; ils valent de jour comme de nuit."
+msgstr "The same buttons as on the home screen; they apply by day and by night."
+
+msgid "Ombres et lumière du ciel : version avec tracé de rayons seulement."
+msgstr "Shadows and sky light: ray-tracing build only."
+
+msgid "Deux pilotes sur le même ordinateur, chacun sur son écran et avec sa propre manette ou son volant. Il faut deux écrans branchés. Lancez-le avec le bouton « Deux joueurs · deux écrans » de l'accueil."
+msgstr "Two drivers on the same computer, each on their own screen with their own gamepad or wheel. Two screens must be connected. Start it with the \"Two players · two screens\" button on the home screen."
+
+msgid "Trois pilotes : à l'étude, pas encore possible."
+msgstr "Three drivers: being studied, not possible yet."
 
 msgid "Jeu en réseau (expérimental, réinitialiser)"
 msgstr "Link play (experimental, reset)"
@@ -577,33 +757,6 @@ msgstr ""
 "the other computer's address:15112. In test mode (F2) > GAME SYSTEM, set LINK ID\n"
 "(one MASTER, the others SLAVE) and a different CAR NUMBER on each. The 1994 game\n"
 "(revision A) supports link play."
-
-msgid "Maintenir le bouton Test"
-msgstr "Hold the Test button"
-
-msgid "Ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2."
-msgstr "Opens the test menu: coin settings, game type; without an F2 key."
-
-msgid "(ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2)"
-msgstr "(opens the test menu: coin settings, game type; without an F2 key)"
-
-msgid ""
-"Cochez, puis Démarrer ou Reprendre : une fois le jeu lancé, le bouton Test est maintenu\n"
-"3 secondes, ce qui ouvre le menu de test, puis la case se décoche toute seule.\n"
-"F2, ou tout bouton affecté à Test, fonctionne toujours."
-msgstr ""
-"Check, then Start or Resume: once the game runs, the Test button is held\n"
-"for 3 seconds, which opens the test menu, then the box unchecks itself.\n"
-"F2, or any button assigned to Test, still works."
-
-msgid "Réinitialiser"
-msgstr "Reset"
-
-msgid "Démarrer"
-msgstr "Start"
-
-msgid "Commandes"
-msgstr "Controls"
 
 msgid "Manette : %s"
 msgstr "Gamepad: %s"
@@ -754,9 +907,6 @@ msgstr "Esc cancels an assignment; Backspace clears a key."
 msgid "Remettre les réglages par défaut"
 msgstr "Reset the default settings"
 
-msgid "Son"
-msgstr "Sound"
-
 msgid "Volume"
 msgstr "Volume"
 
@@ -769,18 +919,6 @@ msgstr "Music"
 msgid "Effets"
 msgstr "Effects"
 
-msgid "Arcade"
-msgstr "Arcade"
-
-msgid "Saturn / Windows (CD)"
-msgstr "Saturn / Windows (CD)"
-
-msgid "Dreamcast"
-msgstr "Dreamcast"
-
-msgid "Version de la musique"
-msgstr "Music version"
-
 msgid ""
 "L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n"
 "100 %% et 100 %% : le mélange de la carte son de la borne."
@@ -788,11 +926,59 @@ msgstr ""
 "The balance between the music and everything else (engine, skids, impacts).\n"
 "100 %% and 100 %%: the cabinet sound board's mix."
 
+msgid "Arcade"
+msgstr "Arcade"
+
+msgid "La musique de la borne, jouée par sa carte son. Toujours disponible."
+msgstr "The cabinet's music, played by its sound board. Always available."
+
+msgid "Saturn / Windows (CD)"
+msgstr "Saturn / Windows (CD)"
+
+msgid "Les pistes du CD, en fichiers WAV que vous avez extraits de votre disque."
+msgstr "The CD's tracks, as WAV files you extracted from your own disc."
+
+msgid "Dreamcast"
+msgstr "Dreamcast"
+
+msgid "Les pistes de la version Dreamcast, en fichiers WAV extraits de votre disque."
+msgstr "The Dreamcast version's tracks, as WAV files extracted from your own disc."
+
+msgid "Dans la ROM"
+msgstr "In the ROM"
+
+msgid "3 pistes sur 3 trouvées"
+msgstr "3 of 3 tracks found"
+
+msgid "%d pistes sur 3 trouvées"
+msgstr "%d of 3 tracks found"
+
+msgid "Fichiers absents"
+msgstr "Files missing"
+
+msgid "Choisie"
+msgstr "Selected"
+
+msgid "Dossier des musiques (vide : musiques-locales, à côté du jeu)"
+msgstr "Music folder (empty: musiques-locales, next to the game)"
+
+msgid "Les fichiers restent sur ce PC : le jeu ne les copie ni ne les envoie. S'il manque une piste, la musique de la borne la remplace."
+msgstr "The files stay on this PC: the game neither copies nor sends them. A missing track is replaced by the cabinet's music."
+
+msgid "Moteur du son"
+msgstr "Sound engine"
+
 msgid "Son natif (expérimental, réinitialiser)"
 msgstr "Native sound (experimental, reset)"
 
 msgid "Séquenceur et mixeur natifs ; le son de référence reste disponible pour comparer."
 msgstr "Native sequencer and mixer; the reference sound stays available for comparison."
+
+msgid "Impossible de lancer la course."
+msgstr "Could not start the race."
+
+msgid "SÃ©lectionnez votre ROM et activez deux Ã©crans en bureau Ã©tendu."
+msgstr ""
 
 msgid " sur un écran à %.2f Hz"
 msgstr " on a %.2f Hz display"
@@ -815,65 +1001,267 @@ msgstr "locked, %.2f frames/s, one frame %s%s%s"
 msgid "VRR, 57,52 images/s, chacune tenue 17,38 ms%s"
 msgstr "VRR, 57.52 frames/s, each held 17.38 ms%s"
 
+msgid "Volant générique"
+msgstr ""
+
+msgid "Pédalier générique"
+msgstr ""
+
+msgid "Levier générique (H ou séquentiel)"
+msgstr ""
+
+msgid "Frein à main générique"
+msgstr ""
+
+msgid "Boîtier de boutons générique"
+msgstr ""
+
+msgid "Périphérique générique"
+msgstr ""
+
+msgid "volant (mode compatibilité)"
+msgstr ""
+
+msgid "volant à retour de force"
+msgstr ""
+
+msgid "base libre"
+msgstr ""
+
+msgid "Volant (base et jante)"
+msgstr ""
+
+msgid "Pédalier"
+msgstr ""
+
+msgid "Levier de vitesses"
+msgstr ""
+
+msgid "Frein à main"
+msgstr ""
+
+msgid "Boîtier de boutons"
+msgstr ""
+
+msgid "Périphérique"
+msgstr ""
+
+msgid "aucune fonction"
+msgstr ""
+
+msgid "Volant"
+msgstr ""
+
+msgid "Bouton %d"
+msgstr ""
+
+msgid "Volants, pédaliers et leviers : identifier, tester et affecter. Les affectations sont celles de la course."
+msgstr ""
+
+msgid "Périphériques connectés"
+msgstr ""
+
+msgid "Aucun. Branchez le volant, attendez quelques secondes ; sous Windows, vérifiez qu'il apparaît dans « Configurer les contrôleurs de jeu USB » (joy.cpl)."
+msgstr ""
+
+msgid "Choisissez un périphérique à gauche."
+msgstr ""
+
+msgid "USB %04x:%04x, %d boutons, %d axes, %d croix%s"
+msgstr ""
+
+msgid ", aussi vu comme manette"
+msgstr ""
+
+msgid "Modèle non reconnu%s : profil générique. Choisissez le modèle ci-dessous s'il figure dans la liste."
+msgstr ""
+
+msgid "La jante envoie ses boutons par la base : SDL ne dit pas quelle jante est montée."
+msgstr ""
+
+msgid "Automatique : "
+msgstr ""
+
+msgid "Modèle"
+msgstr ""
+
+msgid " (conflit)"
+msgstr ""
+
+msgid "Axe %d"
+msgstr ""
+
+msgid "Actuellement : %s"
+msgstr ""
+
+msgid "Aucune fonction"
+msgstr ""
+
+msgid "Aussi loin que voulu, puis relâchez... (Échap : annuler)"
+msgstr ""
+
+msgid "Bougez l'axe à fond puis relâchez (Échap : annuler)"
+msgstr ""
+
+msgid ""
+"Bouton %d%s : %s%s\n"
+msgstr ""
+
+msgid " (appuyé)"
+msgstr ""
+
+msgid "Hors dessin : boutons %d à %d. Appuyez pour les voir ici."
+msgstr ""
+
+msgid "Conflit : %s et %s sur la même commande (%s)."
+msgstr ""
+
+msgid "Braquage"
+msgstr ""
+
+msgid "Levier : %s   Grille en H : %s   Séquentiel : %s%s"
+msgstr ""
+
+msgid "affecté"
+msgstr ""
+
+msgid "non affecté"
+msgstr ""
+
+msgid " (non affecté)"
+msgstr ""
+
+msgid "Retour de force et vibrations"
+msgstr ""
+
+msgid "Avant un essai : mains hors du volant, rien autour. L'essai s'arrête seul à la fin."
+msgstr ""
+
+msgid "Intensité de l'essai"
+msgstr ""
+
+msgid "Forte intensité : une base directe peut tourner vivement."
+msgstr ""
+
+msgid "Effet envoyé au périphérique."
+msgstr ""
+
+msgid "Effet refusé : %s"
+msgstr ""
+
+msgid "Non exposé par ce périphérique ou son pilote."
+msgstr ""
+
+msgid "Tester le retour de force (impulsion vers la droite)"
+msgstr ""
+
+msgid "Vers la gauche"
+msgstr ""
+
+msgid "Force constante (1,5 s)"
+msgstr ""
+
+msgid "Ressort (2 s)"
+msgstr ""
+
+msgid "Friction (2 s)"
+msgstr ""
+
+msgid "Vibrations (0,5 s)"
+msgstr ""
+
+msgid "ARRÊT"
+msgstr ""
+
+msgid "Essai en cours..."
+msgstr ""
+
+msgid "Aucun essai en cours."
+msgstr ""
+
+msgid "Indisponible ici : %s."
+msgstr ""
+
+msgid "Pilote du retour de force : %s"
+msgstr ""
+
+msgid "Vibreurs de pédales et pédales actives : pilotés par le logiciel de leur fabricant, pas par SDL ; non pris en charge pour l'instant. Les pédales restent utilisables pour conduire."
+msgstr ""
+
+msgid "L'avez-vous senti tirer vers la droite ?"
+msgstr ""
+
+msgid "L'avez-vous senti tirer vers la gauche ?"
+msgstr ""
+
+msgid "Oui, dans ce sens"
+msgstr ""
+
+msgid "Sens correct : rien à changer."
+msgstr ""
+
+msgid "Non, dans l'autre sens"
+msgstr ""
+
+msgid "« Inverser la force » a été changé ; refaites l'essai pour vérifier."
+msgstr ""
+
+msgid "Rien senti"
+msgstr ""
+
+msgid "Rien senti : augmentez un peu l'intensité, vérifiez le logiciel du fabricant (force globale, mode PC) et que le jeu est autorisé à piloter le volant."
+msgstr ""
+
+msgid "Senti"
+msgstr ""
+
+msgid "Effet senti."
+msgstr ""
+
+msgid "Rien senti : cet effet n'est peut-être pas rendu par ce pilote."
+msgstr ""
+
+msgid "En course : retour de force %d %%%s."
+msgstr ""
+
+msgid ", force inversée"
+msgstr ""
+
+msgid "Journal des commandes (diagnostic)"
+msgstr ""
+
+msgid "Écrit dans daytona.log chaque appui et relâchement, les affectations relues et les actions reçues en course. Utile pour un signalement."
+msgstr ""
+
 # Plus utilisés (no longer used):
-msgid "Rechercher les mises à jour"
-msgstr "Check for updates"
+#~ msgid "Réseau"
+#~ msgid "Nightona : mode nuit (au redémarrage)"
+#~ msgid "Préréglage : rendu matériel natif direct, décor en volume et lissage. G-SYNC et FreeSync sont facultatifs."
+#~ msgid "Sélectionnez votre ROM et activez deux écrans en bureau étendu."
 
-msgid "Nightona : mode nuit (au redémarrage)"
-msgstr "Nightona: night mode (restart required)"
+msgid "Joueurs sur ce PC"
+msgstr "Players on this PC"
 
-msgid "Préréglage : rendu matériel natif direct, décor en volume et lissage. G-SYNC et FreeSync sont facultatifs."
-msgstr "Preset: Native Direct hardware rendering, 3D scenery and smoothing. G-SYNC and FreeSync are optional."
+msgid "1 joueur (solo)"
+msgstr "1 player (solo)"
 
-msgid "Deux joueurs · deux écrans"
-msgstr "Two players · two screens"
+msgid "2 joueurs en local"
+msgstr "2 local players"
 
-msgid "Expérimental : Beginner, un écran par joueur. J1 : volant ou clavier. J2 : manette Xbox."
-msgstr "Experimental: Beginner, one screen per player. P1: wheel or keyboard. P2: Xbox controller."
+msgid "3 joueurs en local (expérimental)"
+msgstr "3 local players (experimental)"
 
-msgid "Sélectionnez votre ROM et activez deux écrans en bureau étendu."
-msgstr "Select your ROM and enable two screens in extended desktop mode."
+msgid "Joueur 3"
+msgstr "Player 3"
 
-msgid "Impossible de lancer la recherche de mises à jour."
-msgstr "Could not start the update check."
+msgid "Préparation de la course à trois…"
+msgstr "Preparing the three-player race…"
 
-#~ msgid "Affichage HDR10 (redémarrer le jeu)"
-#~ msgid ""
-#~ "Pour un écran réglé en HDR dans Windows (rendu Matériel, Direct3D 12).\n"
-#~ "Le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."
+msgid "Vérifiez la ROM et les écrans du multijoueur local."
+msgstr "Check the ROM and the local multiplayer display setup."
 
-msgid "Ambiance de la course"
-msgstr "Race lighting"
+msgid "Sur l'accueil, choisissez deux ou trois joueurs puis Jouer. Course sur Beginner, de jour. J1 utilise le clavier ou un volant. J2 et J3 ont chacun une manette."
+msgstr "Select two or three players on the home screen, then Play. Race on Beginner in daylight. P1 uses the keyboard or a wheel. P2 and P3 each use a gamepad."
 
-msgid "Jour"
-msgstr "Day"
-
-msgid "Nuit"
-msgstr "Night"
-
-msgid "Impossible de lancer la course."
-msgstr "Could not start the race."
-
-msgid "Joueur 1"
-msgstr "Player 1"
-
-msgid "Joueur 2"
-msgstr "Player 2"
-
-msgid "Préparation de la course à deux…"
-msgstr "Starting the two-player race…"
-
-msgid "Quitter la course à deux"
-msgstr "Quit two-player race"
-
-msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
-msgstr "TWO PLAYERS   /   TWO SCREENS"
-
-msgid "Musique de course"
-msgstr "Race music"
-
-msgid "Musique du circuit"
-msgstr "Course soundtrack"
-
-msgid "Créations Retro Upgrade Atelier"
-msgstr "Retro Upgrade Atelier originals"
+msgid "Multijoueur local"
+msgstr "Local multiplayer"

@@ -72,7 +72,7 @@ struct Screen {
     }
     const char *focus() const {
         auto *home = ImGui::FindWindowByName("Daytona accueil");
-        if (home) for (auto label : {"Jouer", "Reprendre", "Retour", "Automatique", "Manuelle", "01", "02", "03",
+        if (home) for (auto label : {"Jouer", "Reprendre", "Retour", "##gearbox", "01", "02", "03",
                                      "Réglages", "Quitter", "Nouvelle course"})
             if (home->GetID(label) == ImGui::GetCurrentContext()->NavId) return label;
         return "(none)";
@@ -103,11 +103,10 @@ int main() try {
         };
         auto confirm = [&]() { return screen.press(SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_SOUTH); };
         require(std::string_view(screen.focus()) == "Jouer", "home default action is not Play");
-        for (int i = 0; i < 4 && std::string_view(screen.focus()) != "Automatique" &&
-             std::string_view(screen.focus()) != "Manuelle"; ++i)
+        // the gearbox is one switch now: focus it, a press turns Automatic into Manual
+        for (int i = 0; i < 4 && std::string_view(screen.focus()) != "##gearbox"; ++i)
             expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
-        if (std::string_view(screen.focus()) == "Automatique") expect_move(SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
-        require(std::string_view(screen.focus()) == "Manuelle", "cannot focus Manual");
+        require(std::string_view(screen.focus()) == "##gearbox", "cannot focus the gearbox switch");
         require(confirm() == app::HomeMenu::Stay && screen.menu.request().transmission == rt::RaceTransmission::Manual,
                 "Manual choice not applied");
         for (int i = 0; i < 4 && std::string_view(screen.focus()) != "Jouer"; ++i)

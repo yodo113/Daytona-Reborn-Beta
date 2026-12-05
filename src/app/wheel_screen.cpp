@@ -64,10 +64,10 @@ std::string action_list(const std::vector<int> &acts) {
     return s.empty() ? std::string(TX("aucune fonction")) : s;
 }
 
-void gauge(const char *label, float v, bool centred) {
+void gauge(const char *label, float v, bool centred, float k) {
     char text[32];
     std::snprintf(text, sizeof text, centred ? "%+.2f" : "%.0f %%", centred ? v : v * 100.f);
-    ImGui::ProgressBar(centred ? 0.5f + 0.5f * std::clamp(v, -1.f, 1.f) : std::clamp(v, 0.f, 1.f), ImVec2(220, 0), text);
+    ImGui::ProgressBar(centred ? 0.5f + 0.5f * std::clamp(v, -1.f, 1.f) : std::clamp(v, 0.f, 1.f), ImVec2(220 * k, 0), text);
     ImGui::SameLine();
     ImGui::TextUnformatted(label);
 }
@@ -179,21 +179,26 @@ bool WheelScreen::handle_event(const SDL_Event &e, Config &cfg, const Devices &)
     return used;
 }
 
-WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices) {
+WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool embedded) {
     Controls &c = cfg.controls;
     haptic_.update();
     Result result = Stay;
-    const auto *view = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(view->Pos);
-    ImGui::SetNextWindowSize(view->Size);
-    ImGui::Begin(TX("Volants"), nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-    if (ImGui::Button(TX("Retour"), ImVec2(140, 36))) result = Back;
-    ImGui::SameLine();
+    // Embedded in the settings' Wheels page: their window, their large text;
+    // the sizes follow it (k is 1 at the 13 px text of the screen alone).
+    const float k = embedded ? std::max(1.f, ImGui::GetFontSize() / 15.f) : 1.f, z = k;
+    if (!embedded) {
+        const auto *view = ImGui::GetMainViewport();
+        ImGui::SetNextWindowPos(view->Pos);
+        ImGui::SetNextWindowSize(view->Size);
+        ImGui::Begin(TX("Volants"), nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+        if (ImGui::Button(TX("Retour"), ImVec2(140, 36))) result = Back;
+        ImGui::SameLine();
+    }
     ImGui::TextWrapped("%s", TX("Volants, pédaliers et leviers : identifier, tester et affecter. Les affectations sont celles de la course."));
 
     // The devices: SDL's list (a gamepad is also a joystick).
     if (!joystick(devices, selected_)) selected_ = devices.joys.empty() ? 0 : SDL_GetJoystickID(devices.joys.front());
-    ImGui::BeginChild("devices", ImVec2(330, 0), ImGuiChildFlags_Borders);
+    ImGui::BeginChild("devices", ImVec2((embedded ? 420 : 330) * k, embedded ? ImGui::GetContentRegionAvail().y : 0), ImGuiChildFlags_Borders);
     ImGui::TextUnformatted(TX("Périphériques connectés"));
     ImGui::Separator();
     if (devices.joys.empty()) ImGui::TextWrapped("%s", TX("Aucun. Branchez le volant, attendez quelques secondes ; sous Windows, vérifiez qu'il apparaît dans « Configurer les contrôleurs de jeu USB » (joy.cpl)."));
@@ -215,12 +220,12 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices) {
     ImGui::EndChild();
     ImGui::SameLine();
 
-    ImGui::BeginChild("detail", ImVec2(0, 0));
+    ImGui::BeginChild("detail", ImVec2(0, embedded ? ImGui::GetContentRegionAvail().y : 0));
     SDL_Joystick *j = joystick(devices, selected_);
     if (!j) {
         ImGui::TextUnformatted(TX("Choisissez un périphérique à gauche."));
         ImGui::EndChild();
-        ImGui::End();
+        if (!embedded) ImGui::End();
         return result;
     }
     const std::string guid = joystick_guid(j);
@@ -240,7 +245,7 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices) {
                                      *wheels::brand_of_vendor(vid) ? (std::string(" (") + wheels::brand_of_vendor(vid) + ")").c_str() : "").c_str());
     if (model.role == wheels::Role::Base)
         ImGui::TextDisabled("%s", TX("La jante envoie ses boutons par la base : SDL ne dit pas quelle jante est montée."));
-    ImGui::SetNextItemWidth(380);
+    ImGui::SetNextItemWidth(380 * k);
     const std::string current = chosen.empty() ? std::string(TX("Automatique : ")) + (*auto_model.brand ? std::string(auto_model.brand) + " " : "") + i18n::tx(auto_model.name)
                                                : (*model.brand ? std::string(model.brand) + " " : "") + i18n::tx(model.name);
     if (ImGui::BeginCombo(TX("Modèle"), current.c_str())) {
@@ -256,18 +261,20 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices) {
 
     // The diagram. Each button, hat direction and axis lights up when used;
     // a click shows what it gives and changes it.
-    const float W = 560, H = 330;
+    const float W = 560 * z, H = 330 * z;
     const ImVec2 o = ImGui::GetCursorScreenPos();
     ImGui::InvisibleButton("diagram", ImVec2(W, H));
     ImDrawList *dl = ImGui::GetWindowDrawList();
     const ImU32 line = IM_COL32(150, 190, 210, 255), dim = IM_COL32(40, 70, 90, 255), lit = IM_COL32(120, 250, 200, 255);
     const ImU32 bound = IM_COL32(255, 200, 100, 255), clash = IM_COL32(255, 80, 80, 255), text = IM_COL32(230, 245, 255, 255);
-    dl->AddRect(o, ImVec2(o.x + W, o.y + H), dim, 6.f);
+    dl->AddRect(o, ImVec2(o.x + W, o.y + H), dim, 6.f * z);
     int drawn_buttons = 0;
+    ImGui::PushFont(nullptr, 13.f * z); // the numbers in the circles
     auto slot = [&](ImVec2 p, float r, int kind, int index, int mask, bool on, const char *label) {
+        r *= z;
         const std::vector<int> acts = actions_for(c, j, kind, index, mask);
         dl->AddCircleFilled(p, r, on ? lit : dim);
-        dl->AddCircle(p, r, conflicting(c, acts) ? clash : acts.empty() ? line : bound, 0, acts.empty() ? 1.f : 2.5f);
+        dl->AddCircle(p, r, conflicting(c, acts) ? clash : acts.empty() ? line : bound, 0, acts.empty() ? 1.f : 2.5f * z);
         const ImVec2 ts = ImGui::CalcTextSize(label);
         dl->AddText(ImVec2(p.x - ts.x / 2, p.y - ts.y / 2), on ? IM_COL32(0, 30, 30, 255) : text, label);
         if (ImGui::IsMouseHoveringRect(ImVec2(p.x - r, p.y - r), ImVec2(p.x + r, p.y + r))) {
@@ -287,20 +294,21 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices) {
     auto hat_slots = [&](ImVec2 p, int h) {
         const Uint8 v = SDL_GetJoystickHat(j, h);
         const int dirs[4] = {SDL_HAT_UP, SDL_HAT_RIGHT, SDL_HAT_DOWN, SDL_HAT_LEFT};
-        const ImVec2 at[4] = {{0, -18}, {18, 0}, {0, 18}, {-18, 0}};
+        const ImVec2 at[4] = {{0, -18 * z}, {18 * z, 0}, {0, 18 * z}, {-18 * z, 0}};
         const char *names[4] = {"^", ">", "v", "<"};
         for (int k = 0; k < 4; k++) slot(ImVec2(p.x + at[k].x, p.y + at[k].y), 8, InHat, h, dirs[k], (v & dirs[k]) != 0, names[k]);
     };
     auto axis_bar = [&](ImVec2 p, float w, float h, int a, bool vertical) {
+        w *= z, h *= z;
         const float v = (SDL_GetJoystickAxis(j, a) + 32768.f) / 65535.f;
         const std::vector<int> acts = actions_for(c, j, InAxis, a, 0);
         dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), dim, 3.f);
         if (vertical) dl->AddRectFilled(ImVec2(p.x, p.y + h * (1 - v)), ImVec2(p.x + w, p.y + h), lit, 3.f);
         else dl->AddRectFilled(p, ImVec2(p.x + w * v, p.y + h), lit, 3.f);
-        dl->AddRect(p, ImVec2(p.x + w, p.y + h), conflicting(c, acts) ? clash : acts.empty() ? line : bound, 3.f, 0, acts.empty() ? 1.f : 2.5f);
+        dl->AddRect(p, ImVec2(p.x + w, p.y + h), conflicting(c, acts) ? clash : acts.empty() ? line : bound, 3.f, 0, acts.empty() ? 1.f : 2.5f * z);
         char label[16];
         std::snprintf(label, sizeof label, TX("Axe %d"), a + 1);
-        dl->AddText(ImVec2(p.x, p.y + h + 2), text, label);
+        dl->AddText(ImVec2(p.x, p.y + h + 2 * z), text, label);
         if (ImGui::IsMouseHoveringRect(p, ImVec2(p.x + w, p.y + h))) {
             ImGui::SetTooltip("%s", (std::string(label) + " : " + action_list(acts)).c_str());
             if (ImGui::IsMouseClicked(0)) {
@@ -317,52 +325,53 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices) {
         for (int a : {SteerRight, SteerLeft})
             if (c.bind[a].joy.kind == JoyInput::Axis && on_device(c.bind[a].joy, j)) steer_axis = c.bind[a].joy.index;
         const float turn = na > steer_axis ? SDL_GetJoystickAxis(j, steer_axis) / 32768.f : 0.f;
-        const float R = 135, angle = turn * 2.4f; // drawn turn, not the real lock
-        dl->AddCircle(centre, R, line, 64, 9.f);
-        dl->AddCircleFilled(centre, 34, dim);
+        const float R = 135 * z, angle = turn * 2.4f; // drawn turn, not the real lock
+        dl->AddCircle(centre, R, line, 64, 9.f * z);
+        dl->AddCircleFilled(centre, 34 * z, dim);
         for (float spoke : {-1.5708f, 0.5236f, 2.618f}) {
             const float s = spoke + angle;
-            dl->AddLine(ImVec2(centre.x + 34 * std::cos(s), centre.y + 34 * std::sin(s)),
-                        ImVec2(centre.x + (R - 5) * std::cos(s), centre.y + (R - 5) * std::sin(s)), line, 6.f);
+            dl->AddLine(ImVec2(centre.x + 34 * z * std::cos(s), centre.y + 34 * z * std::sin(s)),
+                        ImVec2(centre.x + (R - 5 * z) * std::cos(s), centre.y + (R - 5 * z) * std::sin(s)), line, 6.f * z);
         }
-        dl->AddCircleFilled(ImVec2(centre.x + R * std::sin(angle), centre.y - R * std::cos(angle)), 7, bound); // top mark
+        dl->AddCircleFilled(ImVec2(centre.x + R * std::sin(angle), centre.y - R * std::cos(angle)), 7 * z, bound); // top mark
         // Buttons in two arcs on the face, then the hats under the hub.
         const int face = std::min(nb, 24);
         for (int b = 0; b < face; b++) {
             const int side = b % 2, row = b / 2;
             const float a = (side ? -0.95f : 0.95f + 3.1416f) + (side ? 1 : -1) * row * 0.17f;
-            button_slot(ImVec2(centre.x + 85 * std::cos(a), centre.y + 85 * std::sin(a)), 11, b);
+            button_slot(ImVec2(centre.x + 85 * z * std::cos(a), centre.y + 85 * z * std::sin(a)), 11, b);
         }
-        for (int h = 0; h < std::min(nh, 2); h++) hat_slots(ImVec2(centre.x - 25 + h * 50, centre.y + 58), h);
-        for (int a = 0; a < std::min(na, 6); a++) axis_bar(ImVec2(o.x + W * 0.74f, o.y + 20 + a * 50), 130, 16, a, false);
+        for (int h = 0; h < std::min(nh, 2); h++) hat_slots(ImVec2(centre.x + (-25 + h * 50) * z, centre.y + 58 * z), h);
+        for (int a = 0; a < std::min(na, 6); a++) axis_bar(ImVec2(o.x + W * 0.74f, o.y + (20 + a * 50) * z), 130, 16, a, false);
         break;
     }
     case wheels::Role::Pedals:
     case wheels::Role::Handbrake:
-        for (int a = 0; a < std::min(na, 4); a++) axis_bar(ImVec2(o.x + 40 + a * 110, o.y + 40), 60, 220, a, true);
-        for (int b = 0; b < std::min(nb, 12); b++) button_slot(ImVec2(o.x + W - 60 - (b % 2) * 32, o.y + 40 + (b / 2) * 32), 12, b);
+        for (int a = 0; a < std::min(na, 4); a++) axis_bar(ImVec2(o.x + (40 + a * 110) * z, o.y + 40 * z), 60, 220, a, true);
+        for (int b = 0; b < std::min(nb, 12); b++) button_slot(ImVec2(o.x + W - (60 + (b % 2) * 32) * z, o.y + (40 + (b / 2) * 32) * z), 12, b);
         break;
     case wheels::Role::Shifter: {
         // H grid: the buttons in their usual order (1, 2 on the first gate...),
         // reverse last; a sequential lever uses the first two (up, down).
-        const ImVec2 g(o.x + 60, o.y + 50);
+        const ImVec2 g(o.x + 60 * z, o.y + 50 * z);
         if (nb >= 6) {
-            for (int gate = 0; gate < 4; gate++) dl->AddLine(ImVec2(g.x + gate * 90, g.y), ImVec2(g.x + gate * 90, g.y + 200), line, 4.f);
-            dl->AddLine(ImVec2(g.x, g.y + 100), ImVec2(g.x + 270, g.y + 100), line, 4.f);
-            for (int b = 0; b < std::min(nb, 8); b++) button_slot(ImVec2(g.x + (b / 2) * 90, g.y + (b % 2) * 200), 16, b);
+            for (int gate = 0; gate < 4; gate++) dl->AddLine(ImVec2(g.x + gate * 90 * z, g.y), ImVec2(g.x + gate * 90 * z, g.y + 200 * z), line, 4.f * z);
+            dl->AddLine(ImVec2(g.x, g.y + 100 * z), ImVec2(g.x + 270 * z, g.y + 100 * z), line, 4.f * z);
+            for (int b = 0; b < std::min(nb, 8); b++) button_slot(ImVec2(g.x + (b / 2) * 90 * z, g.y + (b % 2) * 200 * z), 16, b);
         } else {
-            dl->AddLine(ImVec2(g.x + 60, g.y), ImVec2(g.x + 60, g.y + 200), line, 4.f);
-            for (int b = 0; b < nb; b++) button_slot(ImVec2(g.x + 60 + (b / 2) * 60, g.y + (b % 2) * 200), 16, b);
+            dl->AddLine(ImVec2(g.x + 60 * z, g.y), ImVec2(g.x + 60 * z, g.y + 200 * z), line, 4.f * z);
+            for (int b = 0; b < nb; b++) button_slot(ImVec2(g.x + (60 + (b / 2) * 60) * z, g.y + (b % 2) * 200 * z), 16, b);
         }
-        for (int a = 0; a < std::min(na, 3); a++) axis_bar(ImVec2(o.x + W * 0.70f, o.y + 30 + a * 60), 140, 16, a, false);
+        for (int a = 0; a < std::min(na, 3); a++) axis_bar(ImVec2(o.x + W * 0.70f, o.y + (30 + a * 60) * z), 140, 16, a, false);
         break;
     }
     default: // buttons in a grid, hats, axes
-        for (int b = 0; b < std::min(nb, 32); b++) button_slot(ImVec2(o.x + 30 + (b % 8) * 38, o.y + 30 + (b / 8) * 38), 14, b);
-        for (int h = 0; h < std::min(nh, 2); h++) hat_slots(ImVec2(o.x + 60 + h * 80, o.y + 220), h);
-        for (int a = 0; a < std::min(na, 6); a++) axis_bar(ImVec2(o.x + W * 0.62f, o.y + 20 + a * 50), 180, 16, a, false);
+        for (int b = 0; b < std::min(nb, 32); b++) button_slot(ImVec2(o.x + (30 + (b % 8) * 38) * z, o.y + (30 + (b / 8) * 38) * z), 14, b);
+        for (int h = 0; h < std::min(nh, 2); h++) hat_slots(ImVec2(o.x + (60 + h * 80) * z, o.y + 220 * z), h);
+        for (int a = 0; a < std::min(na, 6); a++) axis_bar(ImVec2(o.x + W * 0.62f, o.y + (20 + a * 50) * z), 180, 16, a, false);
         break;
     }
+    ImGui::PopFont();
 
     // The clicked input: what it gives, and a new function for it.
     if (ImGui::BeginPopup("assign")) {
@@ -416,9 +425,9 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices) {
     ImGui::Spacing();
     const bool *keys = SDL_GetKeyboardState(nullptr);
     const float steer = c.value(SteerRight, keys, devices) - c.value(SteerLeft, keys, devices);
-    gauge(TX("Braquage"), c.steer_invert ? -steer : steer, true);
-    gauge(TX("Accélérateur"), c.value(Accelerate, keys, devices), false);
-    gauge(TX("Frein"), c.value(Brake, keys, devices), false);
+    gauge(TX("Braquage"), c.steer_invert ? -steer : steer, true, k);
+    gauge(TX("Accélérateur"), c.value(Accelerate, keys, devices), false, k);
+    gauge(TX("Frein"), c.value(Brake, keys, devices), false, k);
     {
         int gear = 0;
         for (int g = 0; g < 4; g++)
@@ -444,7 +453,7 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices) {
     ImGui::TextUnformatted(TX("Retour de force et vibrations"));
     if (!caps_.why.empty()) ImGui::TextWrapped("%s", caps_.why.c_str());
     ImGui::TextWrapped("%s", TX("Avant un essai : mains hors du volant, rien autour. L'essai s'arrête seul à la fin."));
-    ImGui::SetNextItemWidth(220);
+    ImGui::SetNextItemWidth(220 * k);
     ImGui::SliderInt(TX("Intensité de l'essai"), &strength_, 5, 100, "%d%%");
     if (strength_ > 50) ImGui::TextColored(ImVec4(1, 0.6f, 0.3f, 1), "%s", TX("Forte intensité : une base directe peut tourner vivement."));
     auto test = [&](HapticTest::Effect e, int direction, int ms, const char *label) {
@@ -470,7 +479,7 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices) {
     test(HapticTest::Friction, 1, 2000, TX("Friction (2 s)"));
     ImGui::SameLine();
     test(HapticTest::Rumble, 1, 500, TX("Vibrations (0,5 s)"));
-    if (ImGui::Button(TX("ARRÊT"), ImVec2(160, 34))) haptic_.stop();
+    if (ImGui::Button(TX("ARRÊT"), ImVec2(160 * k, 34 * k))) haptic_.stop();
     ImGui::SameLine();
     ImGui::TextUnformatted(haptic_.running() ? TX("Essai en cours...") : TX("Aucun essai en cours."));
     {
@@ -516,7 +525,7 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices) {
     ImGui::SetItemTooltip("%s", TX("Écrit dans daytona.log chaque appui et relâchement, les affectations relues et les "
                                    "actions reçues en course. Utile pour un signalement."));
     ImGui::EndChild();
-    ImGui::End();
+    if (!embedded) ImGui::End();
     return result;
 }
 

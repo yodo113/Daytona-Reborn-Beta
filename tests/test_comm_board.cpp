@@ -99,6 +99,28 @@ int main() {
     for (int frame = 0; frame < 3; frame++) a.vblank();
     check(a.link() == rt::CommBoard::Link::Lost && ram_a[0] == 0xff, "a closed line loses the link");
 
+    {
+        Wire ab, bc, ca;
+        Loop cable_a(ca, ab, 311), cable_b(ab, bc, 277), cable_c(bc, ca, 333);
+        std::vector<uint8_t> ra(0x4000), rb(0x4000), rc(0x4000);
+        rt::CommBoard a3(ra.data()), b3(rb.data()), c3(rc.data());
+        a3.set_transport(&cable_a);
+        b3.set_transport(&cable_b);
+        c3.set_transport(&cable_c);
+        a3.fg_w(1);
+        b3.fg_w(0);
+        c3.fg_w(0);
+        for (auto *board : {&a3, &b3, &c3}) board->cn_w(1);
+        for (int frame = 0; frame < 300; ++frame) {
+            for (auto *board : {&a3, &b3, &c3}) board->vblank();
+            if (a3.count() == 3 && b3.count() == 3 && c3.count() == 3) break;
+        }
+        check(a3.count() == 3 && b3.count() == 3 && c3.count() == 3, "three cabinets joined");
+        check(a3.id() == 1 && b3.id() == 3 && c3.id() == 2, "three-cabinet ring order");
+        ca.closed = true;
+        for (int frame = 0; frame < 12; ++frame) a3.vblank();
+        check(a3.link() == rt::CommBoard::Link::Lost, "master detects disconnected third cabinet");
+    }
     if (failures) return 1;
     std::printf("test_comm_board: ok\n");
     return 0;

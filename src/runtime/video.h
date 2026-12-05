@@ -13,6 +13,7 @@
 #pragma once
 
 #include "runtime/raster.h"
+#include "runtime/hud_layout.h"
 #include "runtime/video_profile.h"
 
 #include <algorithm>
@@ -59,6 +60,18 @@ public:
     bool stretch_backdrop() const { return stretch_backdrop_; }
     // With widescreen: the race HUD's side groups (lap times; position,
     // condition panel, course map) at the screen edges instead of 4:3 centred.
+    void set_hud_layout(const HudLayout &layout, bool racing) {
+        if (layout == layout_ && race_layout_active_ == racing) return;
+        race_layout_active_ = racing;
+        layout_ = layout;
+        if (!racing && !hud_edges_) hud_on_ = false;
+        set_raster_hud_moves();
+        gpu_front_margin_ = -1;
+        render_done_ = false;
+    }
+    HudPoint map_offset() const {
+        return hud_on_ && layout_.custom() ? layout_.offset(HudLayout::Map, margin_, hud_edges_) : HudPoint{0,0};
+    }
     void set_hud_edges(bool on) {
         if (on == hud_edges_) return;
         hud_edges_ = on;
@@ -82,7 +95,7 @@ public:
     }
     // External 3D with widescreen and the HUD at the edges: how far the
     // condition panel's overlay polygons move (0 = not at all), and which.
-    int gpu_hud_shift() const { return external_3d_ && hud_on_ ? margin_ : 0; }
+    int gpu_hud_shift() const { return external_3d_ && hud_on_ && hud_edges_ ? margin_ : 0; }
     // Desktop hardware renderer, as of the last screen_update: tile RAM words
     // kGpuTileFirst.. (line scroll tables, scroll registers, window masks) and
     // the tilemaps' pens; the widescreen margin and how to fill it; whether the
@@ -331,12 +344,15 @@ private:
     std::vector<std::vector<uint16_t>> skies_;
     int sky_match_ = -1, sky_origin_ = 0;
     bool sky_env_read_ = false; // M2_SKY_PANORAMAS=DIR, read on the first update
+    HudLayout layout_;
+    bool race_layout_active_ = false;
     bool hud_edges_ = false;
     bool hud_on_ = false;                      // the rasterizer is moving the HUD overlay polygons
     void set_raster_hud_moves();
     // Scratch for copy_front_hud_to_edges (kept to avoid per-frame allocation).
     std::vector<uint8_t> hud_mask_, hud_tmp_;
-    std::vector<int32_t> hud_label_, hud_move_;
+    std::vector<int32_t> hud_label_;
+    std::vector<HudPoint> hud_move_;
     std::vector<std::array<int, 4>> hud_box_;
     std::vector<uint32_t> hud_stack_;
     void copy_front_hud_to_edges(std::vector<uint32_t> &out); // width() wide

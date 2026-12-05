@@ -40,19 +40,22 @@ struct LocalPair {
     input_ns = board_ns = 0;
     prev_end = end;
   }
-  int seat = 0;
+  int seat = 0, seats = 2;
+  SDL_JoystickID selected_pad = 0;
   bool test = false;
   bool raced = false;
   SDL_Window *window = nullptr;
   bool keyboard_focused = false;
   unsigned raceTicks = 0;
   rt::PcSolo menu{rt::RaceCourse::Beginner};
-  SDL_Joystick *wheel = nullptr, *pad = nullptr;
+  SDL_Joystick *wheel = nullptr, *pad = nullptr, *pad3 = nullptr;
   FILE *trace = nullptr;
   LocalPair() {
 #ifdef _WIN32
     const char *s = std::getenv("DAYTONA_LOCAL_SEAT");
-    if (s && (std::string(s) == "1" || std::string(s) == "2"))
+    if (const char *n = std::getenv("DAYTONA_LOCAL_PLAYERS"))
+      seats = std::string(n) == "3" ? 3 : 2;
+    if (s && s[0] >= '1' && s[0] < '1' + seats && s[1] == 0)
       seat = *s - '0';
     test = seat && std::getenv("DAYTONA_LOCAL_TEST");
     if (seat)
@@ -70,14 +73,22 @@ struct LocalPair {
     window = win;
     int n = 0;
     auto list = SDL_GetDisplays(&n);
-    if (!list || n < 2) {
+    if (!list || n < 1) {
       SDL_free(list);
       return;
     }
     if (list && n) {
-      auto id = list[seat == 2 && n > 1 ? 1 : 0];
+      auto id = list[n >= seats ? seat - 1 : 0];
       SDL_Rect area{};
       if (SDL_GetDisplayBounds(id, &area)) {
+        if (n < seats) {
+          const int slot = area.w / seats;
+          const int height = std::min(area.h, slot * 9 / 16);
+          area.x += slot * (seat - 1);
+          area.y += (area.h - height) / 2;
+          area.w = slot;
+          area.h = height;
+        }
         SDL_SetWindowPosition(win, area.x, area.y);
         SDL_SetWindowSize(win, area.w, area.h);
         SDL_SyncWindow(win);
@@ -87,8 +98,8 @@ struct LocalPair {
                      SDL_GetDisplayName(id), area.w, area.h);
     }
     SDL_free(list);
-    SDL_SetWindowTitle(win,
-                       seat == 1 ? "Daytona - Joueur 1" : "Daytona - Joueur 2");
+    const std::string title = "Daytona - Joueur " + std::to_string(seat);
+    SDL_SetWindowTitle(win, title.c_str());
   }
   static SDL_Joystick *device(SDL_JoystickType type, int axes, int buttons,
                               const char *name) {
@@ -107,7 +118,10 @@ struct LocalPair {
     wheel = device(SDL_JOYSTICK_TYPE_WHEEL, 3, 4, "Daytona test wheel");
     pad = device(SDL_JOYSTICK_TYPE_GAMEPAD, SDL_GAMEPAD_AXIS_COUNT,
                  SDL_GAMEPAD_BUTTON_COUNT, "Daytona test pad");
-    if (!wheel || !pad)
+    if (seats == 3)
+      pad3 = device(SDL_JOYSTICK_TYPE_GAMEPAD, SDL_GAMEPAD_AXIS_COUNT,
+                    SDL_GAMEPAD_BUTTON_COUNT, "Daytona test pad 3");
+    if (!wheel || !pad || (seats == 3 && !pad3))
       throw std::runtime_error("Local controls unavailable");
     for (auto a :
          {app::SteerLeft, app::SteerRight, app::Accelerate, app::Brake}) {
@@ -141,6 +155,11 @@ struct LocalPair {
       SDL_SetJoystickVirtualAxis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, -32768);
       SDL_SetJoystickVirtualAxis(pad, SDL_GAMEPAD_AXIS_LEFTX,
                                  age % 620 < 30 ? 9000 : 0);
+      if (pad3) {
+        SDL_SetJoystickVirtualAxis(pad3, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, age > 430 ? 22000 : -32768);
+        SDL_SetJoystickVirtualAxis(pad3, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, -32768);
+        SDL_SetJoystickVirtualAxis(pad3, SDL_GAMEPAD_AXIS_LEFTX, age % 540 < 36 ? -11000 : 0);
+      }
       SDL_UpdateJoysticks();
     }
     app::Devices own;
@@ -152,6 +171,24 @@ struct LocalPair {
         if ((wheel_type || !SDL_IsGamepad(id)) && (!test || j == wheel))
           own.joys.push_back(j);
       }
+    } else if (seats == 3) {
+      std::vector<SDL_Gamepad *> candidates;
+      for (auto p : devices.pads) {
+        auto *joy = SDL_GetGamepadJoystick(p);
+        if (SDL_GetJoystickType(joy) != SDL_JOYSTICK_TYPE_WHEEL &&
+            (!test || joy == pad || joy == pad3))
+          candidates.push_back(p);
+      }
+      if (!selected_pad && candidates.size() >= 2) {
+        std::sort(candidates.begin(), candidates.end(), [](auto *a, auto *b) {
+          const char *pa = SDL_GetGamepadPath(a), *pb = SDL_GetGamepadPath(b);
+          int order = std::strcmp(pa ? pa : "", pb ? pb : "");
+          return order ? order < 0 : SDL_GetGamepadID(a) < SDL_GetGamepadID(b);
+        });
+        selected_pad = SDL_GetGamepadID(candidates[seat - 2]);
+      }
+      for (auto p : candidates)
+        if (SDL_GetGamepadID(p) == selected_pad) own.add_pad(p);
     } else {
       for (auto p : devices.pads) {
         const auto id = SDL_GetGamepadID(p);

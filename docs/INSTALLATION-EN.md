@@ -1,6 +1,8 @@
-# Daytona Reborn 0.16.1 beta for Windows
+# Daytona Reborn 0.16.2 beta for Windows
 
-Close the game. On the [0.16.1 release page](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.16.1-beta), choose **Update** if you already have 0.15 or 0.16. It locates your ROM or asks for the game folder, builds the new version and creates the **Daytona Reborn 0.16.1** shortcut. Both versions use your player profile, including controller bindings, saves, language and settings. Choose **Setup** for a first installation.
+Close the game. On the [0.16.2 release page](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.16.2-beta), choose **Update** if you already have 0.15, 0.16 or 0.16.1. It locates your ROM or asks for the game folder, builds the new version and creates the **Daytona Reborn 0.16.2** shortcut. Both versions use your player profile, including controller bindings, saves, language and settings. Choose **Setup** for a first installation.
+
+[New features and local multiplayer](PROCHAINE-MISE-A-JOUR-WINDOWS.md)
 
 ## Install the Windows beta
 
@@ -19,7 +21,7 @@ Have your own *Daytona USA* Revision A ROM archive and an internet connection re
 
 Setup checks for **Git, CMake, Ninja and Python 3**, then for the **Visual Studio 2022 C++ Build Tools**, including **Clang and the Windows SDK**. The Build Tools provide the compiler without requiring the full Visual Studio IDE. On a clean PC, the SDK installs its components one at a time, which can take a while. Keep the setup window open. Setup reuses tools it already detects.
 
-On a clean Windows system, our test took 3 hours and 52 minutes to prepare the tools and build the game after adding WinGet. Once setup creates the shortcut, open **Daytona Reborn 0.16.1** from the desktop.
+On a clean Windows system, our test took 3 hours and 52 minutes to prepare the tools and build the game after adding WinGet. Once setup creates the shortcut, open **Daytona Reborn 0.16.2** from the desktop.
 
 ## Updating from beta 0.13 or 0.14
 
@@ -33,7 +35,7 @@ Enable **3D scenery** in graphics settings, exit the game and launch it again. S
 
 ## In-game colour on GeForce RTX
 
-Enable the overlay and game filters in the NVIDIA app. During a race, press **Alt + Z → Game Filters** or **Alt + F3**, choose a profile and select **RTX Dynamic Vibrance** if listed. Adjust the intensity to taste. The switch inside Daytona is greyed out in beta 0.16.1. The game has a separate setting for native HDR10.
+Enable the overlay and game filters in the NVIDIA app. During a race, press **Alt + Z → Game Filters** or **Alt + F3**, choose a profile and select **RTX Dynamic Vibrance** if listed. Adjust the intensity to taste. The switch inside Daytona is greyed out in beta 0.16.2. The game has a separate setting for native HDR10.
 
 ## If version 0.13 stopped after you selected your ROM
 

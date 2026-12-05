@@ -1,6 +1,7 @@
 #include "app/dvc.h"
 #include "app/choix.h"
 #include "app/launcher.h"
+#include "app/hud_editor.h"
 #include "app/hdr_shadow.h"
 #include "app/i18n.h"
 #include "app/rom_file.h"
@@ -126,15 +127,148 @@ void Launcher::browse() {
 #endif
 }
 
+
+namespace {
+
+// The settings' colours, the home's (app/home_menu.cpp): ice, cream and mint
+// on a deep blue-green night.
+const ImVec4 kIce{0.63f, 0.83f, 0.93f, 1}, kCream{0.96f, 0.98f, 1, 1}, kMint{0.48f, 0.98f, 0.79f, 1};
+const ImVec4 kSubdued{0.74f, 0.82f, 0.87f, 1}, kAmber{1, 0.79f, 0.39f, 1};
+const ImVec4 kPanel{0.055f, 0.12f, 0.17f, 0.94f}, kField{0.09f, 0.19f, 0.26f, 1}, kFieldHover{0.14f, 0.30f, 0.38f, 1};
+
+const char *page_name(Launcher::Page p) {
+    switch (p) {
+    case Launcher::PageGame: return TX("Jeu");
+    case Launcher::PageDisplay: return TX("Image et HUD");
+    case Launcher::PageEnhancements: return TX("Améliorations");
+    case Launcher::PageControls: return TX("Commandes");
+    case Launcher::PageWheels: return TX("Volants");
+    case Launcher::PageSound: return TX("Son");
+    case Launcher::PageNight: return TX("Nuit");
+    case Launcher::PageNetwork: return TX("Multijoueur");
+    default: return "";
+    }
+}
+
+bool page_shown(int p) {
+#ifdef M2_MOBILE
+    return p != Launcher::PageWheels;
+#else
+    (void)p;
+    return true;
+#endif
+}
+
+// The name of the key at a physical place, in the keyboard's own layout.
+std::string key_label(SDL_Scancode sc) {
+    const char *n = SDL_GetKeyName(SDL_GetKeyFromScancode(sc, SDL_KMOD_NONE, false));
+    return n && *n ? n : SDL_GetScancodeName(sc);
+}
+
+} // namespace
+
+void Launcher::open(Page page) {
+    if (!page_shown(page)) page = PageGame;
+    if (page_ != page) {
+#ifndef M2_MOBILE
+        if (page_ == PageWheels) wheels_.close();
+#endif
+        capture_.cancel();
+        page_ = page;
+        page_changed_ = true;
+    }
+}
+
+void Launcher::leave() {
+    capture_.cancel();
+#ifndef M2_MOBILE
+    wheels_.close();
+#endif
+}
+
+void Launcher::change_page(int step) {
+    int p = page_;
+    do p = (p + step + kNumPages) % kNumPages;
+    while (!page_shown(p));
+    open(Page(p));
+}
+
+// A press of the button bound to gear down (-1) or gear up (+1) on a wheel or
+// joystick: its paddles. Not a gamepad's, which has its own shoulders.
+bool Launcher::wheel_paddle(const SDL_Event &e, int &step) const {
+    if (e.type != SDL_EVENT_JOYSTICK_BUTTON_DOWN || SDL_IsGamepad(e.jbutton.which)) return false;
+    SDL_Joystick *j = SDL_GetJoystickFromID(e.jbutton.which);
+    if (!j) return false;
+    const std::string guid = joystick_guid(j);
+    for (int a : {int(GearDown), int(GearUp)}) {
+        const JoyInput &b = cfg_.controls.bind[a].joy;
+        if (b.kind == JoyInput::Button && b.index == e.jbutton.button && same_model(b.guid, guid)) {
+            step = a == GearUp ? 1 : -1;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool Launcher::handle_event(const SDL_Event &e) {
     bool changed = false;
+#ifndef M2_MOBILE
+    if (page_ == PageWheels && devices_ && wheels_.handle_event(e, cfg_, *devices_)) return true;
+#endif
     const bool used = capture_.handle_event(e, cfg_.controls, changed);
     if (changed) cfg_.save();
-    return used;
+    if (used) return true;
+    if (capture_.active()) return false;
+    int step = 0;
+    if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        if (e.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) step = -1;
+        if (e.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) step = 1;
+    } else if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
+               (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) {
+        const int side = e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
+        if (!trigger_held_[side] && e.gaxis.value > 20000) trigger_held_[side] = true, step = side ? 1 : -1;
+        else if (trigger_held_[side] && e.gaxis.value < 8000) trigger_held_[side] = false;
+        if (!step) return true; // the triggers are the tabs' here, not the sliders'
+    } else if (e.type == SDL_EVENT_KEY_DOWN && !ImGui::GetIO().WantTextInput) {
+        if (e.key.scancode == SDL_SCANCODE_PAGEUP || e.key.scancode == SDL_SCANCODE_Q) step = -1;
+        if (e.key.scancode == SDL_SCANCODE_PAGEDOWN || e.key.scancode == SDL_SCANCODE_E) step = 1;
+    } else if (page_ != PageWheels) { // the Wheels page tests the wheel's buttons: its paddles stay there
+        wheel_paddle(e, step);
+    }
+    if (!step) return false;
+    change_page(step);
+    return true;
+}
+
+bool Launcher::keeps_back(const SDL_Event &e) const {
+    if (capture_.active()) return true;
+#ifndef M2_MOBILE
+    (void)e;
+    // The Wheels page: Escape cancels its capture, else leaves; East is a
+    // button under test (a wheel seen as a gamepad).
+    if (page_ == PageWheels) return wheels_.capturing() || e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+#else
+    (void)e;
+#endif
+    return false;
+}
+
+void Launcher::heading(const char *title) {
+    ImGui::Spacing();
+    ImGui::PushFont(display_, ImGui::GetFontSize() * 1.25f);
+    ImGui::PushStyleColor(ImGuiCol_Text, kMint);
+    ImGui::TextUnformatted(title);
+    ImGui::PopStyleColor();
+    ImGui::PopFont();
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    ImGui::GetWindowDrawList()->AddRectFilled(p, ImVec2(p.x + 48 * scale_, p.y + 3 * scale_), ImGui::GetColorU32(kMint));
+    ImGui::Dummy(ImVec2(0, 8 * scale_));
 }
 
 Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool from_home) {
-    SDL_Gamepad *pad = devices.pad;
+#ifndef M2_MOBILE
+    devices_ = &devices;
+#endif
     {
         std::lock_guard<std::mutex> g(dialog_mutex_);
         if (!dialog_result_.empty()) {
@@ -145,40 +279,72 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             check_rom();
         }
     }
+    if (!page_shown(page_)) page_ = PageGame;
 
     Result result = Stay;
     const ImGuiViewport *vp = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(vp->WorkPos);
-    ImGui::SetNextWindowSize(vp->WorkSize);
+    ImVec2 pos = vp->WorkPos, size = vp->WorkSize;
 #ifdef SDL_PLATFORM_IOS
     SDL_Rect safe{};
-    if (SDL_GetWindowSafeArea(window_, &safe) && safe.w > 0 && safe.h > 0) {
-        ImGui::SetNextWindowPos(ImVec2(vp->Pos.x + safe.x, vp->Pos.y + safe.y));
-        ImGui::SetNextWindowSize(ImVec2(float(safe.w), float(safe.h)));
-    }
+    if (SDL_GetWindowSafeArea(window_, &safe) && safe.w > 0 && safe.h > 0)
+        pos = ImVec2(vp->Pos.x + safe.x, vp->Pos.y + safe.y), size = ImVec2(float(safe.w), float(safe.h));
 #endif
-    ImGui::SetNextWindowBgAlpha(game_running ? 0.85f : 1.0f);
-    ImGui::Begin("Daytona USA", nullptr,
-                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
-                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::PushTextWrapPos();
+    // Everything follows the window: at 1080p the text is 26 px, twice the
+    // old launcher's.
+    const float s = scale_ = std::clamp(std::min(size.y / 900.f, size.x / 1300.f), 0.7f, 4.f);
+    const float body = 21.6f * s, u = body / 15.f;
+    const float margin = std::max(24.f * s, size.x * 0.035f);
+    const auto at = [&](float x, float y) { return ImVec2(pos.x + x, pos.y + y); };
+    const ImU32 ice = ImGui::GetColorU32(kIce), cream = ImGui::GetColorU32(kCream), mint = ImGui::GetColorU32(kMint);
+    const ImU32 dark = ImGui::GetColorU32(ImVec4(0.025f, 0.11f, 0.13f, 1));
 
-    if (from_home) {
-        if (ImGui::Button(TX("Retour à l'accueil"))) result = Back;
-        ImGui::SameLine();
+    ImGui::SetNextWindowPos(pos);
+    ImGui::SetNextWindowSize(size);
+    ImGui::SetNextWindowBgAlpha(0);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
+    ImGui::Begin("Daytona USA", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                 ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    ImGui::PopStyleVar(2);
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    {   // the night behind: opaque over nothing, the paused race faintly through
+        const float a = game_running ? 0.86f : 1.f;
+        dl->AddRectFilledMultiColor(pos, at(size.x, size.y), ImGui::GetColorU32(ImVec4(0.035f, 0.10f, 0.14f, a)),
+                                    ImGui::GetColorU32(ImVec4(0.02f, 0.06f, 0.09f, a)), ImGui::GetColorU32(ImVec4(0.01f, 0.03f, 0.05f, a)),
+                                    ImGui::GetColorU32(ImVec4(0.02f, 0.07f, 0.09f, a)));
+        // a slanted light across the top right, the settings' own mark
+        const float x0 = size.x * 0.62f;
+        dl->AddQuadFilled(at(x0, 0), at(x0 + 90 * s, 0), at(x0 - 60 * s, 150 * s), at(x0 - 150 * s, 150 * s),
+                          ImGui::GetColorU32(ImVec4(0.48f, 0.98f, 0.79f, 0.05f)));
+        dl->AddQuadFilled(at(x0 + 130 * s, 0), at(x0 + 160 * s, 0), at(x0 + 10 * s, 150 * s), at(x0 - 20 * s, 150 * s),
+                          ImGui::GetColorU32(ImVec4(0.63f, 0.83f, 0.93f, 0.07f)));
     }
-    ImGui::TextUnformatted("DAYTONA USA");
-    ImGui::SameLine();
-    ImGui::TextDisabled(TX("  recompilation statique, moteur natif"));
+
+    // The title, and the language at the right.
+    const float top = std::max(18.f * s, size.y * 0.03f);
+    dl->AddRectFilled(at(margin, top + 10 * s), at(margin + 31 * s, top + 13 * s), mint);
+    ImGui::PushFont(body_, 15 * s);
+    dl->AddText(at(margin + 43 * s, top + 3 * s), ice, TX("D A Y T O N A   U S A    /    M O D E L   2"));
+    ImGui::PopFont();
+    ImGui::PushFont(display_, 52 * s);
+    dl->AddText(at(margin - 2 * s, top + 22 * s), cream, TX("RÉGLAGES"));
+    ImGui::PopFont();
     {   // the interface language, each in its own script (app/i18n.h)
         const auto &langs = i18n::languages();
         size_t sel = 0;
         for (size_t i = 0; i < langs.size(); ++i)
             if (i18n::current() == langs[i].code) sel = i;
-        // only the languages with a translation next to the game (and French)
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(170);
-        if (ImGui::BeginCombo("Langue / Language", langs[sel].name)) {
+        ImGui::PushFont(body_, 18 * s);
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(12 * s, 8 * s));
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6 * s);
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, kField);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, kFieldHover);
+        ImGui::PushStyleColor(ImGuiCol_NavCursor, kAmber);
+        const float width = 230 * s;
+        ImGui::SetCursorScreenPos(at(size.x - margin - width, top + 30 * s));
+        ImGui::SetNextItemWidth(width);
+        if (ImGui::BeginCombo("##language", langs[sel].name)) {
             for (size_t i = 0; i < langs.size(); ++i)
                 if (i18n::available(langs[i].code) && ImGui::Selectable(langs[i].name, i == sel) && i != sel) {
                     cfg_.language = langs[i].code;
@@ -188,43 +354,218 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                 }
             ImGui::EndCombo();
         }
+        ImGui::SetItemTooltip("Langue / Language");
+        dl->AddText(at(size.x - margin - width, top + 6 * s), ice, "Langue / Language");
+        ImGui::PopStyleColor(3);
+        ImGui::PopStyleVar(2);
+        ImGui::PopFont();
     }
-    ImGui::Separator();
 
-    if (ImGui::BeginTabBar("tabs")) {
-        if (ImGui::BeginTabItem(TX("Jeu"))) {
-            ImGui::Spacing();
-            const bool fr = i18n::current() == "fr";
-            ImGui::TextUnformatted(fr ? "Panneau de Beginner" : "Beginner billboard");
-            using rua::Pattern;
-            auto choice = [&](const char* label, Pattern next) {
-                if (ImGui::RadioButton(label, rua::pattern == next) && rua::pattern != next)
-                    rua::save_choice(std::filesystem::u8path(Config::pref_dir()), next);
-            };
-            choice(fr ? "Yeux d'origine" : "Original eyes", Pattern::Original);
-            ImGui::SameLine();
-            choice(fr ? "Logo RUA animé" : "Animated RUA logo", Pattern::Rua);
-            ImGui::SameLine();
-            choice(fr ? "Mire de couleurs" : "Colour chart", Pattern::Chart);
-            ImGui::TextDisabled("%s", fr ? "Sur le panneau avant Sonic, en rendu matériel Direct3D 12." :
-                                          "On the billboard before Sonic, with Direct3D 12 hardware rendering.");
-            if (rua::save_failed)
-                ImGui::TextUnformatted(fr ? "Impossible d'enregistrer ce choix." : "Could not save this preference.");
-            ImGui::Separator();
-            ImGui::TextUnformatted(TX("Jeu de ROM"));
+    // The tabs: L at the left, R at the right, the pages between.
+    const float strip_y = top + 100 * s, strip_h = 50 * s;
+    {
+        float label_size = 23 * s;
+        const float badge = 46 * s, gap = 8 * s, pad = 24 * s;
+        float total = 0;
+        auto measure = [&] {
+            total = 0;
+            ImGui::PushFont(body_, label_size);
+            for (int p = 0; p < kNumPages; p++)
+                if (page_shown(p)) total += ImGui::CalcTextSize(page_name(Page(p))).x + 2 * pad + gap;
+            ImGui::PopFont();
+        };
+        measure();
+        const float room = size.x - 2 * margin - 2 * (badge + 14 * s);
+        if (total > room) label_size *= room / total, measure(); // a long translation, a narrow window
+        float x = margin;
+        auto shoulder = [&](const char *letter, int step) {
+            ImGui::SetCursorScreenPos(at(x, strip_y));
+            ImGui::PushID(letter);
+            if (ImGui::InvisibleButton("shoulder", ImVec2(badge, strip_h), ImGuiButtonFlags_None)) change_page(step);
+            const bool hot = ImGui::IsItemHovered();
+            ImGui::PopID();
+            const ImVec2 a = at(x, strip_y + 4 * s), b = at(x + badge, strip_y + strip_h - 4 * s);
+            dl->AddRectFilled(a, b, ImGui::GetColorU32(hot ? kFieldHover : kField), 10 * s);
+            dl->AddRect(a, b, ice, 10 * s, 0, 2 * s);
+            ImGui::PushFont(display_, 26 * s);
+            const ImVec2 t = ImGui::CalcTextSize(letter);
+            dl->AddText(ImVec2((a.x + b.x - t.x) / 2, (a.y + b.y - t.y) / 2), cream, letter);
+            ImGui::PopFont();
+            x += badge + 14 * s;
+        };
+        shoulder("L", -1);
+        x += (room - total) / 2;
+        ImGui::PushFont(body_, label_size);
+        for (int p = 0; p < kNumPages; p++) {
+            if (!page_shown(p)) continue;
+            const char *name = page_name(Page(p));
+            const ImVec2 t = ImGui::CalcTextSize(name);
+            const float w = t.x + 2 * pad;
+            ImGui::SetCursorScreenPos(at(x, strip_y));
+            ImGui::PushID(p);
+            if (ImGui::InvisibleButton("tab", ImVec2(w, strip_h))) open(Page(p));
+            const bool hot = ImGui::IsItemHovered();
+            ImGui::PopID();
+            const ImVec2 a = at(x, strip_y), b = at(x + w, strip_y + strip_h);
+            if (p == page_) {
+                dl->AddRectFilled(a, b, mint, 10 * s);
+                dl->AddText(ImVec2(a.x + pad, (a.y + b.y - t.y) / 2), dark, name);
+            } else {
+                if (hot) dl->AddRectFilled(a, b, ImGui::GetColorU32(kFieldHover), 10 * s);
+                dl->AddText(ImVec2(a.x + pad, (a.y + b.y - t.y) / 2), hot ? cream : ice, name);
+            }
+            x += w + gap;
+        }
+        ImGui::PopFont();
+        x = size.x - margin - badge;
+        shoulder("R", 1);
+        dl->AddRectFilled(at(margin, strip_y + strip_h + 10 * s), at(size.x - margin, strip_y + strip_h + 11.5f * s),
+                          ImGui::GetColorU32(ImVec4(0.63f, 0.83f, 0.93f, 0.25f)));
+    }
+
+    // The footer: how to change the tab, how to leave; the game's buttons.
+    const float button_h = 54 * s, footer_y = size.y - top - button_h;
+    {
+        ImGui::PushFont(body_, 20 * s);
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8 * s);
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(18 * s, 10 * s));
+        ImGui::PushStyleColor(ImGuiCol_NavCursor, kAmber);
+        auto button = [&](const char *label, bool primary, float &right) {
+            const float w = std::max(170 * s, ImGui::CalcTextSize(label).x + 48 * s);
+            right -= w;
+            ImGui::SetCursorScreenPos(at(right, footer_y));
+            right -= 14 * s;
+            ImGui::PushStyleColor(ImGuiCol_Button, primary ? ImVec4(0.57f, 0.98f, 0.80f, 1) : ImVec4(0.08f, 0.17f, 0.24f, 0.95f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, primary ? ImVec4(0.78f, 1, 0.90f, 1) : kFieldHover);
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.34f, 0.70f, 0.64f, 1));
+            ImGui::PushStyleColor(ImGuiCol_Text, primary ? ImVec4(0.025f, 0.12f, 0.14f, 1) : kCream);
+            const bool clicked = ImGui::Button(label, ImVec2(w, button_h));
+            ImGui::PopStyleColor(4);
+            return clicked;
+        };
+        float right = size.x - margin;
+        if (from_home) {
+            if (button(TX("Retour"), true, right)) result = Back;
+            dl->AddText(at(right - ImGui::CalcTextSize(TX("Échap / B")).x, footer_y + (button_h - ImGui::GetFontSize()) / 2),
+                        ImGui::GetColorU32(kSubdued), TX("Échap / B"));
+        } else {
+            if (button(TX("Quitter"), false, right)) result = Quit;
+            ImGui::BeginDisabled(!rom_ok_);
+            if (game_running) {
+                if (button(TX("Réinitialiser"), false, right)) result = Reset;
+                if (button(TX("Reprendre"), true, right)) result = Resume;
+            } else if (button(TX("Démarrer"), true, right)) {
+                result = StartGame;
+            }
+            ImGui::EndDisabled();
+        }
+        {   // how to change the tab, in the room the buttons leave (smaller, then on two lines)
+            const std::string hint = TXF("Onglet : L / R, %s / %s ou les palettes du volant", key_label(SDL_SCANCODE_Q).c_str(),
+                                         key_label(SDL_SCANCODE_E).c_str());
+            const float room = right - margin - (from_home ? 140 * s : 20 * s);
+            float size_px = ImGui::GetFontSize();
+            const float wide = ImGui::CalcTextSize(hint.c_str()).x;
+            if (wide > room) size_px = std::max(size_px * room / wide, 15 * s);
+            ImGui::PushFont(nullptr, size_px);
+            const ImVec2 t = ImGui::CalcTextSize(hint.c_str(), nullptr, false, room);
+            dl->AddText(nullptr, 0, at(margin, footer_y + (button_h - t.y) / 2), ice, hint.c_str(), nullptr, room);
+            ImGui::PopFont();
+        }
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar(2);
+        ImGui::PopFont();
+    }
+
+    // The page, in a panel that scrolls.
+    const float page_y = strip_y + strip_h + 26 * s;
+    ImGui::SetCursorScreenPos(at(margin, page_y));
+    if (page_changed_) ImGui::SetNextWindowScroll(ImVec2(0, 0)), page_changed_ = false;
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, kPanel);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 12 * s);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(30 * s, 22 * s));
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 18 * s);
+    ImGui::BeginChild("page", ImVec2(size.x - 2 * margin, footer_y - 18 * s - page_y),
+                      ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
+    ImGui::PopStyleVar(3);
+    ImGui::PopStyleColor();
+    ImGui::PushFont(body_, body);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(12 * s, 7 * s));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(14 * s, 11 * s));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, ImVec2(12 * s, 8 * s));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6 * s);
+    ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, 20 * s);
+    ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, 4 * s);
+    ImGui::PushStyleVar(ImGuiStyleVar_IndentSpacing, 26 * s);
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10 * s, 6 * s));
+    ImGui::PushStyleColor(ImGuiCol_Text, kCream);
+    ImGui::PushStyleColor(ImGuiCol_TextDisabled, kSubdued); // the explanations: readable, not grey
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, kField);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, kFieldHover);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0.18f, 0.38f, 0.46f, 1));
+    ImGui::PushStyleColor(ImGuiCol_CheckMark, kMint);
+    ImGui::PushStyleColor(ImGuiCol_SliderGrab, kMint);
+    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ImVec4(0.78f, 1, 0.90f, 1));
+    ImGui::PushStyleColor(ImGuiCol_Button, kField);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kFieldHover);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.34f, 0.70f, 0.64f, 1));
+    ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.14f, 0.30f, 0.38f, 1));
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, kFieldHover);
+    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, kMint);
+    ImGui::PushStyleColor(ImGuiCol_Separator, ImVec4(0.63f, 0.83f, 0.93f, 0.22f));
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, kAmber);
+    ImGui::PushStyleColor(ImGuiCol_TableRowBgAlt, ImVec4(1, 1, 1, 0.03f));
+    ImGui::PushTextWrapPos(0);
+
+    switch (page_) {
+    case PageGame: page_game(game_running, from_home, u); break;
+    case PageDisplay: page_display(u); break;
+    case PageEnhancements: page_enhancements(u); break;
+    case PageControls: page_controls(devices, u); break;
+#ifndef M2_MOBILE
+    case PageWheels: wheels_.draw(cfg_, devices, true); break;
+#endif
+    case PageSound: page_sound(u); break;
+    case PageNight: page_night(u); break;
+    case PageNetwork: page_network(u); break;
+    default: break;
+    }
+    if (!error_.empty()) {
+        ImGui::Spacing();
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 0.45f, 0.45f, 1));
+        ImGui::TextWrapped("%s", error_.c_str());
+        ImGui::PopStyleColor();
+    }
+
+    ImGui::PopTextWrapPos();
+    ImGui::PopStyleColor(17);
+    ImGui::PopStyleVar(8);
+    ImGui::PopFont();
+#ifdef M2_MOBILE
+    if (ImGui::IsWindowHovered() && !ImGui::IsAnyItemActive() && ImGui::IsMouseDragging(0))
+        ImGui::SetScrollY(ImGui::GetScrollY() - ImGui::GetIO().MouseDelta.y);
+#endif
+    ImGui::EndChild();
+    ImGui::End();
+    return result;
+}
+
+void Launcher::page_game(bool game_running, bool from_home, float u) {
+    (void)game_running;
+    (void)u;
+    heading(TX("Jeu de ROM"));
 #ifdef SDL_PLATFORM_ANDROID
             ImGui::TextWrapped(TX("Parcourir donne accès à votre ZIP/7z. Une copie vérifiée est gardée dans l'application."));
 #endif
-            ImGui::SetNextItemWidth(-200);
+            ImGui::SetNextItemWidth(-200 * u);
             if (ImGui::InputText("##rom", path_buf_, sizeof path_buf_, ImGuiInputTextFlags_EnterReturnsTrue)) {
                 cfg_.rom_path = path_buf_;
                 cfg_.save();
                 check_rom();
             }
             ImGui::SameLine();
-            if (ImGui::Button(TX("Parcourir..."), ImVec2(100, 0)) && !dialog_pending_) browse();
+            if (ImGui::Button(TX("Parcourir..."), ImVec2(100 * u, 0)) && !dialog_pending_) browse();
             ImGui::SameLine();
-            if (ImGui::Button(TX("Vérifier"), ImVec2(90, 0))) {
+            if (ImGui::Button(TX("Vérifier"), ImVec2(90 * u, 0))) {
                 cfg_.rom_path = path_buf_;
                 cfg_.save();
                 check_rom();
@@ -247,10 +588,44 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                 }
                 ImGui::TreePop();
             }
+    heading(i18n::current() == "fr" ? "Panneau de Beginner" : "Beginner billboard");
+    {
+            const bool fr = i18n::current() == "fr";
+            using rua::Pattern;
+            auto choice = [&](const char* label, Pattern next) {
+                if (ImGui::RadioButton(label, rua::pattern == next) && rua::pattern != next)
+                    rua::save_choice(std::filesystem::u8path(Config::pref_dir()), next);
+            };
+            choice(fr ? "Yeux d'origine" : "Original eyes", Pattern::Original);
+            ImGui::SameLine();
+            choice(fr ? "Logo RUA animé" : "Animated RUA logo", Pattern::Rua);
+            ImGui::SameLine();
+            choice(fr ? "Mire de couleurs" : "Colour chart", Pattern::Chart);
+            ImGui::TextDisabled("%s", fr ? "Sur le panneau avant Sonic, en rendu matériel Direct3D 12." :
+                                          "On the billboard before Sonic, with Direct3D 12 hardware rendering.");
+            if (rua::save_failed)
+                ImGui::TextUnformatted(fr ? "Impossible d'enregistrer ce choix." : "Could not save this preference.");
+    }
+    heading(TX("Démarrage"));
+            if (ImGui::Checkbox(TX("Passer le lanceur"), &cfg_.skip_launcher)) cfg_.save();
+            ImGui::SameLine();
+            ImGui::TextDisabled(TX("(lance le jeu tout de suite ; Échap ouvre ce lanceur)"));
+    if (!from_home) {
+                ImGui::Checkbox(TX("Maintenir le bouton Test"), &cfg_.hold_test); // not saved: one press, then it clears
+#ifdef M2_MOBILE
+                ImGui::TextWrapped(TX("Ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2."));
+#else
+                ImGui::SameLine();
+                ImGui::TextDisabled(TX("(ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2)"));
+#endif
+                ImGui::SetItemTooltip(TX("Cochez, puis Démarrer ou Reprendre : une fois le jeu lancé, le bouton Test est maintenu\n"
+                                      "3 secondes, ce qui ouvre le menu de test, puis la case se décoche toute seule.\n"
+                                      "F2, ou tout bouton affecté à Test, fonctionne toujours."));
+    }
+}
 
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::TextUnformatted(TX("Affichage"));
+void Launcher::page_display(float u) {
+    heading(TX("Image et HUD"));
             {   // the picture's format first, easy to find (viewers' request, Daytona-Reborn issues 1 and 2)
                 const char *aspects[] = {TX("Arcade 4:3 (la borne d'origine)"), TX("Automatique"), "16:10", "16:9",
                                          TX("21:9 (ultra-large)"), "32:9", "48:9"};
@@ -259,7 +634,7 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                 static_assert(IM_ARRAYSIZE(aspects) == IM_ARRAYSIZE(aspect_ids));
                 for (int i = 0; i < IM_ARRAYSIZE(aspect_ids); i++)
                     if (cfg_.aspect == aspect_ids[i]) aspect = i;
-                ImGui::SetNextItemWidth(260);
+                ImGui::SetNextItemWidth(260 * u);
                 if (ImGui::Combo(TX("Format de l'image"), &aspect, aspects, IM_ARRAYSIZE(aspects))) {
                     cfg_.aspect = aspect_ids[aspect];
                     cfg_.save();
@@ -268,19 +643,22 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                                                "Automatique : la forme de la fenêtre en rendu natif, sinon le 4:3 d'origine.\n"
                                                "16:10, 16:9, 21:9, 32:9, 48:9 : la scène s'élargit sur les côtés, la voiture garde ses proportions."));
             }
+            // the HUD editor (Codex's, validated): drag the counters on the race picture
+            draw_hud_editor(cfg_, i18n::current() == "fr", hud_selected_, hud_grab_, hud_preview_);
+    heading(TX("Affichage"));
             const char *apis[] = {TX("Automatique"), "Vulkan", "Direct3D 12", "Metal"};
             static const char *api_ids[] = {"", "vulkan", "direct3d12", "metal"};
             int api = 0;
             for (int i = 0; i < 4; i++)
                 if (cfg_.gpu == api_ids[i]) api = i;
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             if (ImGui::Combo(TX("API graphique (redémarrer le jeu)"), &api, apis, 4)) {
                 cfg_.gpu = api_ids[api];
                 cfg_.save();
             }
             const char *renderers[] = {TX("Logiciel (exact)"), TX("Matériel (expérimental)")};
             int rd = cfg_.renderer == "hardware" ? 1 : 0;
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             if (ImGui::Combo(TX("Rendu"), &rd, renderers, 2)) {
                 cfg_.renderer = rd ? "hardware" : "software";
                 cfg_.save();
@@ -306,7 +684,7 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                     apply_fullscreen_mode(window_, key);
                     cfg_.save();
                 };
-                ImGui::SetNextItemWidth(200);
+                ImGui::SetNextItemWidth(200 * u);
                 if (ImGui::BeginCombo(TX("Mode plein écran"), preview.c_str())) {
                     if (ImGui::Selectable(TX("Bureau (sans bordure)"), cfg_.fullscreen_mode.empty())) choose("");
                     for (int i = 0; i < count; ++i) {
@@ -343,11 +721,8 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                                   "Le VRR doit être actif dans l'écran et le pilote graphique ; sur un écran à\n"
                                   "fréquence fixe, le résultat ressemble au réglage par défaut."));
             ImGui::TextDisabled("%s", TXF("Actuellement : %s.", pacing_status_.c_str()).c_str());
-            if (ImGui::Checkbox(TX("Passer le lanceur"), &cfg_.skip_launcher)) cfg_.save();
-            ImGui::SameLine();
-            ImGui::TextDisabled(TX("(lance le jeu tout de suite ; Échap ouvre ce lanceur)"));
             const char *draw_modes[] = {TX("Double tampon"), TX("Simple tampon"), TX("Une image sur trois")};
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             int dm = std::clamp(cfg_.draw_mode, 0, 2);
             if (ImGui::Combo(TX("Mode de dessin"), &dm, draw_modes, 3)) {
                 cfg_.draw_mode = dm;
@@ -357,7 +732,7 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                                 "une image sur trois : une sur trois. Plus rapide ; le jeu lui-même n'est pas ralenti."));
             const char *supersampling[] = {TX("Natif 2x"), TX("Désactivé"), "2x", "3x", "4x", TX("Natif direct")};
             ImGui::BeginDisabled(cfg_.renderer != "hardware");
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             int ss = std::clamp(cfg_.supersampling, 0, app::Config::kNativeDirect);
             if (ImGui::Combo(TX("Résolution du rendu"), &ss, supersampling, IM_ARRAYSIZE(supersampling))) {
                 cfg_.supersampling = ss;
@@ -366,19 +741,19 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             ImGui::EndDisabled();
             ImGui::TextDisabled(TX("Les modes natifs suivent la fenêtre sous Direct3D 12.\n"
                                 "2x à 4x agrandissent la résolution d'origine."));
+}
 
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::TextUnformatted(TX("Améliorations"));
+void Launcher::page_enhancements(float u) {
+    heading(TX("Améliorations"));
             ImGui::BeginDisabled(cfg_.arcade_43());
-            if (ImGui::Checkbox(TX("Compteurs au bord de l'écran (expérimental)"), &cfg_.hud_edges)) cfg_.save();
+            if (ImGui::Checkbox(TX("Compteurs au bord de l'écran (expérimental)"), &cfg_.hud_edges)) { cfg_.hud_layout = {}; cfg_.save(); }
             if (ImGui::Checkbox(TX("Étirer le fond du ciel (expérimental)"), &cfg_.stretch_backdrop)) cfg_.save();
             ImGui::EndDisabled();
             ImGui::TextDisabled(TX("Montre davantage de la scène sur les côtés. Les compteurs restent en 4:3 au centre, ou bien\n"
                                 "les temps au tour, la position et les cartes passent sur les bords. En course, le ciel\n"
                                 "des côtés est bleu uni, ou bien l'image du ciel du jeu étirée sur tout l'écran."));
             const char *distances[] = {TX("La plus courte"), TX("Plus courte"), TX("Par défaut"), TX("Plus loin"), TX("Le plus loin")};
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             int dd = std::clamp(cfg_.draw_distance, -2, 2);
             if (ImGui::SliderInt(TX("Distance d'affichage"), &dd, -2, 2, distances[dd + 2], ImGuiSliderFlags_AlwaysClamp)) {
                 cfg_.draw_distance = dd;
@@ -401,7 +776,7 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                 if (ImGui::Checkbox(TX("Lumière du ciel (expérimental)"), &cfg_.sky_light)) cfg_.save();
                 ImGui::TextDisabled(TX("Le ciel éclaire de partout : plus sombre sous les voitures, sous le portique,\n"
                                     "au pied des murs. Pris en compte au prochain lancement du jeu."));
-                ImGui::SetNextItemWidth(200);
+                ImGui::SetNextItemWidth(200 * u);
                 int tens = cfg_.sun_height / 10;
                 const std::string sun_label = tens ? TXF("%d degr\xc3\xa9s", tens * 10) : TX("celle du jeu");
                 if (ImGui::SliderInt(TX("Hauteur du soleil"), &tens, 0, 8, sun_label.c_str(), ImGuiSliderFlags_AlwaysClamp)) {
@@ -417,7 +792,7 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             ImGui::TextDisabled(TX("Images intermédiaires entre celles du jeu. Demande le rendu Matériel et le double\n"
                                 "tampon.\n"
                                 "Pris en compte au prochain lancement du jeu."));
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             int crt = cfg_.display_gamma >= 2.0f ? int(cfg_.display_gamma * 10.0f + 0.5f) : 20;
             const std::string crt_label = crt <= 20 ? TX("PC (sRGB)") : TXF("Borne %d,%d", crt / 10, crt % 10);
             if (ImGui::SliderInt(TX("Couleurs de l'\xc3\xa9" "cran (red\xc3\xa9marrer le jeu)"), &crt, 20, 26, crt_label.c_str(),
@@ -428,7 +803,7 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             ImGui::TextDisabled(TX("Borne 2,2 \xc3\xa0 2,6 : les couleurs du jeu comme sur l'\xc3\xa9" "cran \xc3\xa0 tube de la borne,\n"
                                 "plus profondes et moins d\xc3\xa9lav\xc3\xa9" "es. Conseill\xc3\xa9 : 2,4 (r\xc3\xa9glage par d\xc3\xa9" "faut).\n"
                                 "PC : les m\xc3\xaa" "mes couleurs avec la courbe d'un \xc3\xa9" "cran de PC, plus claires."));
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             int saturation = int(cfg_.display_saturation * 100.0f + 0.5f);
             if (ImGui::SliderInt(TX("Saturation des couleurs (redémarrer le jeu)"), &saturation, 50, 150,
                                  saturation == 100 ? TX("100 %% (origine)") : "%d %%", ImGuiSliderFlags_AlwaysClamp)) {
@@ -449,13 +824,13 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             ImGui::BeginDisabled(!vibrance::available);
             if (ImGui::Checkbox("RTX Dynamic Vibrance", &vibrance::enabled)) cfg_.save();
             ImGui::BeginDisabled(!vibrance::enabled);
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             if (ImGui::SliderInt(TX("Intensité des couleurs RTX"), &vibrance::intensity, 0, 100, "%d %%", ImGuiSliderFlags_AlwaysClamp)) cfg_.save();
             ImGui::EndDisabled();
             ImGui::EndDisabled();
             if (!vibrance::available) ImGui::TextDisabled("%s", vibrance::reason);
             ImGui::BeginDisabled(hdr_status_ != "HDR10");
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             if (ImGui::SliderInt(TX("Profondeur des noirs HDR10"), &hdr_shadow::depth, 0, 50,
                                  "%d %%", ImGuiSliderFlags_AlwaysClamp)) cfg_.save();
             ImGui::TextDisabled("%s", TX("En direct. 0 % retrouve les noirs d’origine. Maintenez F8 pour comparer en jeu."));
@@ -464,14 +839,14 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             const uint32_t automatic_budget = rt::automatic_scenery_budget(scenery_width, cfg_.draw_distance);
             int budget_mode = cfg_.draw_budget ? 1 : 0;
             const char *budget_modes[] = {TX("Automatique"), TX("Personnalisé")};
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             if (ImGui::Combo(TX("Budget de polygones"), &budget_mode, budget_modes, 2)) {
                 cfg_.draw_budget = budget_mode ? automatic_budget : 0;
                 cfg_.save();
             }
             if (cfg_.draw_budget) {
                 int value = int(cfg_.draw_budget);
-                ImGui::SetNextItemWidth(200);
+                ImGui::SetNextItemWidth(200 * u);
                 if (ImGui::InputInt(TX("Allocation personnalisée"), &value, 500, 5000)) {
                     cfg_.draw_budget = uint32_t(std::clamp(value, 1, int(rt::kMaxSceneryBudget)));
                     cfg_.save();
@@ -482,18 +857,47 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                 ImGui::TextDisabled("%s", TXF("Allocation actuelle : %u. Elle suit l'écran large et la distance d'affichage.\n"
                                           "La résolution et le suréchantillonnage ne la changent pas.", automatic_budget).c_str());
             }
+}
 
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::TextUnformatted(TX("Jeu en réseau (expérimental, réinitialiser)"));
+void Launcher::page_night(float u) {
+    heading(TX("Course de nuit"));
+    if (ImGui::Checkbox(TX("Courir de nuit"), &cfg_.night_mode)) cfg_.save();
+    ImGui::TextDisabled("%s", TX("Le même interrupteur que « Ambiance » sur l'accueil. Pris en compte à la prochaine course."));
+    heading(TX("Ce que la nuit change"));
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 760 * u);
+    ImGui::TextWrapped("%s", TX("La nuit a son propre rendu : Matériel Direct3D 12, résolution Natif direct, "
+                                "double tampon, lissage 120 images/s et décor en volume."));
+    ImGui::TextWrapped("%s", TX("Vos réglages de jour restent enregistrés : ils reviennent dès que vous repassez en Jour."));
+    ImGui::PopTextWrapPos();
+    if (cfg_.before_night)
+        ImGui::TextColored(kMint, "%s", TX("Rendu de nuit en cours ; réglages de jour gardés de côté."));
+    heading(TX("Lumière"));
+#ifdef M2_RAY_TRACING
+    if (ImGui::Checkbox(TX("Ombres"), &cfg_.sun_shadows)) cfg_.save();
+    ImGui::SameLine(0, 40 * u);
+    if (ImGui::Checkbox(TX("Lumière du ciel"), &cfg_.sky_light)) cfg_.save();
+    ImGui::TextDisabled("%s", TX("Les mêmes boutons que sur l'accueil ; ils valent de jour comme de nuit."));
+#else
+    ImGui::TextDisabled("%s", TX("Ombres et lumière du ciel : version avec tracé de rayons seulement."));
+#endif
+}
+
+void Launcher::page_network(float u) {
+#ifdef _WIN32
+    heading(TX("Joueurs sur ce PC"));
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 760 * u);
+    ImGui::TextWrapped("%s", TX("Sur l'accueil, choisissez deux ou trois joueurs puis Jouer. Course sur Beginner, de jour. J1 utilise le clavier ou un volant. J2 et J3 ont chacun une manette."));
+    ImGui::PopTextWrapPos();
+#endif
+    heading(TX("Jeu en réseau (expérimental, réinitialiser)"));
             if (ImGui::Checkbox(TX("Relier à d'autres bornes"), &cfg_.link)) cfg_.save();
             ImGui::BeginDisabled(!cfg_.link);
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             if (ImGui::InputInt(TX("Port de cette borne"), &cfg_.link_port, 0, 0)) {
                 cfg_.link_port = std::clamp(cfg_.link_port, 1, 65535);
                 cfg_.save();
             }
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             if (ImGui::InputText(TX("Borne suivante (hôte:port)"), link_next_buf_, sizeof link_next_buf_)) {
                 cfg_.link_next = link_next_buf_;
                 cfg_.save();
@@ -501,7 +905,7 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             if (ImGui::Checkbox(TX("Synchroniser les images (chaque borne attend la principale)"), &cfg_.link_framesync)) cfg_.save();
             ImGui::EndDisabled();
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 640);
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 640 * u);
             ImGui::TextWrapped("%s", TXF("Réseau : %s", link_status_.c_str()).c_str());
             ImGui::PopTextWrapPos();
             ImGui::PopStyleColor();
@@ -511,41 +915,11 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                                 "adresse de l'autre ordinateur:15112. En mode test (F2) > GAME SYSTEM, régler LINK ID\n"
                                 "(une MASTER, les autres SLAVE) et un CAR NUMBER différent sur chacune. Le jeu de 1994\n"
                                 "(révision A) permet le jeu en réseau."));
+}
 
-            ImGui::Spacing();
-            ImGui::Separator();
-            if (!error_.empty()) {
-                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 0.4f, 0.4f, 1));
-                ImGui::TextWrapped("%s", error_.c_str());
-                ImGui::PopStyleColor();
-            }
-            if (!from_home) {
-                ImGui::Checkbox(TX("Maintenir le bouton Test"), &cfg_.hold_test); // not saved: one press, then it clears
-#ifdef M2_MOBILE
-                ImGui::TextWrapped(TX("Ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2."));
-#else
-                ImGui::SameLine();
-                ImGui::TextDisabled(TX("(ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2)"));
-#endif
-                ImGui::SetItemTooltip(TX("Cochez, puis Démarrer ou Reprendre : une fois le jeu lancé, le bouton Test est maintenu\n"
-                                      "3 secondes, ce qui ouvre le menu de test, puis la case se décoche toute seule.\n"
-                                      "F2, ou tout bouton affecté à Test, fonctionne toujours."));
-                ImGui::BeginDisabled(!rom_ok_);
-                if (game_running) {
-                    if (ImGui::Button(TX("Reprendre"), ImVec2(140, 40))) result = Resume;
-                    ImGui::SameLine();
-                    if (ImGui::Button(TX("Réinitialiser"), ImVec2(140, 40))) result = Reset;
-                } else if (ImGui::Button(TX("Démarrer"), ImVec2(140, 40))) {
-                    result = StartGame;
-                }
-                ImGui::EndDisabled();
-                ImGui::SameLine();
-                if (ImGui::Button(TX("Quitter"), ImVec2(140, 40))) result = Quit;
-            }
-            ImGui::EndTabItem();
-        }
-
-        if (ImGui::BeginTabItem(TX("Commandes"))) {
+void Launcher::page_controls(const Devices &devices, float u) {
+    SDL_Gamepad *pad = devices.pad;
+    heading(TX("Commandes"));
             Controls &c = cfg_.controls;
             ImGui::Spacing();
             ImGui::Text("%s", TXF("Manette : %s", pad ? SDL_GetGamepadName(pad) : TXL("aucune connectée")).c_str());
@@ -560,23 +934,23 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             const float steer = c.value(SteerRight, keys, devices) - c.value(SteerLeft, keys, devices);
             char label[32];
             std::snprintf(label, sizeof label, "%+.2f", c.steer_invert ? -steer : steer);
-            ImGui::ProgressBar(0.5f + 0.5f * (c.steer_invert ? -steer : steer), ImVec2(200, 0), label);
+            ImGui::ProgressBar(0.5f + 0.5f * (c.steer_invert ? -steer : steer), ImVec2(200 * u, 0), label);
             ImGui::SameLine();
             ImGui::TextUnformatted(TX("Direction"));
             const float acc = c.value(Accelerate, keys, devices), brk = c.value(Brake, keys, devices);
-            ImGui::ProgressBar(acc, ImVec2(200, 0));
+            ImGui::ProgressBar(acc, ImVec2(200 * u, 0));
             ImGui::SameLine();
             ImGui::TextUnformatted(TX("Accélérateur"));
-            ImGui::ProgressBar(brk, ImVec2(200, 0));
+            ImGui::ProgressBar(brk, ImVec2(200 * u, 0));
             ImGui::SameLine();
             ImGui::TextUnformatted(TX("Frein"));
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             if (ImGui::SliderFloat(TX("Zone morte"), &c.deadzone, 0.0f, 0.4f, "%.2f")) cfg_.save();
             ImGui::SameLine();
             if (ImGui::Checkbox(TX("Inverser la direction"), &c.steer_invert)) cfg_.save();
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             if (ImGui::SliderFloat(TX("Zone morte du volant (expérimental)"), &c.joy_deadzone, 0.0f, 0.4f, "%.2f")) cfg_.save();
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             int wheel_sensitivity = int(c.wheel_sensitivity * 100.0f + 0.5f);
             if (ImGui::SliderInt(TX("Sensibilité du volant"), &wheel_sensitivity, 25, 300, "%d%%")) {
                 c.wheel_sensitivity = float(wheel_sensitivity) / 100.0f;
@@ -584,13 +958,13 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             }
             ImGui::TextDisabled("%s", TXF("100 %% : linéaire. Plus bas : plus doux près du centre. Plus haut : plus vif.\n"
                                 "Seulement pour l'axe de direction d'un volant ou joystick ; le braquage complet est conservé.").c_str());
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             int pad_sensitivity = int(c.pad_steer_sensitivity * 100.0f + 0.5f);
             if (ImGui::SliderInt(TX("Sensibilité du stick (manette)"), &pad_sensitivity, 25, 100, "%d%%")) {
                 c.pad_steer_sensitivity = float(pad_sensitivity) / 100.0f;
                 cfg_.save();
             }
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             int pad_speed = int(c.pad_steer_speed * 100.0f + 0.5f);
             if (ImGui::SliderInt(TX("Vitesse de braquage (manette)"), &pad_speed, 2, 100, pad_speed >= 100 ? TX("Immédiate") : "%d%%")) {
                 c.pad_steer_speed = float(pad_speed) / 100.0f;
@@ -609,7 +983,7 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                                 "affectez de nouveau les commandes du volant."));
 #endif
 
-            ImGui::SetNextItemWidth(200);
+            ImGui::SetNextItemWidth(200 * u);
             int ffb = int(cfg_.ffb_strength * 100.0f + 0.5f);
             if (ImGui::SliderInt(TX("Retour de force (expérimental)"), &ffb, 0, 100, ffb ? "%d%%" : TX("Coupé"))) {
                 cfg_.ffb_strength = float(ffb) / 100.0f;
@@ -632,9 +1006,9 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                                 "Le journal va dans daytona.log, à côté de launcher.ini sous Windows, sinon dans le terminal."), ffb_device_);
 
             if (ImGui::BeginTable("binds", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH)) {
-                ImGui::TableSetupColumn(TX("Commande"), ImGuiTableColumnFlags_WidthFixed, 130);
-                ImGui::TableSetupColumn(TX("Clavier"), ImGuiTableColumnFlags_WidthFixed, 130);
-                ImGui::TableSetupColumn(TX("Manette"), ImGuiTableColumnFlags_WidthFixed, 250);
+                ImGui::TableSetupColumn(TX("Commande"), ImGuiTableColumnFlags_WidthFixed, 130 * u);
+                ImGui::TableSetupColumn(TX("Clavier"), ImGuiTableColumnFlags_WidthFixed, 130 * u);
+                ImGui::TableSetupColumn(TX("Manette"), ImGuiTableColumnFlags_WidthFixed, 250 * u);
                 ImGui::TableSetupColumn(TX("Volant / joystick (expérimental)"));
                 ImGui::TableHeadersRow();
                 for (int a = 0; a < kNumActions; a++) {
@@ -645,11 +1019,11 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                     ImGui::TableNextColumn();
                     const bool cap_key = capture_.capturing(a, BindingCapture::Key);
                     const char *kn = c.bind[a].key == SDL_SCANCODE_UNKNOWN ? "-" : SDL_GetScancodeName(c.bind[a].key);
-                    if (ImGui::Button(cap_key ? TX("Appuyez sur une touche...") : kn, ImVec2(120, 0))) capture_.start(a, BindingCapture::Key, devices);
+                    if (ImGui::Button(cap_key ? TX("Appuyez sur une touche...") : kn, ImVec2(120 * u, 0))) capture_.start(a, BindingCapture::Key, devices);
                     ImGui::TableNextColumn();
                     const bool cap_pad = capture_.capturing(a, BindingCapture::Pad);
                     const std::string pn = cap_pad ? TX("Appuyez ou bougez...") : c.bind[a].pad.describe();
-                    if (ImGui::Button(pn.c_str(), ImVec2(190, 0))) capture_.start(a, BindingCapture::Pad, devices);
+                    if (ImGui::Button(pn.c_str(), ImVec2(190 * u, 0))) capture_.start(a, BindingCapture::Pad, devices);
                     ImGui::SameLine();
                     if (ImGui::SmallButton(TX("effacer"))) {
                         c.bind[a].pad = PadInput{};
@@ -660,7 +1034,7 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                     const std::string jn = !cap_joy ? c.bind[a].joy.describe(devices)
                                            : capture_.tracking() ? TX("Aussi loin que voulu, puis relâchez...")
                                                            : TX("Appuyez, ou bougez à fond et relâchez...");
-                    if (ImGui::Button(jn.c_str(), ImVec2(300, 0))) capture_.start(a, BindingCapture::Joy, devices);
+                    if (ImGui::Button(jn.c_str(), ImVec2(300 * u, 0))) capture_.start(a, BindingCapture::Joy, devices);
                     ImGui::SameLine();
                     if (ImGui::SmallButton(TX("effacer##joy"))) {
                         c.bind[a].joy = JoyInput{};
@@ -675,52 +1049,100 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                 c.set_defaults();
                 cfg_.save();
             }
-            ImGui::EndTabItem();
+}
+
+void Launcher::page_sound(float u) {
+    heading(TX("Volume"));
+    auto percent = [&](const char *label, float &value) { // a 0..1 setting as 0-100%
+        ImGui::SetNextItemWidth(320 * u);
+        int v = int(value * 100.0f + 0.5f);
+        if (ImGui::SliderInt(label, &v, 0, 100, "%d%%")) {
+            value = float(v) / 100.0f;
+            cfg_.save();
         }
-        if (ImGui::BeginTabItem(TX("Son"))) {
-            ImGui::Spacing();
-            auto percent = [&](const char *label, float &value) { // a 0..1 setting as 0-100%
-                ImGui::SetNextItemWidth(200);
-                int v = int(value * 100.0f + 0.5f);
-                if (ImGui::SliderInt(label, &v, 0, 100, "%d%%")) {
-                    value = float(v) / 100.0f;
-                    cfg_.save();
-                }
-            };
-            percent(TX("Volume"), cfg_.volume);
-            ImGui::SameLine();
-            if (ImGui::Checkbox(TX("Muet"), &cfg_.mute)) cfg_.save();
-            ImGui::Spacing();
-            percent(TX("Musique"), cfg_.music_volume);
-            percent(TX("Effets"), cfg_.effects_volume);
+    };
+    percent(TX("Volume"), cfg_.volume);
+    ImGui::SameLine();
+    if (ImGui::Checkbox(TX("Muet"), &cfg_.mute)) cfg_.save();
+    percent(TX("Musique"), cfg_.music_volume);
+    percent(TX("Effets"), cfg_.effects_volume);
+    ImGui::TextDisabled(TX("L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n"
+                        "100 %% et 100 %% : le mélange de la carte son de la borne."));
 #ifndef M2_MOBILE
-            const char *versions[] = {TX("Arcade"), TX("Saturn / Windows (CD)"), TX("Dreamcast")};
-            int version = static_cast<int>(cfg_.music_version);
-            ImGui::SetNextItemWidth(250);
-            if (ImGui::Combo(TX("Version de la musique"), &version, versions, IM_ARRAYSIZE(versions))) {
-                cfg_.music_version = static_cast<MusicVersion>(version);
+    heading(TX("Musique"));
+    {   // the music selector: one card per version, with what is found on this PC
+        std::string root = cfg_.music_directory;
+        if (root.empty()) {
+            const char *base = SDL_GetBasePath();
+            root = std::string(base ? base : "") + "musiques-locales";
+        }
+        if (root.back() != '/' && root.back() != '\\') root += '/';
+        struct Card { MusicVersion version; const char *name, *about; };
+        const Card cards[] = {
+            {MusicVersion::Arcade, TX("Arcade"), TX("La musique de la borne, jouée par sa carte son. Toujours disponible.")},
+            {MusicVersion::SaturnWindows, TX("Saturn / Windows (CD)"), TX("Les pistes du CD, en fichiers WAV que vous avez extraits de votre disque.")},
+            {MusicVersion::Dreamcast, TX("Dreamcast"), TX("Les pistes de la version Dreamcast, en fichiers WAV extraits de votre disque.")},
+        };
+        const float card_w = std::max(260 * u, (ImGui::GetContentRegionAvail().x - 2 * ImGui::GetStyle().ItemSpacing.x) / 3);
+        const float card_h = ImGui::GetFontSize() * 6.2f;
+        const bool row = ImGui::GetContentRegionAvail().x >= 3 * card_w; // else one under the other
+        for (int k = 0; k < 3; k++) {
+            const Card &c = cards[k];
+            int found = 3;
+            if (c.version != MusicVersion::Arcade) {
+                found = 0;
+                for (int slot = 0; slot < 3; slot++)
+                    for (const char *name : music_paths(c.version, slot)) {
+                        if (!name) break;
+                        std::error_code ec;
+                        if (std::filesystem::exists(std::filesystem::u8path(root + name), ec)) { ++found; break; }
+                    }
+            }
+            const bool chosen = cfg_.music_version == c.version;
+            if (k && row) ImGui::SameLine();
+            ImGui::PushID(k);
+            const ImVec2 a = ImGui::GetCursorScreenPos();
+            if (ImGui::InvisibleButton("card", ImVec2(row ? card_w : ImGui::GetContentRegionAvail().x, card_h)) && !chosen) {
+                cfg_.music_version = c.version;
                 cfg_.save();
             }
-#endif
-            ImGui::TextDisabled(TX("L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n"
-                                "100 %% et 100 %% : le mélange de la carte son de la borne."));
-
-            ImGui::Spacing();
-            ImGui::Separator();
-            if (ImGui::Checkbox(TX("Son natif (expérimental, réinitialiser)"), &cfg_.native_audio)) cfg_.save();
-            ImGui::TextDisabled(TX("Séquenceur et mixeur natifs ; le son de référence reste disponible pour comparer."));
-            ImGui::EndTabItem();
+            const bool hot = ImGui::IsItemHovered() || ImGui::IsItemFocused();
+            const ImVec2 b = ImGui::GetItemRectMax();
+            ImDrawList *dl = ImGui::GetWindowDrawList();
+            const float r = 10 * scale_, pad = 16 * scale_;
+            dl->AddRectFilled(a, b, ImGui::GetColorU32(chosen ? ImVec4(0.10f, 0.30f, 0.30f, 1) : hot ? kFieldHover : kField), r);
+            dl->AddRect(a, b, ImGui::GetColorU32(chosen ? kMint : ImVec4(0.63f, 0.83f, 0.93f, 0.35f)), r, 0, (chosen ? 3 : 1.5f) * scale_);
+            ImGui::PushFont(display_, ImGui::GetFontSize() * 1.15f);
+            dl->AddText(ImVec2(a.x + pad, a.y + pad), ImGui::GetColorU32(chosen ? kMint : kCream), c.name);
+            const float title_h = ImGui::GetFontSize();
+            ImGui::PopFont();
+            ImGui::PushFont(nullptr, ImGui::GetFontSize() * 0.82f);
+            dl->AddText(nullptr, 0, ImVec2(a.x + pad, a.y + pad + title_h + 6 * scale_), ImGui::GetColorU32(kSubdued),
+                        c.about, nullptr, b.x - a.x - 2 * pad);
+            const std::string state = c.version == MusicVersion::Arcade ? std::string(TX("Dans la ROM"))
+                                    : found == 3 ? std::string(TX("3 pistes sur 3 trouvées"))
+                                    : found ? TXF("%d pistes sur 3 trouvées", found) : std::string(TX("Fichiers absents"));
+            dl->AddText(ImVec2(a.x + pad, b.y - pad - ImGui::GetFontSize()),
+                        ImGui::GetColorU32(found == 3 ? kMint : found ? kAmber : ImVec4(1, 0.55f, 0.45f, 1)),
+                        (chosen ? state + "   /   " + TX("Choisie") : state).c_str());
+            ImGui::PopFont();
+            ImGui::PopID();
         }
-
-        ImGui::EndTabBar();
+        char dir[1024];
+        std::snprintf(dir, sizeof dir, "%s", cfg_.music_directory.c_str());
+        ImGui::SetNextItemWidth(-1);
+        ImGui::TextUnformatted(TX("Dossier des musiques (vide : musiques-locales, à côté du jeu)"));
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::InputText("##music_directory", dir, sizeof dir, ImGuiInputTextFlags_EnterReturnsTrue)) {
+            cfg_.music_directory = dir;
+            cfg_.save();
+        }
+        ImGui::TextDisabled("%s", TX("Les fichiers restent sur ce PC : le jeu ne les copie ni ne les envoie. S'il manque une piste, la musique de la borne la remplace."));
     }
-    ImGui::PopTextWrapPos();
-#ifdef M2_MOBILE
-    if (ImGui::IsWindowHovered() && !ImGui::IsAnyItemActive() && ImGui::IsMouseDragging(0))
-        ImGui::SetScrollY(ImGui::GetScrollY() - ImGui::GetIO().MouseDelta.y);
 #endif
-    ImGui::End();
-    return result;
+    heading(TX("Moteur du son"));
+    if (ImGui::Checkbox(TX("Son natif (expérimental, réinitialiser)"), &cfg_.native_audio)) cfg_.save();
+    ImGui::TextDisabled(TX("Séquenceur et mixeur natifs ; le son de référence reste disponible pour comparer."));
 }
 
 } // namespace app

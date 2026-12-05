@@ -36,6 +36,9 @@ class GpuRenderer {
     std::array<float,3> sun_direction_{};
     float sun_disc_limit_ = 0;
 public:
+    // the home's live background: the game's 3D without its front text
+    // layers (PUSH START, FREEPLAY, logos); never set in a race
+    bool hide_front = false;
     void set_surface_sun(const std::array<float,3>& light, float diameter_degrees);
     void set_cherry_presentation(bool interpolated) { cherry_interpolated_ = interpolated; }
 

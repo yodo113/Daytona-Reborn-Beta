@@ -583,7 +583,19 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         }
 
         // HUD overlay quad? (Raster::render_one's test, on the projected outline)
-        int dx = 0;
+        int dx = 0, dy = 0;
+        const auto map_shift = video.map_offset();
+        if ((map_shift.x || map_shift.y) && rt::Geo::hud_overlay_address(poly.object_oba) && poly.num_vertices) {
+            const auto &v = poly.v[0];
+            const float z = v.p[0] + std::numeric_limits<float>::min();
+            const float x = crtc_x + poly.center[0] + v.x / z;
+            const float y = 384 - poly.center[1] + crtc_y - v.y / z;
+            const auto bounds = rt::HudLayout::bounds[rt::HudLayout::Map];
+            if (x >= margin + bounds.x && y >= bounds.y) {
+                dx = map_shift.x;
+                dy = map_shift.y;
+            }
+        }
         if (hud_dx && poly.z == hud_z) {
             float bx0 = 1e9f, bx1 = -1e9f, by0 = 1e9f, by1 = -1e9f;
             for (int k = 0; k < poly.num_vertices; k++) {
@@ -602,7 +614,7 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         const int wide = margin && poly.viewport[0] <= 0 && poly.viewport[2] >= 495 ? margin : 0;
         const int x0 = std::max(poly.viewport[0] - wide + render_x + dx, 0),
                   x1 = std::min(poly.viewport[2] + wide + render_x + dx, w - 1);
-        const int y0 = std::max((384 - poly.viewport[3]) + render_y, 0), y1 = std::min((384 - poly.viewport[1]) + render_y, h - 1);
+        const int y0 = std::max((384 - poly.viewport[3]) + render_y + dy, 0), y1 = std::min((384 - poly.viewport[1]) + render_y + dy, h - 1);
         if (x0 > x1 || y0 > y1) continue;
         const SDL_Rect clip{x0, y0, x1 - x0 + 1, y1 - y0 + 1};
         const bool first_cherry = cherry_deferred_ && i >= first_blossom && cherry_batch_begin_ == ~0u;
@@ -661,7 +673,7 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             const rt::GeoVertex &g0 = poly.v[k];
             const float z = g0.p[0] + std::numeric_limits<float>::min();
             const float ooz = 1.0f / z; // render_one, textured: p[0] = 1/z, p[1..2] scaled by it / 8
-            v[k] = {float(crtc_x + dx + poly.center[0]) + g0.x / z, float((384 - poly.center[1]) + crtc_y) - g0.y / z, depth,
+            v[k] = {float(crtc_x + dx + poly.center[0]) + g0.x / z, float((384 - poly.center[1]) + crtc_y + dy) - g0.y / z, depth,
                     ooz, g0.p[1] * ooz * (1.0f / 8.0f), g0.p[2] * ooz * (1.0f / 8.0f),
                     r, g, b, texture_slot, {material.info[0], material.info[1], material.info[2], material.info[3]},
                     {material.more[0], material.more[1]}};
@@ -1278,7 +1290,7 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
             SDL_DrawGPUPrimitives(pass, b.count, 1, b.first, 0);
         }
     }
-    if (!deferred) draw_quad(cpu_front ? quad_pipe_ : front_pipe_); // apres les cerisiers sinon
+    if (!deferred && !hide_front) draw_quad(cpu_front ? quad_pipe_ : front_pipe_); // apres les cerisiers sinon
     SDL_EndGPURenderPass(pass);
     if (!shadow_inputs) return true;
 
@@ -1439,7 +1451,7 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
         if ((pass = SDL_BeginGPURenderPass(cmd, &front_ct, 1, &dt))) {
             SDL_SetGPUViewport(pass, &viewport);
             SDL_PushGPUVertexUniformData(cmd, 0, screen, sizeof screen);
-            draw_quad(cpu_front ? quad_pipe_ : front_pipe_);
+            if (!hide_front) draw_quad(cpu_front ? quad_pipe_ : front_pipe_);
             SDL_EndGPURenderPass(pass);
         }
         SDL_GPUColorTargetInfo front_zt{};

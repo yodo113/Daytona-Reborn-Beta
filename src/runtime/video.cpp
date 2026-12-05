@@ -807,7 +807,7 @@ void Video::screen_update(const std::vector<GeoPoly> &polys, int windows, const 
         for (uint32_t i = 0; i < kGpuTileWords; ++i) gpu_tile_words_[i] = tile(kGpuTileFirst + i);
         std::copy_n(pens_, kGpuPens, gpu_pens_.data());
         if (margin_) coverage_ = polys.empty() ? 0 : raster_.coverage_estimate(polys, windows, crtc_x_ + margin_, crtc_y_);
-        hud_on_ = margin_ && hud_edges_ && raster_.find_race_hud(polys, crtc_x_ + margin_, crtc_y_);
+        hud_on_ = (hud_edges_ && margin_ && raster_.find_race_hud(polys, crtc_x_ + margin_, crtc_y_)) || race_layout_active_;
         if (hud_on_) {
             before = ticks();
             std::fill(sys24_.begin(), sys24_.end(), 0u);
@@ -920,7 +920,7 @@ void Video::screen_update(const std::vector<GeoPoly> &polys, int windows, const 
 #ifdef M2_VITA_RENDER_OPT
     before = ticks();
     if (external_3d_ && margin_)
-        hud_on_ = hud_edges_ && raster_.find_race_hud(polys, crtc_x_ + margin_, crtc_y_);
+        hud_on_ = (hud_edges_ || layout_.custom()) && raster_.find_race_hud(polys, crtc_x_ + margin_, crtc_y_);
     const bool rebuild_background = background_dirty_ && !gpu_background();
     if (rebuild_background) {
         // All tile writes are replacements, not blends. Drawing the back
@@ -1016,7 +1016,7 @@ void Video::screen_update(const std::vector<GeoPoly> &polys, int windows, const 
 #endif
 #ifndef M2_DC_MEMORY
         if (margin_) {
-            hud_on_ = hud_edges_ && raster_.find_race_hud(polys, crtc_x_ + margin_, crtc_y_);
+            hud_on_ = (hud_edges_ || layout_.custom()) && raster_.find_race_hud(polys, crtc_x_ + margin_, crtc_y_);
             set_raster_hud_moves();
             std::fill(screen_.begin(), screen_.end(), 0u);
             if (hud_on_) copy_front_hud_to_edges(screen_);
@@ -1033,14 +1033,14 @@ void Video::screen_update(const std::vector<GeoPoly> &polys, int windows, const 
     capture_layer(screen_.data());
     // Widescreen, HUD at the edges: the front tilemaps are drawn first, to
     // decide which HUD groups move; 3D windows inside a moved group go with it.
-    const bool hud_edges = margin_ && hud_edges_;
+    const bool hud_edges = (margin_ && hud_edges_) || layout_.custom();
     if (hud_edges) {
         before = ticks();
         std::fill(sys24_.begin(), sys24_.end(), 0u);
         for (int layer = 3; layer >= 0; --layer) draw(sys24_, (layer << 1) | 1, 0);
         profile_.tile_draw += ticks() - before;
         // Only while the race HUD is on screen (its condition panel's box).
-        const bool race_hud = raster_.find_race_hud(polys, crtc_x_ + margin_, crtc_y_);
+        const bool race_hud = raster_.find_race_hud(polys, crtc_x_ + margin_, crtc_y_) || race_layout_active_;
         if (race_hud != hud_on_) { hud_on_ = race_hud; set_raster_hud_moves(); render_done_ = false; }
     }
     if (!render_done_ && !polys.empty()) {
@@ -1103,7 +1103,8 @@ constexpr int kHudJoin = 4;
 
 void Video::set_raster_hud_moves() {
     // The condition panel's overlay quads go with the right-hand group.
-    raster_.set_hud_shift(hud_on_ ? kHudGroups[1].side * margin_ : 0);
+    raster_.set_map_offset(map_offset());
+    raster_.set_hud_shift(hud_on_ && hud_edges_ ? kHudGroups[1].side * margin_ : 0);
 }
 
 void Video::copy_front_hud_to_edges(std::vector<uint32_t> &out) {
@@ -1149,18 +1150,34 @@ void Video::copy_front_hud_to_edges(std::vector<uint32_t> &out) {
         }
     }
     // Each blob's move: its group's, if it lies wholly inside one.
-    hud_move_.assign(hud_box_.size(), 0);
-    for (size_t l = 0; l < hud_box_.size(); ++l)
-        for (const HudGroup &G : kHudGroups) {
-            const auto &b = hud_box_[l];
-            if (b[0] >= G.x0 && b[1] <= G.x1 && b[2] >= G.y0 && b[3] <= G.y1) hud_move_[l] = G.side * margin_;
+    hud_move_.assign(hud_box_.size(), {0, 0});
+    for (size_t l = 0; l < hud_box_.size(); ++l) {
+        const auto &b = hud_box_[l];
+        for (const HudGroup &g : kHudGroups)
+            if (hud_edges_ && b[0] >= g.x0 && b[1] <= g.x1 && b[2] >= g.y0 && b[3] <= g.y1)
+                hud_move_[l] = {g.side * margin_, 0};
+        for (int item = 0; item < HudLayout::Count; ++item) {
+            const auto r = HudLayout::bounds[item];
+            if (layout_.custom() && b[0] >= r.x && b[1] <= r.x + r.w && b[2] >= r.y && b[3] <= r.y + r.h)
+                hud_move_[l] = layout_.offset(item, margin_, hud_edges_);
         }
-    const size_t out_w = size_t(width());
+    }
+    const int out_w = width();
+    const bool custom = layout_.custom();
+    const auto rank = HudLayout::bounds[HudLayout::Position];
+    const auto rank_offset = layout_.offset(HudLayout::Position, margin_, hud_edges_);
     for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
-            const size_t i = size_t(y) * W + size_t(x);
-            if (const uint32_t pixel = sys24_[i])
-                out[size_t(y) * out_w + size_t(margin_ + x + hud_move_[size_t(hud_label_[i])])] = pixel;
+            const size_t i = size_t(y) * W + x;
+            if (const uint32_t pixel = sys24_[i]) {
+                auto delta = hud_move_[size_t(hud_label_[i])];
+                // At double-digit places the rank touches the condition frame after
+                // blob dilation. Their actual pixels occupy separate rows.
+                if (custom && x >= rank.x && y < rank.h) delta = rank_offset;
+                const int px = margin_ + x + delta.x, py = y + delta.y;
+                if (px >= 0 && px < out_w && py >= 0 && py < H)
+                    out[size_t(py) * out_w + px] = pixel;
+            }
         }
 }
 

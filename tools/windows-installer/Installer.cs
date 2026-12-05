@@ -73,7 +73,7 @@ internal static class Installer
         }
     }
 
-    private static readonly string[] UpgradeVersions = { "0.16", "0.15" };
+    private static readonly string[] UpgradeVersions = { "0.16.1", "0.16", "0.15" };
 
     private static string InstalledRom(string folder)
     {
@@ -104,15 +104,15 @@ internal static class Installer
         {
             using (var picker = new FolderBrowserDialog())
             {
-                picker.Description = T("Choisissez le dossier de votre installation 0.15 ou 0.16 contenant setup.ps1 et roms.",
-                                       "Select your 0.15 or 0.16 installation folder containing setup.ps1 and roms.");
+                picker.Description = T("Choisissez le dossier de votre installation 0.15, 0.16 ou 0.16.1 contenant setup.ps1 et roms.",
+                                       "Select your 0.15, 0.16 or 0.16.1 installation folder containing setup.ps1 and roms.");
                 picker.ShowNewFolderButton = false;
                 if (Directory.Exists(oldRoot)) picker.SelectedPath = oldRoot;
                 if (picker.ShowDialog() != DialogResult.OK) return null;
                 rom = InstalledRom(picker.SelectedPath);
             }
-            if (rom == null && MessageBox.Show(T("Installation 0.15 complète introuvable. Choisir un autre dossier ?",
-                                                  "A complete 0.15 or 0.16 installation was not found. Choose another folder?"),
+            if (rom == null && MessageBox.Show(T("Installation précédente complète introuvable. Choisir un autre dossier ?",
+                                                  "A complete 0.15, 0.16 or 0.16.1 installation was not found. Choose another folder?"),
                     Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return null;
         }
         string question = T("Mettre à jour cette installation vers la ", "Update this installation to ") + Version +

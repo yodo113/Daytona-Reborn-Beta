@@ -4,6 +4,7 @@
 #pragma once
 
 #include "app/controls.h"
+#include "runtime/hud_layout.h"
 #include "app/music_cue.h"
 
 #include <string>
@@ -44,6 +45,7 @@ struct Config {
     std::string aspect;        // "4:3" (the cabinet's, in every mode), "" (automatic: the window's shape in the
                                // native mode, else the original), "16:10", "16:9", "21:9", "32:9", "48:9"
     bool arcade_43() const { return aspect == "4:3"; }
+    rt::HudLayout hud_layout;
     bool hud_edges = false;    // with widescreen: lap times, position and maps at the screen edges
     bool stretch_backdrop = false; // with widescreen, in-game: the tile backdrop stretched across the width, else plain sky
     int draw_distance = 0;     // scenery: 0 = the game's own, -2..+2 (rt::Enhance)

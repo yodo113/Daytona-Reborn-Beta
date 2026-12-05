@@ -259,6 +259,15 @@ void Raster::render_one(GeoPoly poly, int crtc_x, int crtc_y, int render_x, int 
         v.y = float((384 - poly.center[1]) + crtc_y) - (v.y / (v.p[0] + std::numeric_limits<float>::min()));
     }
 
+    if ((map_offset_.x || map_offset_.y) && Geo::hud_overlay_address(poly.object_oba) &&
+        poly.v[0].y >= HudLayout::bounds[HudLayout::Map].y && poly.v[0].x >= margin_ + HudLayout::bounds[HudLayout::Map].x) {
+        for (int i = 0; i < poly.num_vertices; ++i) {
+            poly.v[i].x += float(map_offset_.x);
+            poly.v[i].y += float(map_offset_.y);
+        }
+        render_x += map_offset_.x;
+        render_y += map_offset_.y;
+    }
     // Widescreen, HUD at the edges: the condition panel's own overlay quads
     // (its z, inside its box) move with the HUD; nothing else does.
     if (hud_dx_ && poly.z == hud_z_) {

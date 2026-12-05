@@ -52,7 +52,13 @@ void hook_car_view_cone(Cpu &c) {
     if (!wide_cars_on() || !state || state->width <= 496) return;
     // g0 = int(|x|) - 5; compare as if |x| were seen in the original width.
     const int32_t g0 = int32_t(c.m_r[16]), z = int32_t(c.m_r[10]);
-    const int64_t scaled = ((int64_t(g0) + 5) * 496) / state->width - 5;
+    // Triple screen trial (M2_CAR_CONE_ALL=1): every car listed whatever its
+    // direction, for the side views; the race still sees the original count.
+    static const bool cone_all = [] {
+        const char *v = std::getenv("M2_CAR_CONE_ALL");
+        return v && v[0] == '1';
+    }();
+    const int64_t scaled = cone_all ? int64_t(-(1 << 30)) : ((int64_t(g0) + 5) * 496) / state->width - 5;
     c.m_r[16] = uint32_t(int32_t(scaled));
     current_car_extra = z <= g0 && z > int32_t(scaled); // dropped by the original test only
 }

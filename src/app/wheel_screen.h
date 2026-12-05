@@ -26,7 +26,10 @@ public:
     bool handle_event(const SDL_Event &e, Config &cfg, const Devices &devices);
     void preview_event(const SDL_Event &event);
     bool draw_preview(const Config &cfg, const Devices &devices);
-    Result draw(Config &cfg, const Devices &devices);
+    // `embedded`: inside the settings' Wheels page (app/launcher.h), in its
+    // window and its text size, without a Back button.
+    Result draw(Config &cfg, const Devices &devices, bool embedded = false);
+    bool capturing() const { return capture_.active(); }
     void close(); // leaving the screen: stop any test and capture
 
 private:

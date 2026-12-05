@@ -1,6 +1,12 @@
-# Daytona Reborn 0.16.1 bêta pour Windows
+# Daytona Reborn 0.16.2 bêta pour Windows
 
-## Notes pour les joueurs
+## Nouveautés à essayer
+
+L’accueil propose le choix Jour/Nuit et la boîte automatique ou manuelle. Dans Réglages → Image et HUD, choisissez le panorama 32:9 ou 48:9 et placez la minicarte, les temps et la position sur l’aperçu. Le profil mémorise ces positions. Le menu musique propose les créations de Retro Upgrade Atelier. Les balises de nuit guident l’entrée des stands.
+
+Dans « Joueurs sur ce PC », choisissez le nombre de pilotes puis « Jouer ». À deux ou à trois, la course se déroule sur Beginner de jour. J1 utilise le clavier ou un volant. J2 et J3 utilisent chacun leur manette. Le mode à trois est expérimental. Avec moins de trois écrans, ses trois fenêtres se partagent l’écran principal.
+
+## Mesures des versions précédentes
 
 **Mode Nuit.** Le préréglage respecte le choix VRR du joueur. G-SYNC et FreeSync sont facultatifs. Sur écran à fréquence fixe, laisser l’option VRR décochée. [Annonce Nightona sur GitHub](https://github.com/yodo113/Daytona-Reborn-Beta/issues/10).
 
@@ -14,9 +20,9 @@ Sur Beginner à deux, chaque joueur voit l’accueil PC pendant la connexion, pu
 
 ### English notice for the release page
 
-**Daytona Reborn 0.16.1 beta for Windows is in testing.** Did everything work on your PC? We’d love to hear that too. A quick “Setup worked on Windows 11” tells us which setups are working for players. Thanks for taking a moment to let us know.
+**Daytona Reborn 0.16.2 beta for Windows is in testing.** Did everything work on your PC? We’d love to hear that too. A quick “Setup worked on Windows 11” tells us which setups are working for players. Thanks for taking a moment to let us know.
 
-Choose **Setup** for a first installation or **Update** if you already have Daytona Reborn 0.15 or 0.16.
+Choose **Setup** for a first installation or **Update** if you already have Daytona Reborn 0.15, 0.16 or 0.16.1.
 
 Please tell us which file you used, your Windows version, and whether the desktop shortcut launched the game. If you used **Update**, did it keep your saves, language, display settings (including HDR and frame smoothing), and audio settings?
 
@@ -26,6 +32,14 @@ If you use a wheel, pedals, a shifter, or a gamepad, please include the make and
 
 Choose **Night** on the home screen before selecting **Play**. Choose **Day** for a daytime solo race. The preset keeps your VRR preference. G-SYNC and FreeSync are optional. The 120 FPS smoothing target depends on your hardware, display and graphics settings.
 
-For **experimental local multiplayer**, connect two displays in extended desktop mode and choose the two-player option on the home screen. Each player sees the PC interface while connecting, then races on Beginner in a borderless window covering their display. A portrait display shows a centered landscape view. Frame smoothing targets up to 120 FPS per display. Race audio plays once, using player one’s volume settings. Player one uses the keyboard or a configured wheel, player two uses an Xbox-compatible gamepad. The local race uses daytime lighting and arcade shadows.
+Under **Players on this PC**, choose one, two or three players, then **Play**. Local multiplayer runs on Beginner in daylight. Two players need two extended displays. Three players use one display each when available, or three windows on the primary monitor. Player one uses a wheel or the keyboard. Players two and three each use a gamepad. Please include your resolution per player and whether you recorded the race when reporting frame rates.
+
+In **Picture & HUD**, preview a 32:9 or 48:9 panorama, move the minimap, position and lap times, then return to the race with your layout. The separate projection experiment for one driver with three angled monitors currently produces offline comparison frames.
 
 Use **Check for updates** on the home screen to check GitHub for newer Windows betas. If one is available, the game offers to open its official download page.
+
+For the offline three-view experiment on Windows, install Pillow for Python and run the following from the source directory. Use the path to your own ROM. The output is one PNG. An optional recorded input file can be supplied with `--inputs`.
+
+```powershell
+py -3 tools/triple_screen_preview.py path/to/daytona.exe path/to/daytona.zip preview.png
+```

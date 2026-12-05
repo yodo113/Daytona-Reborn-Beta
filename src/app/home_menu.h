@@ -2,6 +2,8 @@
 
 #include "runtime/race_request.h"
 
+#include "imgui.h"
+
 #include <functional>
 #include <string>
 
@@ -19,7 +21,7 @@ public:
         mode_ = request.mode;
     }
     Action draw(bool has_race, bool loading, bool night, const char *message, float opacity,
-                const std::function<bool()> &preview, int local_seat, int &original_track);
+                const std::function<bool()> &preview, int local_seat, int &original_track, int local_players = 2);
     // The output actually in use, shown at the bottom right (HDR10 or SDR,
     // with why when HDR10 was asked for).
     void set_hdr(bool hdr, bool requested, const std::string &reason) {
@@ -28,16 +30,35 @@ public:
         hdr_reason_ = reason;
     }
     rt::RaceCourse course() const { return course_; }
+    // The quick switches at the bottom right: sun shadows, sky light, 120 fps
+    // smoothing (the settings' own; null: not offered). `ready`: the rendering
+    // they need (hardware, double buffering); else they are shown off.
+    struct Quick { bool *shadows = nullptr, *sky = nullptr, *smooth = nullptr; bool ready = false; };
+    void set_quick(const Quick &q) { quick_ = q; }
+    // the channel's logo (Retro Upgrade Atelier), a round mark in the corner:
+    // the billboard's animation, `frames` square frames in a grid of
+    // `columns`; none: not drawn
+    void set_logo(ImTextureID logo, int frames, int columns) { logo_ = logo, logo_frames_ = frames, logo_columns_ = columns; }
+    bool quick_changed() { const bool c = quick_changed_; quick_changed_ = false; return c; } // save the settings
+    ImFont *display_font() const { return display_; } // the headline and body typefaces, for the settings
+    ImFont *body_font() const { return body_; }
     rt::StartRaceRequest request() const { return {course_, transmission_, mode_}; }
 
+    int local_players() const { return players_; }
+
 private:
+    int players_ = 1;
     enum class Screen { Ready, Loading, Paused };
     Screen screen_ = Screen::Ready;
     rt::RaceCourse course_ = rt::RaceCourse::Beginner;
     rt::RaceTransmission transmission_ = rt::RaceTransmission::Automatic;
     rt::RaceMode mode_ = rt::RaceMode::Normal;
     ImFont *display_ = nullptr, *body_ = nullptr;
+    ImTextureID logo_ = 0;
+    int logo_frames_ = 1, logo_columns_ = 1;
     bool hdr_ = false, hdr_requested_ = false;
+    Quick quick_;
+    bool quick_changed_ = false;
     std::string hdr_reason_;
 };
 

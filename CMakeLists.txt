@@ -389,6 +389,8 @@ if(EXISTS ${GEN_DIR}/gen_table.cpp AND EXISTS ${TGP_GEN} AND EXISTS ${SND_GEN})
                 DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/assets/rua-96.bin" VERBATIM)
             add_dependencies(daytona daytona_billboard)
         endif()
+        add_custom_command(TARGET daytona POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/assets/hud-preview.bmp" "$<TARGET_FILE_DIR:daytona>/hud-preview.bmp" VERBATIM)
         # Interface languages (app/i18n.h): lang/<code>.po next to the game
         add_custom_command(TARGET daytona POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_CURRENT_SOURCE_DIR}/assets/sakura-branches.bin" "$<TARGET_FILE_DIR:daytona>/sakura-branches.bin" VERBATIM)

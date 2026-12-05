@@ -29,7 +29,7 @@ public:
         valid &= (unsigned(settings[8]) | (unsigned(settings[9]) << 8)) == crc(settings);
         if (!valid)
             for (unsigned i = 0; i < settings.size(); ++i) settings[i] = board.read_byte(factory + i);
-        settings[0x0b] = uint8_t(local_seat);  // SINGLE, MASTER or SLAVE
+        settings[0x0b] = uint8_t(std::min(local_seat, 2u));  // SINGLE, MASTER or SLAVE
         if (local_seat) settings[0x0c] = uint8_t(local_seat - 1);
         settings[0x10] = 26; // coin assignment 27, FREE PLAY (zero-based)
         settings[0x14] = 1;  // free-play flag consumed by the guest's credit gate

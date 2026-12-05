@@ -974,7 +974,6 @@ int main(int argc, char **argv) {
         app::i18n::add_fonts();
     }
     bool settings = false, pc_race = false, local_menu = false;
-    bool wheels = false; // the wheel screen (app/wheel_screen.h), from the home
     bool solo = false;
     std::string home_message;
     uint64_t reveal_at = 0;
@@ -1111,7 +1110,64 @@ int main(int argc, char **argv) {
 
     app::Launcher launcher(cfg, window);
 #ifndef M2_MOBILE
-    app::WheelScreen wheel_screen;
+    if (pc_home) launcher.set_fonts(home_menu.display_font(), home_menu.body_font()); // the settings in the home's type
+    SDL_GPUTexture *hud_preview = nullptr;
+    if (const char *dir = SDL_GetBasePath()) {
+        const auto path = std::filesystem::path(dir) / "hud-preview.bmp";
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(path, ec)) {
+            Uint32 preview_w = 0, preview_h = 0;
+            hud_preview = load_bmp_texture(dev, path.string().c_str(), preview_w, preview_h);
+            launcher.set_hud_preview(hud_preview);
+        }
+    }
+#endif
+#ifndef M2_MOBILE
+    // The home's channel logo: the billboard's own animation (rua-96.bin next
+    // to the game, 96 frames of 256 x 256 with their mipmaps), the first
+    // level of each frame in a 10 x 10 grid
+    SDL_GPUTexture *home_logo = nullptr;
+    if (const char *dir = SDL_GetBasePath()) {
+        size_t size = 0;
+        void *bytes = SDL_LoadFile((std::string(dir) + "rua-96.bin").c_str(), &size);
+        constexpr Uint32 side = 256, frames = 96, columns = 10, mip_texels = 87381;
+        if (bytes && size == size_t(frames) * mip_texels * 4) {
+            const Uint32 aw = side * columns, ah = side * ((frames + columns - 1) / columns);
+            const SDL_GPUTextureCreateInfo info{SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                SDL_GPU_TEXTUREUSAGE_SAMPLER, aw, ah, 1, 1, SDL_GPU_SAMPLECOUNT_1, 0};
+            home_logo = SDL_CreateGPUTexture(dev, &info);
+            SDL_GPUTransferBufferCreateInfo tb{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, aw * ah * 4, 0};
+            SDL_GPUTransferBuffer *upload = home_logo ? SDL_CreateGPUTransferBuffer(dev, &tb) : nullptr;
+            bool ok = false;
+            if (upload) {
+                if (auto *dst = static_cast<Uint8 *>(SDL_MapGPUTransferBuffer(dev, upload, false))) {
+                    std::memset(dst, 0, size_t(aw) * ah * 4);
+                    for (Uint32 f = 0; f < frames; ++f) {
+                        const Uint8 *src = static_cast<const Uint8 *>(bytes) + size_t(f) * mip_texels * 4;
+                        const Uint32 x0 = (f % columns) * side, y0 = (f / columns) * side;
+                        for (Uint32 y = 0; y < side; ++y)
+                            std::memcpy(dst + (size_t(y0 + y) * aw + x0) * 4, src + size_t(y) * side * 4, side * 4);
+                    }
+                    SDL_UnmapGPUTransferBuffer(dev, upload);
+                    if (SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(dev)) {
+                        SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
+                        const SDL_GPUTextureTransferInfo from{upload, 0, aw, ah};
+                        SDL_GPUTextureRegion to{};
+                        to.texture = home_logo;
+                        to.w = aw, to.h = ah, to.d = 1;
+                        SDL_UploadToGPUTexture(copy, &from, &to, false);
+                        SDL_EndGPUCopyPass(copy);
+                        ok = SDL_SubmitGPUCommandBuffer(cmd);
+                    }
+                }
+                SDL_ReleaseGPUTransferBuffer(dev, upload);
+            }
+            if (!ok && home_logo) SDL_ReleaseGPUTexture(dev, home_logo), home_logo = nullptr;
+            if (home_logo) home_menu.set_logo((ImTextureID)(intptr_t)home_logo, int(frames), int(columns));
+        }
+        SDL_free(bytes);
+    }
+    app::WheelScreen wheel_screen; // the home's wheel preview; the Wheels page is the launcher's
 #endif
     app::ForceFeedback ffb; // the drive board on the steering device
     std::unique_ptr<rt::LinkTransport> link; // link play (declared first: outlives the game, which holds it)
@@ -1153,7 +1209,7 @@ int main(int argc, char **argv) {
         have_audio = false;
         native_fault = false;
         timed_audio_active = audio_timing_probe && solo_mode;
-        native_active = pair.seat != 2 && (cfg.native_audio || timed_audio_active);
+        native_active = pair.seat <= 1 && (cfg.native_audio || timed_audio_active);
         try {
             auto images = rt::import_rom_set(cfg.rom_path);
             if (native_active) {
@@ -1170,11 +1226,11 @@ int main(int argc, char **argv) {
                 native_audio.volume(cfg.volume);
                 native_audio.volumes(cfg.music_volume, cfg.effects_volume);
                 native_audio.mute(cfg.mute || (pair.seat && !pair.raced));
-            } else if (audio_initialized && pair.seat != 2) {
+            } else if (audio_initialized && pair.seat <= 1) {
                 have_audio = audio.open(snd::SoundBoard::kYmClock / 144.0, snd::SoundBoard::kPcmClock / 224.0);
                 if (!have_audio) std::fprintf(stderr, "daytona: reference audio unavailable (%s)\n", SDL_GetError());
             }
-            game = std::make_unique<rt::GameLoop>(std::move(images), !native_active && pair.seat != 2);
+            game = std::make_unique<rt::GameLoop>(std::move(images), !native_active && pair.seat <= 1);
             if (timed_audio_active) std::printf("daytona: experimental UART audio timing probe\n");
             std::printf("daytona: audio backend %s\n", native_active
                 ? "native (experimental, 48000 Hz device clock; no reference sound board)" : "reference");
@@ -1184,7 +1240,7 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
                 if (pair.seat) {
                     rt::PcSolo::configure(game->board(), unsigned(pair.seat));
-                    link = std::make_unique<LocalCable>(std::getenv("DAYTONA_LOCAL_SESSION"),pair.seat);
+                    link = std::make_unique<LocalCable>(std::getenv("DAYTONA_LOCAL_SESSION"),pair.seat,pair.seats);
                     std::printf("daytona: local arcade link, player %d\n",pair.seat);
                 } else
 #endif
@@ -1208,6 +1264,7 @@ int main(int argc, char **argv) {
     };
 
     bool in_launcher = true, running = true, have_frame = false, new_frame = false;
+    bool home_attract_failed = false; // the home's live background could not start: keep the drawn scene
 #ifndef M2_MOBILE
     if (capture_status) running = false;
 #endif
@@ -1458,7 +1515,7 @@ int main(int argc, char **argv) {
 #endif
             devices.handle_event(e);
 #ifndef M2_MOBILE
-            if (pc_home && !wheels) wheel_screen.preview_event(e);
+            if (pc_home && !settings) wheel_screen.preview_event(e);
 #endif
             app::trace_input_event(cfg.controls.trace, e, game ? game->frames() : 0);
             if (e.type == SDL_EVENT_QUIT) {
@@ -1472,23 +1529,17 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
             const bool back = (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_ESCAPE) ||
                 (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST);
-            // The wheel screen first: its capture takes Escape; its buttons are
-            // being tested, so a gamepad's East does not leave it.
             if (pair.seat) {
                 if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_ESCAPE) {
                     if (pair.raced) local_menu = !local_menu;
                     else running = false;
                 }
                 if (local_menu || !pair.raced || in_launcher) ImGui_ImplSDL3_ProcessEvent(&e);
-            } else if (pc_home && wheels) {
-                if (!wheel_screen.handle_event(e, cfg, devices)) {
-                    if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_ESCAPE)
-                        wheel_screen.close(), wheels = false;
-                    else ImGui_ImplSDL3_ProcessEvent(&e);
-                }
             } else
+            // Back leaves the settings unless a capture takes it, or East is a
+            // button under test on the Wheels page (Launcher::keeps_back).
             if (pc_home && back && solo) cancel_start();
-            else if (pc_home && back && settings) settings = false;
+            else if (pc_home && back && settings && !launcher.keeps_back(e)) launcher.leave(), settings = false;
             else if (pc_home && pc_race && !in_launcher && e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
                      e.gbutton.button == SDL_GAMEPAD_BUTTON_START) in_launcher = true;
             else if (pc_home && (solo || (in_launcher && !settings))) ImGui_ImplSDL3_ProcessEvent(&e);
@@ -1592,7 +1643,32 @@ int main(int argc, char **argv) {
             std::printf("daytona: frame pacing: %s\n", p.describe(refresh).c_str());
         }
         launcher.set_pacing_status(pacer.pacing().describe(refresh));
-        if (game && !in_launcher)
+#ifndef M2_MOBILE
+        // The home's background: the game itself in its attract mode, running
+        // live behind the menu (its demo races), silent and without inputs.
+        // Off in Settings, during a race, a paused one or its start; after a
+        // race the game finds its way back to attract on its own.
+        // M2_HOME_ATTRACT=0: the drawn scene only.
+        static const bool attract_wanted = [] {
+            const char *v = std::getenv("M2_HOME_ATTRACT");
+            return !(v && v[0] == '0');
+        }();
+        const bool attract_home = attract_wanted && pc_home && !pair.seat && in_launcher && !solo && !pc_race &&
+                                  !settings && !capture_image && !native_fault;
+        if (attract_home && !game && !home_attract_failed && launcher.rom_ok()) {
+            home_attract_failed = !start_game();
+            if (home_attract_failed) launcher.set_error("");
+            // single cabinet, free play, as a solo race sets it: a profile
+            // left as a link MASTER would wait at the boot screen
+            else rt::PcSolo::configure(game->board());
+            have_frame = false;
+        }
+        const bool attract_bg = attract_home && game != nullptr;
+        gpu.hide_front = attract_bg; // its demo without PUSH START, FREEPLAY and logos (hardware renderer)
+#else
+        const bool attract_bg = false;
+#endif
+        if (game && (!in_launcher || attract_bg))
             if (const uint64_t wait = pacer.wait_ns(SDL_GetTicksNS())) SDL_DelayPrecise(wait); // VRR: hold the frame
         const uint64_t now = SDL_GetTicksNS();
 #ifndef M2_MOBILE
@@ -1604,7 +1680,7 @@ int main(int argc, char **argv) {
             SDL_GetWindowSizeInPixels(window, &pixel_width, &pixel_height) &&
             pixel_width > 0 && pixel_height > 0;
 #endif
-        if (game && !in_launcher) {
+        if (game && (!in_launcher || attract_bg)) {
 #ifndef M2_MOBILE
             // The solo panorama can be previewed letterboxed on a narrower display.
             {
@@ -1612,11 +1688,14 @@ int main(int argc, char **argv) {
                 if (pair.seat && window > 0) {
                     // A portrait monitor still gets a landscape race in its centre.
                     game->set_aspect(window >= 1.0 ? std::min(window, 21.0 / 9.0) : 16.0 / 9.0);
+                } else if (attract_bg && window > 0) {
+                    game->set_aspect(window); // the home's background fills the window
                 } else game->set_aspect(cfg.solo_race_aspect(window));
             }
 #else
             game->set_aspect(cfg.arcade_43() ? 0.0 : cfg.aspect_ratio());
 #endif
+            game->board().video().set_hud_layout(cfg.hud_layout, cfg.hud_layout.custom() && rt::PcSolo::in_race(game->board()));
             game->set_hud_edges(cfg.hud_edges);
             // shadows: a screen height above the top edge stays in the scene
             // (gantry, arch overhead), hidden by the clip rectangle
@@ -1638,9 +1717,13 @@ int main(int argc, char **argv) {
             pair.pre_input=SDL_GetTicksNS();
             const int due = pacer.frames(now);
             for (int frames = due; frames > 0; --frames) {
+#ifdef _WIN32
+                if (pair.seat && pair.seats == 3 && link && game->frames() % 4 == 0)
+                    static_cast<LocalCable *>(link.get())->pace_three(static_cast<unsigned>(game->frames()));
+#endif
                 rt::Inputs inputs = pair.seat ? pair.inputs(game->board(),cfg.controls,devices,game->frames()) : cfg.controls.sample(SDL_GetKeyboardState(nullptr), devices);
 #ifndef M2_MOBILE
-                if (solo) inputs = {}; // the runtime owns native startup inputs
+                if (solo || attract_bg) inputs = {}; // the runtime owns native startup inputs; the home's attract gets none
                 else if (pc_home) {
                     // Replays use absolute simulation ticks after the native start.
                     if (input_script && game->race_status() == rt::RaceStatus::Racing)
@@ -1654,7 +1737,7 @@ int main(int argc, char **argv) {
                     if (test_hold.apply(game->frames(), inputs.in0)) cfg.hold_test = false; // held: the box clears
                 }
 #ifndef M2_MOBILE
-                if (local_music.available() && game->sound()) {
+                if (local_music.available() && game->sound() && !attract_bg) {
                     game->run_frame_deferred_sound(inputs);
                     local_music.consume(game->deferred_sound_bytes());
                     game->sound()->set_volumes(arcade_music_volume(), cfg.effects_volume);
@@ -1725,8 +1808,9 @@ int main(int argc, char **argv) {
                 cfg.controls.touch = touch.values;
                 cfg.controls.touch_steering = touch.steering;
 #endif
-                if (pair.seat == 2) game->board().take_sound_bytes();
-                if (native_active) {
+                if (pair.seat > 1) game->board().take_sound_bytes();
+                if (native_active && attract_bg) game->board().take_sound_bytes(); // silent behind the home
+                else if (native_active) {
                     const auto bytes = game->board().take_sound_bytes();
 #ifndef M2_MOBILE
                     if (local_music.available()) {
@@ -2180,7 +2264,10 @@ int main(int argc, char **argv) {
             cancel_start();
         }
         const bool local_screen = pair.seat && (!pair.raced || local_menu || in_launcher);
-        const bool draw_home = local_screen || (pc_home && !settings && !wheels && (in_launcher || solo));
+        const bool draw_home = local_screen || (pc_home && !settings && (in_launcher || solo));
+        // the game's attract behind the home, once it is in attract (not its
+        // boot, nor the results after a race): else the drawn scene
+        const bool attract_shown = attract_bg && have_frame && draw_home && rt::PcSolo::in_attract(game->board());
         const float reveal = reveal_at ? std::clamp(float(now - reveal_at) / 240'000'000.f, 0.f, 1.f) : 1.f;
 #endif
         if (in_launcher
@@ -2201,11 +2288,29 @@ int main(int argc, char **argv) {
             ImGui::NewFrame();
 #ifndef M2_MOBILE
             if (draw_home) {
+                if (attract_shown) { // the menu's side darkened over the live picture, for reading
+                    const auto *view = ImGui::GetMainViewport();
+                    const float edge = view->Size.x * 0.46f;
+                    auto *back = ImGui::GetBackgroundDrawList();
+                    const ImU32 dark = IM_COL32(6, 14, 22, 225), clear = IM_COL32(6, 14, 22, 0);
+                    back->AddRectFilledMultiColor(view->Pos, {view->Pos.x + edge, view->Pos.y + view->Size.y},
+                                                  dark, clear, clear, dark);
+                }
                 home_menu.set_hdr(hdr_active, hdr10, hdr_reason);
+                {   // the quick switches: the settings' own values
+                    app::HomeMenu::Quick quick;
+#ifdef M2_RAY_TRACING
+                    quick.shadows = &cfg.sun_shadows, quick.sky = &cfg.sky_light;
+#endif
+                    quick.smooth = &cfg.interpolate;
+                    quick.ready = cfg.renderer == "hardware" && cfg.draw_mode == 0;
+                    home_menu.set_quick(quick);
+                }
                 const auto home_action = home_menu.draw(pc_race || (local_screen && pair.raced), solo || (local_screen && !pair.raced),
                     cfg.night_mode, local_screen && in_launcher ? launcher.error().c_str() : home_message.c_str(), 1.f, [&] {
                     return wheel_screen.draw_preview(cfg, devices);
-                }, pair.seat, cfg.original_track);
+                }, pair.seat, cfg.original_track, pair.seats);
+                if (home_menu.quick_changed()) cfg.save();
                 switch (home_action) {
 #ifdef _WIN32
                 case app::HomeMenu::MusicChanged: cfg.save(); break;
@@ -2247,23 +2352,27 @@ int main(int argc, char **argv) {
                     begin_solo(home_menu.request());
                     break;
                 case app::HomeMenu::Resume: if (pair.seat) local_menu = false; else in_launcher = false; break;
-                case app::HomeMenu::Settings: settings = true; break;
-                case app::HomeMenu::Wheels: wheels = true; break;
+                case app::HomeMenu::Settings:
+                    if (launcher.page() == app::Launcher::PageWheels) launcher.open(app::Launcher::PageGame);
+                    settings = true;
+                    break;
+                case app::HomeMenu::Wheels: launcher.open(app::Launcher::PageWheels), settings = true; break;
 #ifdef _WIN32
                 case app::HomeMenu::DualScreen: {
                     int count=0;
                     auto *displays=SDL_GetDisplays(&count);
                     SDL_free(displays);
-                    if(count<2 || !std::filesystem::is_regular_file(std::filesystem::u8path(cfg.rom_path))) {
+                    const int players = home_menu.local_players();
+                    if((players == 2 && count < 2) || !std::filesystem::is_regular_file(std::filesystem::u8path(cfg.rom_path))) {
                         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Daytona Reborn",
-                            TX("SÃ©lectionnez votre ROM et activez deux Ã©crans en bureau Ã©tendu."), window);
+                            TX("Vérifiez la ROM et les écrans du multijoueur local."), window);
                         break;
                     }
                     cfg.save();
                     const char *base=SDL_GetBasePath();
                     const std::string helper=std::string(base ? base : "")+"Daytona-DualScreen.exe";
                     const auto profile=app::Config::pref_dir();
-                    const char *args[]={helper.c_str(), cfg.rom_path.c_str(), profile.c_str(), app::i18n::current().c_str(), nullptr};
+                    const char *args[]={helper.c_str(), cfg.rom_path.c_str(), profile.c_str(), app::i18n::current().c_str(), players == 3 ? "3" : "2", nullptr};
                     const SDL_PropertiesID props=SDL_CreateProperties();
                     SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, const_cast<char **>(args));
                     SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN,true);
@@ -2278,8 +2387,6 @@ int main(int argc, char **argv) {
                 case app::HomeMenu::Cancel: cancel_start(); break;
                 default: break;
                 }
-            } else if (pc_home && wheels) {
-                if (wheel_screen.draw(cfg, devices) == app::WheelScreen::Back) wheel_screen.close(), wheels = false;
             } else
 #endif
             if (in_launcher) switch (launcher.draw(game != nullptr, devices
@@ -2294,7 +2401,7 @@ int main(int argc, char **argv) {
             case app::Launcher::Resume: in_launcher = false; break;
             case app::Launcher::Quit: running = false; break;
 #ifndef M2_MOBILE
-            case app::Launcher::Back: settings = false; break;
+            case app::Launcher::Back: launcher.leave(), settings = false; break;
 #endif
             default: break;
             }
@@ -2349,10 +2456,10 @@ int main(int argc, char **argv) {
 #endif
             bool painted = false;
 #ifndef M2_MOBILE
-            if (draw_home && home_3d)
+            if (draw_home && home_3d && !attract_shown)
                 painted = home_scene.render(cmd, target, sw, sh, capture_image ? 3.0 : double(now) / 1e9, 1.f);
             if (capture_image && !painted) capture_status = 1;
-            if (have_frame && !draw_home)
+            if (have_frame && (!draw_home || attract_shown))
 #else
             if (have_frame)
 #endif
@@ -2592,6 +2699,8 @@ int main(int argc, char **argv) {
     home_scene.shutdown();
     hdr_present.reset();
     sdr_curve.reset(); // before the device goes
+    if (hud_preview) SDL_ReleaseGPUTexture(dev, hud_preview);
+    if (home_logo) SDL_ReleaseGPUTexture(dev, home_logo);
     if (mire) SDL_ReleaseGPUTexture(dev, mire);
     if (capture_image) SDL_ReleaseGPUTexture(dev, capture_image);
     if (raster_target) SDL_ReleaseGPUTexture(dev, raster_target);

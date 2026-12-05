@@ -12,12 +12,12 @@
 class LocalCable final : public rt::LinkTransport {
   static constexpr uint32_t capacity = 1u << 18;
   struct Channel {
-    LONG ready, head, tail;
+    LONG ready, head, tail, frame;
     unsigned char bytes[capacity];
   };
   HANDLE mapping_ = nullptr;
   Channel *channels_ = nullptr;
-  int mine_;
+  int mine_, seats_, previous_, next_;
   static uint32_t load(LONG &value) {
     return static_cast<uint32_t>(InterlockedCompareExchange(&value, 0, 0));
   }
@@ -26,29 +26,35 @@ class LocalCable final : public rt::LinkTransport {
   }
 
 public:
-  LocalCable(const char *name, int seat) : mine_(seat - 1) {
-    if (!name || !*name || mine_ < 0 || mine_ > 1)
+  LocalCable(const char *name, int seat, int seats)
+      : mine_(seat - 1), seats_(seats), previous_(0), next_(0) {
+    if (!name || !*name || mine_ < 0 || mine_ >= seats || (seats != 2 && seats != 3))
       throw std::runtime_error("Invalid local session");
+    previous_ = (mine_ + seats - 1) % seats;
+    next_ = (mine_ + 1) % seats;
     mapping_ = OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, name);
     if (mapping_)
       channels_ = static_cast<Channel *>(MapViewOfFile(
-          mapping_, FILE_MAP_ALL_ACCESS, 0, 0, 2 * sizeof(Channel)));
+          mapping_, FILE_MAP_ALL_ACCESS, 0, 0, seats * sizeof(Channel)));
     if (!channels_) {
       if (mapping_)
         CloseHandle(mapping_);
-      throw std::runtime_error("Cannot open the two-player session");
+      throw std::runtime_error("Cannot open the local session");
     }
     store(channels_[mine_].ready, 1);
     // Both boards must boot together even when one display takes longer to
     // initialise.
     const auto deadline = GetTickCount64() + 120000;
-    while (load(channels_[1 - mine_].ready) == 0 && GetTickCount64() < deadline)
+    const auto pending = [](Channel &ch) { return load(ch.ready) == 0; };
+    const auto closed = [](Channel &ch) { return load(ch.ready) == 2; };
+    while (std::any_of(channels_, channels_ + seats_, pending) &&
+           !std::any_of(channels_, channels_ + seats_, closed) && GetTickCount64() < deadline)
       Sleep(5);
-    if (!rx_open()) {
+    if (!rx_open() || !tx_open()) {
       store(channels_[mine_].ready, 2);
       UnmapViewOfFile(channels_);
       CloseHandle(mapping_);
-      throw std::runtime_error("Second player did not start");
+      throw std::runtime_error("Local player did not start");
     }
   }
   ~LocalCable() override {
@@ -56,13 +62,25 @@ public:
     UnmapViewOfFile(channels_);
     CloseHandle(mapping_);
   }
+  // Limit boot skew when the three renderers finish warming up at different times.
+  void pace_three(unsigned frame) {
+    store(channels_[mine_].frame, frame);
+    const auto deadline = GetTickCount64() + 30000;
+    for (int seat = 0; seat < seats_; ++seat) {
+      while (load(channels_[seat].frame) + 12 < frame) {
+        if (load(channels_[seat].ready) != 1 || GetTickCount64() >= deadline)
+          throw std::runtime_error("Local player stopped advancing");
+        Sleep(1);
+      }
+    }
+  }
   void poll() override {}
   bool rx_open() const override {
-    return load(channels_[1 - mine_].ready) == 1;
+    return load(channels_[previous_].ready) == 1;
   }
-  bool tx_open() const override { return rx_open(); }
+  bool tx_open() const override { return load(channels_[next_].ready) == 1; }
   int read(uint8_t *dest, int limit) override {
-    Channel &c = channels_[1 - mine_];
+    Channel &c = channels_[previous_];
     const uint32_t tail = load(c.tail), pending = load(c.head) - tail;
     if (pending > capacity || load(c.ready) == 2)
       return -1;

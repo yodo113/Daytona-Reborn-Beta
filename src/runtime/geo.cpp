@@ -1831,6 +1831,24 @@ void Geo::bind_windshield_reflection() {
     }
 }
 
+
+// Triple screen trial: read once from the environment.
+static float triple_view_yaw() {
+	static const float yaw = [] {
+		const char *v = std::getenv("M2_VIEW_YAW");
+		return v && *v ? float(std::atof(v) * 3.14159265358979 / 180.0) : 0.0f;
+	}();
+	return yaw;
+}
+static float triple_view_zoom() {
+	static const float zoom = [] {
+		const char *v = std::getenv("M2_VIEW_ZOOM");
+		const double z = v && *v ? std::atof(v) : 1.0;
+		return float(z > 0.1 && z < 10.0 ? z : 1.0);
+	}();
+	return zoom;
+}
+
 void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalculate_facing,
                                     std::span<const std::array<float, 12>> poses)
 {
@@ -1841,7 +1859,24 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 	for (auto &entry : reference_primitives_) {
 		const uint32_t pose_command = entry.rom ? entry.command : entry.reflection_pose_command;
 		const bool has_pose = pose_command && pose_command <= poses.size();
-		const auto &matrix = has_pose ? poses[pose_command - 1] : entry.matrix;
+		const auto &base_matrix = has_pose ? poses[pose_command - 1] : entry.matrix;
+		// Triple screen trial (M2_VIEW_YAW, degrees, + = view turned right;
+		// M2_VIEW_ZOOM, focus multiplier): the camera turned about its own
+		// vertical axis, before clipping and projection.
+		std::array<float, 12> turned_matrix;
+		const bool turn = triple_view_yaw() != 0.0f && (entry.rom || has_pose);
+		if (triple_view_yaw() != 0.0f && !turn) continue; // already projected for the centre view only
+		if (turn) {
+			const float c = std::cos(triple_view_yaw()), s = std::sin(triple_view_yaw());
+			turned_matrix = base_matrix;
+			for (int col = 0; col < 4; ++col) {
+				const float x = base_matrix[3 * col], z = base_matrix[3 * col + 2];
+				turned_matrix[3 * col] = c * x - s * z;
+				turned_matrix[3 * col + 2] = s * x + c * z;
+			}
+		}
+		const auto &matrix = turn ? turned_matrix : base_matrix;
+		const float fx = entry.focus_x * triple_view_zoom(), fy = entry.focus_y * triple_view_zoom();
 		GeoVertex banks[2][8];
 		GeoVertex camera_space[3];
 		GeoVertex *verts = banks[0], *out = banks[1];
@@ -1856,8 +1891,8 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 				keep_object_position(&vertex);
 				transform_point(&vertex, matrix.data());
 				if (recalculate_facing && n < 3) camera_space[n] = vertex;
-				vertex.x *= entry.focus_x;
-				vertex.y *= entry.focus_y;
+				vertex.x *= fx;
+				vertex.y *= fy;
 				vertex.x = u2f(f2u(vertex.x) & 0xffffff00u);
 				vertex.y = u2f(f2u(vertex.y) & 0xffffff00u);
 				vertex.pz = u2f(f2u(vertex.pz) & 0xffffff00u);
@@ -1906,8 +1941,8 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 			caster.object_oba = entry.oba;
 			std::copy(matrix.begin(), matrix.end(), caster.object_matrix);
 			caster.mobile_key = entry.mobile_key;
-			caster.object_focus_x = entry.focus_x;
-			caster.object_focus_y = entry.focus_y;
+			caster.object_focus_x = fx;
+			caster.object_focus_y = fy;
 			caster.num_vertices = uint8_t(count);
 			std::copy_n(verts, count, caster.v);
 			continue;
@@ -1958,8 +1993,8 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 					caster.object_oba = entry.oba;
 					std::copy(matrix.begin(), matrix.end(), caster.object_matrix);
 					caster.mobile_key = entry.mobile_key;
-					caster.object_focus_x = entry.focus_x;
-					caster.object_focus_y = entry.focus_y;
+					caster.object_focus_x = fx;
+					caster.object_focus_y = fy;
 					// Preserve the original emission on fragments clipped by the viewport.
                     caster.object_command = entry.command;
                     caster.num_vertices = uint8_t(n);
@@ -1993,8 +2028,8 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 		poly.object_direct = entry.direct;
 		std::copy(matrix.begin(), matrix.end(), poly.object_matrix);
 		poly.mobile_key = entry.mobile_key;
-		poly.object_focus_x = entry.focus_x;
-		poly.object_focus_y = entry.focus_y;
+		poly.object_focus_x = fx;
+		poly.object_focus_y = fy;
 		poly.source_num_vertices = uint8_t(count);
 		for (int n = 0; n < count; ++n) {
 			const auto &source = entry.geometry.vertices[n];
@@ -2015,11 +2050,11 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 				for (int c = 0; c < 5; ++c) src[n][c] = poly.source_v[n][c];
 			const uint32_t tex_key = uint32_t(poly.texheader[2]) << 16 | poly.texheader[3];
 			bool cherry_replaced = false;
-			append_tree_star(output, src, count, matrix.data(), entry.focus_x, entry.focus_y, entry.planes.data(), true,
+			append_tree_star(output, src, count, matrix.data(), fx, fy, entry.planes.data(), true,
 			                 tex_key, entry.mobile_key.part != 0, replay_key, entry.oba, &cherry_replaced);
-			append_stand_fill(output, src, count, matrix.data(), entry.focus_x, entry.focus_y, entry.planes.data(), true,
+			append_stand_fill(output, src, count, matrix.data(), fx, fy, entry.planes.data(), true,
 			                  entry.oba, tex_key);
-			append_canyon_support(output, src, count, matrix.data(), entry.focus_x, entry.focus_y, entry.planes.data(), true,
+			append_canyon_support(output, src, count, matrix.data(), fx, fy, entry.planes.data(), true,
 			                      entry.oba, tex_key);
 			if (cherry_replaced) { // the fir card and its second triangle give way to the cherry tree
 				if (main_index + 1 < output.size()) output[main_index] = output.back();

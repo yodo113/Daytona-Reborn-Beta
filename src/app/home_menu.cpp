@@ -11,7 +11,9 @@
 #include <SDL3/SDL_process.h>
 #endif
 
+#include <cstdlib>
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <string>
@@ -26,7 +28,7 @@ void HomeMenu::init() {
     i18n::add_fonts(); // Chinese, Japanese, Arabic glyphs merged into it (the launcher's font)
     display_ = body_ = fallback;
 #ifdef _WIN32
-    if (const char *windows = SDL_GetEnvironmentVariable(SDL_GetEnvironment(), "WINDIR")) {
+    if (const char *windows = std::getenv("WINDIR")) { // the CRT ignores case: Explorer passes "windir"
         const std::string folder = std::string(windows) + "/Fonts/";
         const std::string headline = folder + "bahnschrift.ttf", body = folder + "segoeuib.ttf";
         if (std::ifstream(headline, std::ios::binary))
@@ -40,11 +42,11 @@ void HomeMenu::init() {
 #endif
 }
 
-HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const char *message, float opacity, const std::function<bool()> &preview, int local_seat, int &original_track) {
+HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const char *message, float opacity, const std::function<bool()> &preview, int local_seat, int &original_track, int local_players) {
     const auto *view = ImGui::GetMainViewport();
     const float w = view->Size.x, h = view->Size.y;
 #ifdef _WIN32
-    const float extra_row = local_seat ? 66.f : 122.f;
+    const float extra_row = local_seat ? 66.f : 100.f;
     const float layout_height = local_seat ? 900.f : 958.f;
 #else
     constexpr float extra_row = 0.f;
@@ -91,10 +93,10 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
     text(body_, 15, left+43*scale, top-7*scale, ice, TX("M O D E L   2    /    É D I T I O N   P C"));
     text(display_, 94, left-4*scale, top+24*scale, cream, "DAYTONA");
     text(body_, 26, left, top+123*scale, mint, "A R C A D E   N A T I V E");
-    text(body_, 18, left, top+184*scale, cream, local_seat ? (local_seat == 1 ? TX("Joueur 1") : TX("Joueur 2")) : loading ? TX("Préparation de la course...") : TX("Course solo"));
+    text(body_, 18, left, top+184*scale, cream, local_seat ? (local_seat == 1 ? TX("Joueur 1") : local_seat == 2 ? TX("Joueur 2") : TX("Joueur 3")) : loading ? TX("Préparation de la course...") : players_ > 1 ? TX("Multijoueur local") : TX("Course solo"));
     const char *tracks[] = {"Three Seven Speedway", "Dinosaur Canyon", "Seaside Street Galaxy"};
     const unsigned course = unsigned(course_);
-    text(display_, 24, left, top+211*scale, ice, tracks[course]);
+    text(display_, 24, left, top+211*scale, ice, tracks[players_ > 1 ? 0 : course]);
 
     const Screen screen = loading ? Screen::Loading : has_race ? Screen::Paused : Screen::Ready;
     const bool focus_primary = screen != screen_;
@@ -107,14 +109,15 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         const float progress = phase * (panel_width - 68 * scale);
         draw->AddRectFilled(px(left+progress,row), px(left+progress+68*scale,row+4*scale), mint);
         if (focus_primary) ImGui::SetKeyboardFocusHere();
-        if (local_seat) text(body_,17,left,row-36*scale,cream,TX("Préparation de la course à deux…"));
-        if (button(local_seat ? TX("Quitter la course à deux") : TX("Retour"),left,row+24*scale,panel_width,46*scale,false))
+        if (local_seat) text(body_,17,left,row-36*scale,cream,(local_players == 3 ? TX("Préparation de la course à trois…") : TX("Préparation de la course à deux…")));
+        if (button(local_seat ? (local_players == 3 ? TX("Quitter") : TX("Quitter la course à deux")) : TX("Retour"),left,row+24*scale,panel_width,46*scale,false))
             action = local_seat ? Quit : Cancel;
         ImGui::SetItemDefaultFocus();
     } else if (local_seat) {
         if (button(TX("Reprendre"),left,row,panel_width,63*scale,true)) action = Resume;
-        if (button(TX("Quitter la course à deux"),left,row+76*scale,panel_width,42*scale,false)) action = Quit;
+        if (button((local_players == 3 ? TX("Quitter") : TX("Quitter la course à deux")),left,row+76*scale,panel_width,42*scale,false)) action = Quit;
     } else {
+        ImGui::BeginDisabled(players_ > 1);
         text(body_, 15, left, top+247*scale, subdued,
              has_race ? TX("Mode de la prochaine course") : TX("Mode de jeu"));
         if (button(TX("Course normale"),left,top+270*scale,174*scale,38*scale,
@@ -123,20 +126,47 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         if (button(TX("Time Attack"),left+189*scale,top+270*scale,174*scale,38*scale,
                    mode_==rt::RaceMode::TimeAttack,16.f))
             mode_ = rt::RaceMode::TimeAttack;
-        text(body_, 15, left, top+319*scale, subdued,
-             has_race ? TX("Boîte de la prochaine course") : TX("Boîte de vitesses"));
-        if (button(TX("Automatique"),left,top+343*scale,174*scale,42*scale,
-                   transmission_==rt::RaceTransmission::Automatic,16.f))
-            transmission_ = rt::RaceTransmission::Automatic;
-        if (button(TX("Manuelle"),left+189*scale,top+343*scale,174*scale,42*scale,
-                   transmission_==rt::RaceTransmission::Manual,16.f))
-            transmission_ = rt::RaceTransmission::Manual;
+        // One switch for the gearbox, one for day or night: each shows the
+        // active choice in large type, a press changes it (the arrows say so).
+        auto toggle = [&](const char *id, const char *label, const char *state, float x, float y, float width) {
+            at(x, y);
+            const float height = 84 * scale;
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.08f,0.17f,0.24f,0.86f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.14f,0.34f,0.40f,0.95f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.34f,0.70f,0.64f,1));
+            ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(1,0.79f,0.39f,1));
+            const bool clicked = ImGui::Button(id, {width, height});
+            ImGui::PopStyleColor(4);
+            const ImVec2 a = px(x, y);
+            text(body_, 14, x + 14*scale, y + 10*scale, subdued, label);
+            // the state in large type, smaller only if it would reach the arrows
+            ImGui::PushFont(display_, 27 * scale);
+            const float state_width = ImGui::CalcTextSize(state).x;
+            ImGui::PopFont();
+            const float fit = std::min(1.f, (width - 74*scale) / std::max(1.f, state_width));
+            text(display_, 27 * fit, x + 14*scale, y + (34 + 27 * (1 - fit) * 0.5f)*scale, cream, state);
+            // two arrows, one each way: the switch
+            const float cx = a.x + width - 26*scale, cy = a.y + height*0.5f, r = 9*scale;
+            draw->AddLine({cx - r, cy - 5*scale}, {cx + r, cy - 5*scale}, mint, 2.5f*scale);
+            draw->AddTriangleFilled({cx + r + 5*scale, cy - 5*scale}, {cx + r - 2*scale, cy - 11*scale}, {cx + r - 2*scale, cy + 1*scale}, mint);
+            draw->AddLine({cx - r, cy + 6*scale}, {cx + r, cy + 6*scale}, mint, 2.5f*scale);
+            draw->AddTriangleFilled({cx - r - 5*scale, cy + 6*scale}, {cx - r + 2*scale, cy}, {cx - r + 2*scale, cy + 12*scale}, mint);
+            return clicked;
+        };
+        const bool manual = transmission_ == rt::RaceTransmission::Manual;
 #ifdef _WIN32
-        text(body_, 15, left, top+390*scale, subdued, TX("Ambiance de la course"));
-        if (button(TX("Jour"),left,top+414*scale,174*scale,38*scale,!night,16.f)) action = Day;
-        if (button(TX("Nuit"),left+189*scale,top+414*scale,174*scale,38*scale,night,16.f)) action = Night;
-        text(body_,15,left,top+458*scale,subdued,TX("Musique de course"));
-        at(left,top+478*scale);
+        const float half = 174*scale;
+#else
+        const float half = panel_width;
+#endif
+        if (toggle("##gearbox", has_race ? TX("Boîte de la prochaine course") : TX("Boîte de vitesses"),
+                   manual ? TX("Manuelle") : TX("Automatique"), left, top+322*scale, half))
+            transmission_ = manual ? rt::RaceTransmission::Automatic : rt::RaceTransmission::Manual;
+#ifdef _WIN32
+        if (toggle("##daynight", TX("Ambiance de la course"), night ? TX("Nuit") : TX("Jour"), left+189*scale, top+322*scale, half))
+            action = night ? Day : Night;
+        text(body_,15,left,top+420*scale,subdued,TX("Musique de course"));
+        at(left,top+440*scale);
         ImGui::PushFont(body_,17*scale);
         ImGui::SetNextItemWidth(panel_width);
         const char *automatic = TX("Musique du circuit");
@@ -153,13 +183,16 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         }
         ImGui::PopFont();
 #endif
+        ImGui::EndDisabled();
         if (focus_primary) ImGui::SetKeyboardFocusHere();
         if (button(has_race ? TX("Reprendre") : TX("Jouer"),left,row,panel_width,63*scale,true))
-            action = has_race ? Resume : Play;
+            action = has_race ? Resume : players_ > 1 ? DualScreen : Play;
         ImGui::SetItemDefaultFocus();
-        if (button("01",left,row+76*scale,111*scale,42*scale,course==0)) course_ = Course::Beginner;
-        if (button("02",left+126*scale,row+76*scale,111*scale,42*scale,course==1)) course_ = Course::Advanced;
-        if (button("03",left+252*scale,row+76*scale,111*scale,42*scale,course==2)) course_ = Course::Expert;
+        ImGui::BeginDisabled(players_ > 1);
+        if (button("01",left,row+76*scale,111*scale,42*scale,(players_ > 1 || course==0))) course_ = Course::Beginner;
+        if (button("02",left+126*scale,row+76*scale,111*scale,42*scale,players_ == 1 && course==1)) course_ = Course::Advanced;
+        if (button("03",left+252*scale,row+76*scale,111*scale,42*scale,players_ == 1 && course==2)) course_ = Course::Expert;
+        ImGui::EndDisabled();
         if (button(TX("Réglages"),left,row+131*scale,111*scale,47*scale,false)) action = Settings;
         if (button(TX("Volants"),left+126*scale,row+131*scale,111*scale,47*scale,false)) action = Wheels;
         if (button(TX("Quitter"),left+252*scale,row+131*scale,111*scale,47*scale,false)) action = Quit;
@@ -183,8 +216,19 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
                     TX("Impossible de lancer la recherche de mises à jour."), nullptr);
             }
             ImGui::EndDisabled();
-            if (button(TX("Deux joueurs · deux écrans"),left,row+239*scale,panel_width,42*scale,false)) action=DualScreen;
-            ImGui::SetItemTooltip(TX("Expérimental : Beginner, un écran par joueur. J1 : volant ou clavier. J2 : manette Xbox."));
+            at(left, row+238*scale);
+            ImGui::PushFont(body_, 16*scale);
+            ImGui::TextUnformatted(TX("Joueurs sur ce PC"));
+            ImGui::SetNextItemWidth(panel_width);
+            const char *choices[] = {TX("1 joueur (solo)"), TX("2 joueurs en local"), TX("3 joueurs en local (expérimental)")};
+            if (ImGui::BeginCombo("##local-players", choices[players_ - 1])) {
+                for (int i = 0; i < 3; ++i) {
+                    if (ImGui::Selectable(choices[i], players_ == i + 1)) players_ = i + 1;
+                    if (players_ == i + 1) ImGui::SetItemDefaultFocus();
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::PopFont();
         }
 #endif
     }
@@ -197,8 +241,67 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         ImGui::PopFont();
     }
     const float bottom = h - 51 * scale;
+    if (!loading && (quick_.shadows || quick_.smooth)) {
+        // Quick switches, at the bottom right over the scene: the effects
+        // players change most, without opening the settings.
+        struct Chip { const char *label; bool *value; bool usable; };
+        const Chip chips[] = {
+            {TX("Ombres"), quick_.shadows, quick_.ready},
+            {TX("Lumière du ciel"), quick_.sky, quick_.ready && quick_.shadows && *quick_.shadows},
+            {TX("Lissage 120 i/s"), quick_.smooth, quick_.ready},
+        };
+        ImGui::PushFont(body_, 17 * scale);
+        const float pad = 16 * scale, gap = 10 * scale, ch = 40 * scale;
+        float total = 0;
+        for (const Chip &c : chips)
+            if (c.value) total += ImGui::CalcTextSize(c.label).x + 2 * pad + 22 * scale + gap;
+        float x = w - left - total + gap;
+        const float y = bottom - ch - 14 * scale;
+        for (const Chip &c : chips) {
+            if (!c.value) continue;
+            const float cw = ImGui::CalcTextSize(c.label).x + 2 * pad + 22 * scale;
+            const bool on = c.usable && *c.value;
+            at(x, y);
+            ImGui::PushID(c.label);
+            ImGui::BeginDisabled(!c.usable);
+            ImGui::PushStyleColor(ImGuiCol_Button, on ? ImVec4(0.57f,0.98f,0.80f,0.95f) : ImVec4(0.05f,0.12f,0.17f,0.78f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, on ? ImVec4(0.78f,1,0.90f,1) : ImVec4(0.14f,0.34f,0.40f,0.95f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.34f,0.70f,0.64f,1));
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0,0,0,0)); // drawn below, after the mark
+            ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(1,0.79f,0.39f,1));
+            if (ImGui::Button(c.label, {cw, ch})) *c.value = !*c.value, quick_changed_ = true;
+            ImGui::PopStyleColor(5);
+            ImGui::EndDisabled();
+            ImGui::PopID();
+            const ImU32 ink = on ? color({0.025f,0.12f,0.14f,1}) : c.usable ? cream : color({0.55f,0.62f,0.66f,1});
+            const ImVec2 mark = px(x + pad + 7 * scale, y + ch / 2);
+            if (on) draw->AddCircleFilled(mark, 6 * scale, ink);
+            else draw->AddCircle(mark, 6 * scale, ink, 0, 1.5f * scale);
+            draw->AddText(px(x + pad + 22 * scale, y + (ch - ImGui::GetFontSize()) / 2), ink, c.label);
+            x += cw + gap;
+        }
+        ImGui::PopFont();
+        text(body_, 13, w - left - total + gap, y - 22 * scale, subdued,
+             quick_.ready ? TX("Pris en compte au prochain lancement du jeu") : TX("Demande le rendu Matériel (Réglages > Affichage)"));
+    }
+    if (logo_ && !local_seat) { // the channel's mark, bottom right above the quick switches
+        const float d = 88 * scale;
+        const ImVec2 a = px(w - left - d, bottom - 54 * scale - 40 * scale - d);
+        const ImVec2 z = {a.x + d, a.y + d};
+        // the billboard's cycle (its two logos, green then orange, each
+        // giving way to the other through the flame), ten times slower than
+        // on the billboard (0.96 s there): each logo held about 3.5 s
+        constexpr double period = 9.6;
+        const int frame = int(std::fmod(ImGui::GetTime(), period) / period * logo_frames_) % logo_frames_;
+        const int rows = (logo_frames_ + logo_columns_ - 1) / logo_columns_;
+        const float cw = 1.f / logo_columns_, chh = 1.f / rows, inset = 0.035f;
+        const float u = (frame % logo_columns_) * cw, v = (frame / logo_columns_) * chh;
+        draw->AddImageRounded(logo_, a, z, {u + inset * cw, v + inset * chh}, {u + (1 - inset) * cw, v + (1 - inset) * chh},
+                              IM_COL32_WHITE, d * 0.5f);
+        draw->AddCircle({a.x + d / 2, a.y + d / 2}, d / 2, color({0.72f,0.85f,0.91f,0.45f}), 0, 1.5f * scale);
+    }
     draw->AddLine(px(left,bottom), px(w-left,bottom), color({0.72f,0.85f,0.91f,0.38f}), scale);
-    text(body_, 13, left, bottom+12*scale, subdued, local_seat ? TX("DEUX JOUEURS   /   DEUX ÉCRANS") : TX("SOLO   /   JEU LIBRE"));
+    text(body_, 13, left, bottom+12*scale, subdued, local_seat ? (local_players == 3 ? "TROIS JOUEURS" : TX("DEUX JOUEURS   /   DEUX ÉCRANS")) : TX("SOLO   /   JEU LIBRE"));
     const auto ratio = ImGui::GetIO().DisplayFramebufferScale;
     std::string mode=hdr10_status_text(hdr_,hdr_requested_,hdr_reason_);
     if(vibrance::active()) mode+="   /   RTX Dynamic Vibrance "+std::to_string(vibrance::intensity)+" %";

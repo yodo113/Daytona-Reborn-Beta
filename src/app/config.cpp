@@ -32,6 +32,7 @@ void Config::load() {
 }
 
 void Config::read(std::istream &f) {
+    hud_layout = {};
     vibrance::enabled=false;
     vibrance::intensity=25;
     hdr_shadow::depth = 0;
@@ -47,6 +48,16 @@ void Config::read(std::istream &f) {
         else if (k == "skip_launcher") skip_launcher = v == "1";
         else if (k == "aspect") aspect = v;
         else if (k == "language") language = v;
+        else if (k == "hud_times" || k == "hud_position" || k == "hud_map") {
+            int x, y;
+            char extra;
+            if (std::sscanf(v.c_str(), "%d,%d %c", &x, &y, &extra) == 2 &&
+                x >= 0 && x <= rt::HudLayout::units && y >= 0 && y <= rt::HudLayout::units) {
+                auto item = k == "hud_times" ? rt::HudLayout::Times :
+                            k == "hud_map" ? rt::HudLayout::Map : rt::HudLayout::Position;
+                hud_layout.anchors[item] = {x, y};
+            }
+        }
         else if (k == "hud_edges") hud_edges = v == "1";
         else if (k == "stretch_backdrop") stretch_backdrop = v == "1";
         else if (k == "draw_distance") draw_distance = std::clamp(std::atoi(v.c_str()), -2, 2);
@@ -168,6 +179,11 @@ void Config::write(std::ostream &f) const {
     f << "skip_launcher=" << (skip_launcher ? 1 : 0) << "\n";
     f << "aspect=" << aspect << "\n";
     f << "language=" << language << "\n";
+    constexpr const char *hud_keys[] = {"hud_times", "hud_position", "hud_map"};
+    for (int i = 0; i < rt::HudLayout::Count; ++i) {
+        auto p = hud_layout.anchors[i];
+        if (p.x >= 0 && p.y >= 0) f << hud_keys[i] << "=" << p.x << "," << p.y << "\n";
+    }
     f << "hud_edges=" << (hud_edges ? 1 : 0) << "\n";
     f << "stretch_backdrop=" << (stretch_backdrop ? 1 : 0) << "\n";
     f << "draw_distance=" << draw_distance << "\n";

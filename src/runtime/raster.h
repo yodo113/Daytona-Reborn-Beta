@@ -13,6 +13,7 @@
 // ground truth for the GPU renderer, checked against MAME frame by frame.
 // See THIRD_PARTY.md.
 #pragma once
+#include "runtime/hud_layout.h"
 
 #include "runtime/geo.h"
 
@@ -67,6 +68,7 @@ public:
     // never the 3D scene around them. No box: the race HUD is not on screen.
     static constexpr uint16_t kHudOverlayZ = 0x0fff;
     bool find_race_hud(const std::vector<GeoPoly> &polys, int crtc_x, int crtc_y);
+    void set_map_offset(HudPoint p) { map_offset_ = p; }
     void set_hud_shift(int dx) { hud_dx_ = dx; }
     // The box find_race_hud found (x0, x1, y0, y1 in 496-wide coordinates)
     // and its sort z, for the hardware renderer's copy of the move.
@@ -83,6 +85,7 @@ public:
 
 private:
     int stride_ = 512, margin_ = 0;
+    HudPoint map_offset_{0,0};
     int hud_dx_ = 0;                           // HUD overlay move (0 = none)
     float hud_box_[4] = {0, 0, 0, 0};          // the condition box: x0, x1, y0, y1 (496-wide)
     uint16_t hud_z_ = 0;
