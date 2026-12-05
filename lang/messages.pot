@@ -1178,3 +1178,6 @@ msgstr ""
 
 msgid "Multijoueur local"
 msgstr ""
+
+msgid "TROIS JOUEURS"
+msgstr ""

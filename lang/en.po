@@ -1265,3 +1265,6 @@ msgstr "Select two or three players on the home screen, then Play. Race on Begin
 
 msgid "Multijoueur local"
 msgstr "Local multiplayer"
+
+msgid "TROIS JOUEURS"
+msgstr "THREE PLAYERS"

@@ -121,10 +121,10 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         text(body_, 15, left, top+247*scale, subdued,
              has_race ? TX("Mode de la prochaine course") : TX("Mode de jeu"));
         if (button(TX("Course normale"),left,top+270*scale,174*scale,38*scale,
-                   mode_==rt::RaceMode::Normal,16.f))
+                   players_ > 1 || mode_==rt::RaceMode::Normal,16.f))
             mode_ = rt::RaceMode::Normal;
         if (button(TX("Time Attack"),left+189*scale,top+270*scale,174*scale,38*scale,
-                   mode_==rt::RaceMode::TimeAttack,16.f))
+                   players_ == 1 && mode_==rt::RaceMode::TimeAttack,16.f))
             mode_ = rt::RaceMode::TimeAttack;
         // One switch for the gearbox, one for day or night: each shows the
         // active choice in large type, a press changes it (the arrows say so).
@@ -153,7 +153,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
             draw->AddTriangleFilled({cx - r - 5*scale, cy + 6*scale}, {cx - r + 2*scale, cy}, {cx - r + 2*scale, cy + 12*scale}, mint);
             return clicked;
         };
-        const bool manual = transmission_ == rt::RaceTransmission::Manual;
+        const bool manual = players_ == 1 && transmission_ == rt::RaceTransmission::Manual;
 #ifdef _WIN32
         const float half = 174*scale;
 #else
@@ -163,7 +163,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
                    manual ? TX("Manuelle") : TX("Automatique"), left, top+322*scale, half))
             transmission_ = manual ? rt::RaceTransmission::Automatic : rt::RaceTransmission::Manual;
 #ifdef _WIN32
-        if (toggle("##daynight", TX("Ambiance de la course"), night ? TX("Nuit") : TX("Jour"), left+189*scale, top+322*scale, half))
+        if (toggle("##daynight", TX("Ambiance de la course"), (players_ == 1 && night) ? TX("Nuit") : TX("Jour"), left+189*scale, top+322*scale, half))
             action = night ? Day : Night;
         text(body_,15,left,top+420*scale,subdued,TX("Musique de course"));
         at(left,top+440*scale);
@@ -301,7 +301,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         draw->AddCircle({a.x + d / 2, a.y + d / 2}, d / 2, color({0.72f,0.85f,0.91f,0.45f}), 0, 1.5f * scale);
     }
     draw->AddLine(px(left,bottom), px(w-left,bottom), color({0.72f,0.85f,0.91f,0.38f}), scale);
-    text(body_, 13, left, bottom+12*scale, subdued, local_seat ? (local_players == 3 ? "TROIS JOUEURS" : TX("DEUX JOUEURS   /   DEUX ÉCRANS")) : TX("SOLO   /   JEU LIBRE"));
+    text(body_, 13, left, bottom+12*scale, subdued, (local_seat ? local_players : players_) == 3 ? TX("TROIS JOUEURS") : (local_seat || players_ == 2) ? TX("DEUX JOUEURS   /   DEUX ÉCRANS") : TX("SOLO   /   JEU LIBRE"));
     const auto ratio = ImGui::GetIO().DisplayFramebufferScale;
     std::string mode=hdr10_status_text(hdr_,hdr_requested_,hdr_reason_);
     if(vibrance::active()) mode+="   /   RTX Dynamic Vibrance "+std::to_string(vibrance::intensity)+" %";
