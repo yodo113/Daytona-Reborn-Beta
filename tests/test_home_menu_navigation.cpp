@@ -73,7 +73,7 @@ struct Screen {
     const char *focus() const {
         auto *home = ImGui::FindWindowByName("Daytona accueil");
         if (home) for (auto label : {"Jouer", "Reprendre", "Retour", "##gearbox", "01", "02", "03",
-                                     "Réglages", "Quitter", "Nouvelle course"})
+                                     "Réglages", "Quitter", "Nouvelle course", "##local-players"})
             if (home->GetID(label) == ImGui::GetCurrentContext()->NavId) return label;
         return "(none)";
     }
@@ -120,6 +120,24 @@ int main() try {
                 "Expert choice not applied");
         expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
         require(confirm() == app::HomeMenu::Play, "Expert Manual did not request Play");
+#ifdef _WIN32
+        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "##local-players"; ++i)
+            expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        require(std::string_view(screen.focus()) == "##local-players", "cannot focus local player count");
+        require(confirm() == app::HomeMenu::Stay, "player count opened a race");
+        expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        require(confirm() == app::HomeMenu::Stay && screen.menu.local_players() == 3, "three-player choice missing");
+        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "Jouer"; ++i)
+            expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        require(confirm() == app::HomeMenu::DualScreen, "Play did not request the selected local race");
+        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "##local-players"; ++i)
+            expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        require(confirm() == app::HomeMenu::Stay, "count could not be reopened");
+        expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        require(confirm() == app::HomeMenu::Stay && screen.menu.local_players() == 1, "solo choice missing");
+#endif
         screen.loading = true;
         for (int i = 0; i < 3; ++i) screen.frame();
         require(confirm() == app::HomeMenu::Cancel, "default loading action did not cancel");
