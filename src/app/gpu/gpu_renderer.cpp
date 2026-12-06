@@ -582,21 +582,16 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
                 continue;
         }
 
-        // HUD overlay quad? (Raster::render_one's test, on the projected outline)
+        // Moving a HUD object also moves every face crossing its widget bounds.
         int dx = 0, dy = 0;
-        const auto map_shift = video.map_offset();
-        if ((map_shift.x || map_shift.y) && rt::Geo::hud_overlay_address(poly.object_oba) && poly.num_vertices) {
-            const auto &v = poly.v[0];
-            const float z = v.p[0] + std::numeric_limits<float>::min();
-            const float x = crtc_x + poly.center[0] + v.x / z;
-            const float y = 384 - poly.center[1] + crtc_y - v.y / z;
-            const auto bounds = rt::HudLayout::bounds[rt::HudLayout::Map];
-            if (x >= margin + bounds.x && y >= bounds.y) {
-                dx = map_shift.x;
-                dy = map_shift.y;
-            }
-        }
-        if (hud_dx && poly.z == hud_z) {
+        const auto hud_object = rt::Geo::hud_object(poly.object_oba);
+        if (hud_object == rt::Geo::HudObject::Map) {
+            const auto shift = video.map_offset();
+            dx = shift.x;
+            dy = shift.y;
+        } else if (hud_object == rt::Geo::HudObject::Condition) {
+            dx = hud_dx;
+        } else if (hud_dx && poly.z == hud_z) {
             float bx0 = 1e9f, bx1 = -1e9f, by0 = 1e9f, by1 = -1e9f;
             for (int k = 0; k < poly.num_vertices; k++) {
                 const rt::GeoVertex &g0 = poly.v[k];

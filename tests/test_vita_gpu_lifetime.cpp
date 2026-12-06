@@ -448,6 +448,12 @@ void test_vertices(vita::GpuFastRenderer &renderer, const Images &images) {
     mock::require(video.raster().hud_polygon_offset(projected) == 0, "only panel exact z moves");
     projected.z = 0x8000;
     mock::require(video.raster().hud_polygon_offset(projected) == 0, "scenery is not moved with HUD");
+    // A migrated HUD-at-edges profile has no custom anchors.
+    mock::require(video.map_offset() == rt::HudPoint{93, 0}, "course outline and markers need the edge offset");
+    for (uint32_t address : {0x8d5efau, 0x8d5f4bu, 0x8d5f9cu}) {
+        projected.object_oba = address;
+        mock::require(video.raster().hud_polygon_offset(projected) == 93, "condition object left behind");
+    }
     video.set_wide_margin(0);
     polys[0] = polygon(); polys[0].texheader[0] = 0;
     mock::require(run() == 1, "valid solid triangle did not submit");

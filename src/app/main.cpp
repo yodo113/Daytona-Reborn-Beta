@@ -1695,7 +1695,7 @@ int main(int argc, char **argv) {
 #else
             game->set_aspect(cfg.arcade_43() ? 0.0 : cfg.aspect_ratio());
 #endif
-            game->board().video().set_hud_layout(cfg.hud_layout, cfg.hud_layout.custom() && rt::PcSolo::in_race(game->board()));
+            game->board().video().set_hud_layout(cfg.hud_layout, (cfg.hud_layout.custom() || cfg.hud_edges) && rt::PcSolo::in_race(game->board()));
             game->set_hud_edges(cfg.hud_edges);
             // shadows: a screen height above the top edge stays in the scene
             // (gantry, arch overhead), hidden by the clip rectangle

@@ -1,4 +1,4 @@
-# Daytona Reborn 0.16.2 bêta pour Windows
+# Daytona Reborn 0.16.4 bêta pour Windows
 
 ## Nouveautés à essayer
 
@@ -20,9 +20,9 @@ Sur Beginner à deux, chaque joueur voit l’accueil PC pendant la connexion, pu
 
 ### English notice for the release page
 
-**Daytona Reborn 0.16.2 beta for Windows is in testing.** Did everything work on your PC? We’d love to hear that too. A quick “Setup worked on Windows 11” tells us which setups are working for players. Thanks for taking a moment to let us know.
+**Daytona Reborn 0.16.4 beta for Windows is in testing.** Did everything work on your PC? We’d love to hear that too. A quick “Setup worked on Windows 11” tells us which setups are working for players. Thanks for taking a moment to let us know.
 
-Choose **Setup** for a first installation or **Update** if you already have Daytona Reborn 0.15, 0.16 or 0.16.1.
+Choose **Setup** for a first installation or **Update** if you already have Daytona Reborn 0.15, 0.16, 0.16.1, 0.16.2 or 0.16.3.
 
 Please tell us which file you used, your Windows version, and whether the desktop shortcut launched the game. If you used **Update**, did it keep your saves, language, display settings (including HDR and frame smoothing), and audio settings?
 

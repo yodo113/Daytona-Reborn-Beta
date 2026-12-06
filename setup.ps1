@@ -21,7 +21,7 @@ Set-Location -LiteralPath $PSScriptRoot
 $logFile = Join-Path $PSScriptRoot 'setup.log'
 try { Start-Transcript -LiteralPath $logFile -Append | Out-Null } catch { $logFile = $null }
 
-$daytonaVersion = if ($env:DAYTONA_VERSION) { $env:DAYTONA_VERSION } else { '0.16.2' }
+$daytonaVersion = if ($env:DAYTONA_VERSION) { $env:DAYTONA_VERSION } else { '0.16.4' }
 $french = (Get-UICulture).TwoLetterISOLanguageName -eq 'fr'
 function T([string]$Fr, [string]$En) { if ($french) { $Fr } else { $En } }
 
@@ -56,7 +56,28 @@ function Update-Path {
                  [Environment]::GetEnvironmentVariable('Path', 'User') | Where-Object { $_ }) -join ';'
 }
 
-function Install-Package([string]$Id, [string]$Override = '') {
+# A long step (Visual Studio Build Tools: several GB, 20 minutes to hours):
+# without a word for that long, players think setup froze and close it. A
+# line every minute says it still runs; its output goes to setup.log after.
+# With -VsStall, give up (-2) once the Visual Studio Installer logs have not
+# moved for $vsStallMinutes: a stuck resume used to wait here forever.
+function Wait-Long([System.Diagnostics.Process]$Process, [string]$Label, [switch]$VsStall) {
+    $null = $Process.Handle # else ExitCode can stay empty (Start-Process)
+    $start = Get-Date
+    while (-not $Process.WaitForExit(60000)) {
+        $min = [int]((Get-Date) - $start).TotalMinutes
+        if ($VsStall -and (Test-VsStalled $start)) {
+            Write-Warning (T "${Label} ne progresse plus depuis $vsStallMinutes min : arrêt." "${Label} made no progress for $vsStallMinutes min: stopping it.")
+            return -2
+        }
+        Write-Host (T "   ... ${Label} : toujours en cours ($min min). Ne fermez pas cette fenêtre." `
+                      "   ... ${Label}: still running ($min min). Do not close this window.")
+    }
+    $Process.WaitForExit()
+    return $Process.ExitCode
+}
+
+function Install-Package([string]$Id, [string]$Override = '', [switch]$Long) {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
         Stop-Setup (T "WinGet manque pour installer $Id. Installez le « Programme d'installation d'application » de Microsoft (Microsoft Store, ou https://aka.ms/getwinget), puis relancez." `
                       "WinGet is missing to install $Id. Install Microsoft App Installer (Microsoft Store, or https://aka.ms/getwinget), then run setup again.") 10
@@ -68,7 +89,18 @@ function Install-Package([string]$Id, [string]$Override = '') {
     # and then winget refuses to choose, even for packages only in winget.
     $wingetArgs = @('install', '--id', $Id, '--exact', '--source', 'winget', '--silent', '--accept-package-agreements', '--accept-source-agreements')
     if ($Override) { $wingetArgs += @('--override', $Override) }
-    Invoke-Quiet { & winget @wingetArgs } | Out-Host
+    if ($Long) {
+        $out = Join-Path $env:TEMP "daytona-winget-$PID.txt"
+        $quoted = $wingetArgs | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }
+        $p = Start-Process -FilePath (Get-Command winget).Source -ArgumentList $quoted -NoNewWindow -PassThru `
+                           -RedirectStandardOutput $out
+        $LASTEXITCODE = Wait-Long $p $Id -VsStall
+        if ($LASTEXITCODE -eq -2) { $p | Stop-Process -Force -ErrorAction SilentlyContinue; Stop-VsInstaller }
+        Get-Content -LiteralPath $out -ErrorAction SilentlyContinue | Where-Object { $_ -match '\w' } | Out-Host
+        Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
+    } else {
+        Invoke-Quiet { & winget @wingetArgs } | Out-Host
+    }
     # -1978335189: already installed. 3010, -1978334967 (0x8A150109): installed,
     # restart needed to finish (Visual Studio Build Tools often says so).
     # -1978334966 (0x8A15010A): NOT installed, restart Windows then retry.
@@ -77,6 +109,8 @@ function Install-Package([string]$Id, [string]$Override = '') {
                       "$Id needs Windows to restart before it can install. Restart, then run setup again.") 12
     }
     if ($LASTEXITCODE -notin @(0, 3010, -1978335189, -1978334967)) {
+        # a long install cut short: the caller may resume it
+        if ($Long) { throw "winget could not install $Id (exit $LASTEXITCODE)" }
         Stop-Setup (T "winget n'a pas pu installer $Id (code $LASTEXITCODE). Vérifiez la connexion Internet, puis réessayez." `
                       "winget could not install $Id (exit $LASTEXITCODE). Check the Internet connection, then try again.") 11
     }
@@ -118,6 +152,173 @@ function Test-VsClang {
     return [bool]$found
 }
 
+# A Build Tools install cut short (window closed, Internet lost, error 1603)
+# leaves an incomplete instance: vswhere -latest no longer lists it, winget
+# tries a new install on top and fails again. The installer resumes it.
+function Get-PartialBuildTools {
+    if (-not (Test-Path $vswhere)) { return $null }
+    $json = Invoke-Quiet { & $vswhere -all -prerelease -version '[17,18)' -products * -format json } | Out-String
+    # Windows PowerShell 5.1: ConvertFrom-Json gives the whole array as one
+    # item through a pipeline, so walk it here
+    try { $all = ConvertFrom-Json $json } catch { return $null }
+    foreach ($i in @($all)) { if ($i.installationPath -and -not $i.isComplete) { return $i } }
+    return $null
+}
+# The Visual Studio Installer can update itself and carry on in a new
+# process: the one started here may end first. Wait for all of them.
+# No log written for this long = stuck (a slow download still writes its log)
+$vsStallMinutes = 30
+function Get-VsBusy {
+    Get-Process vs_installer, vs_installershell, vs_setup_bootstrapper, vs_BuildTools*, setup -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -ne 'setup' -or -not $_.Path -or $_.Path -like "$installerDir*" }
+}
+# Last write of the Visual Studio Installer logs (dd_*.log in TEMP)
+function Get-VsLogTime {
+    $last = Get-ChildItem $env:TEMP -Filter 'dd_*.log' -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($last) { return $last.LastWriteTime }
+    return [datetime]::MinValue
+}
+function Test-VsStalled([datetime]$Since) {
+    $last = Get-VsLogTime
+    if ($last -lt $Since) { $last = $Since }
+    return ((Get-Date) - $last).TotalMinutes -ge $vsStallMinutes
+}
+# Stop a stuck Visual Studio Installer, elevated if needed (it runs as admin)
+# What a stopped Visual Studio Installer leaves behind: the Windows SDK
+# installer and the msiexec it started. They keep Windows Installer busy,
+# so a repair right after fails with 1618. The msiexec service itself
+# (started by services.exe) is left alone.
+function Get-MsiLeftovers {
+    $svc = @(Get-CimInstance Win32_Process -Filter "Name='services.exe'" -ErrorAction SilentlyContinue | ForEach-Object ProcessId)
+    $ids = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like 'winsdksetup*' -or $_.Name -like 'winsdkinstaller*' -or
+                       ($_.Name -eq 'msiexec.exe' -and $svc -notcontains $_.ParentProcessId) } |
+        ForEach-Object ProcessId)
+    if ($ids) { Get-Process -Id $ids -ErrorAction SilentlyContinue }
+}
+function Get-VsLeftovers { @(Get-VsBusy) + @(Get-MsiLeftovers) }
+# Windows Installer is free when nobody holds its execution mutex
+function Wait-MsiFree([int]$MaxMinutes = 10) {
+    $start = Get-Date
+    $tick = 0
+    while ($true) {
+        $m = $null
+        if (-not [System.Threading.Mutex]::TryOpenExisting('Global\_MSIExecute', [ref]$m)) { return $true }
+        $m.Dispose()
+        $min = [int]((Get-Date) - $start).TotalMinutes
+        if ($min -ge $MaxMinutes) {
+            Write-Warning (T "Windows Installer est toujours occupé après $min min." "Windows Installer is still busy after $min min.")
+            return $false
+        }
+        Start-Sleep 10
+        if ((++$tick % 6) -eq 0) {
+            Write-Host (T "   ... Windows Installer : annulation en cours ($min min)" "   ... Windows Installer: cancelling ($min min)")
+        }
+    }
+}
+function Stop-VsInstaller {
+    Write-Host (T "== Arrêt du Visual Studio Installer bloqué" "== Stopping the stuck Visual Studio Installer")
+    $busy = @(Get-VsLeftovers)
+    if ($busy) {
+        $busy | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep 5
+        $busy = @(Get-VsLeftovers)
+    }
+    if ($busy) {
+        $ids = ($busy | ForEach-Object { "/PID $($_.Id)" }) -join ' '
+        try {
+            Start-Process taskkill.exe -ArgumentList "/F /T $ids" -Verb RunAs -WindowStyle Hidden -Wait -ErrorAction Stop
+        } catch {
+            Write-Warning "Could not stop the Visual Studio Installer: $($_.Exception.Message)"
+        }
+        Start-Sleep 5
+    }
+    $null = Wait-MsiFree
+}
+# Returns $true when the installer is done, $false when it was stuck and stopped
+function Wait-Installer {
+    $start = Get-Date
+    $tick = 0
+    while ($true) {
+        if (-not (Get-VsBusy)) { return $true }
+        $min = [int]((Get-Date) - $start).TotalMinutes
+        if ($min -ge 240 -or (Test-VsStalled $start)) {
+            Write-Warning (T "Visual Studio Installer ne progresse plus ($min min)." "Visual Studio Installer made no progress ($min min).")
+            Stop-VsInstaller
+            return $false
+        }
+        Start-Sleep 30
+        if ((++$tick % 2) -eq 0) {
+            Write-Host (T "   ... Visual Studio Installer : toujours en cours ($min min). Ne fermez pas cette fenêtre." `
+                          "   ... Visual Studio Installer: still running ($min min). Do not close this window.")
+        }
+    }
+}
+# 0 done; 3010, 1641, 862968: done, restart suggested
+$vsDone = @(0, 3010, 1641, 862968)
+function Invoke-VsInstaller([string]$Verb, [string]$Path) {
+    $vsArgs = @($Verb, '--installPath', "`"$Path`"", '--passive', '--norestart')
+    $code = -1
+    $null = Wait-MsiFree
+    try {
+        $p = Start-Process -FilePath (Join-Path $installerDir 'setup.exe') -ArgumentList $vsArgs -Verb RunAs -PassThru
+        $code = Wait-Long $p 'Visual Studio Build Tools' -VsStall
+        if ($code -eq -2) { Stop-VsInstaller }
+    } catch {
+        Write-Warning "The Visual Studio Installer did not run: $($_.Exception.Message)"
+    }
+    if (-not (Wait-Installer) -and $code -in $vsDone) { $code = -2 }
+    Write-Host "== Visual Studio Installer $Verb : exit $code"
+    return $code
+}
+# Resume, then repair if that fails; the last code when both fail, else 0
+function Resume-BuildTools($Instance) {
+    $path = $Instance.installationPath
+    Write-Host (T "== Reprise de l'installation de Visual Studio interrompue : $path" "== Resuming the interrupted Visual Studio install: $path")
+    $code = Invoke-VsInstaller 'resume' $path
+    if ($code -in $vsDone -and -not (Get-PartialBuildTools)) { return 0 }
+    if ($code -eq -1) { return -1 } # permission refused: repair would ask the same
+    Write-Host (T "== La reprise n'a pas suffi : réparation de Visual Studio Build Tools" "== Resume was not enough: repairing Visual Studio Build Tools")
+    $code = Invoke-VsInstaller 'repair' $path
+    if ($code -in $vsDone -and -not (Get-PartialBuildTools)) { return 0 }
+    if ($code -in $vsDone) { $code = 1 }
+    return $code
+}
+# An install cut short can leave Windows Installer held until Windows
+# restarts (seen 06/12/2026: sandbox stuck, Hyper-V VM fine after a restart).
+# Relaunch setup.cmd once at the next sign-in, then ask for the restart (12).
+function Stop-ForRestart([string]$Why) {
+    try {
+        $cmd = Join-Path $PSScriptRoot 'setup.cmd'
+        New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'DaytonaRebornSetup' `
+            -Value "cmd.exe /c `"`"$cmd`"`"" -PropertyType String -Force | Out-Null
+        $next = T " Après le redémarrage, l'installation reprendra toute seule." " After the restart, the install resumes by itself."
+    } catch { $next = T " Puis relancez setup.cmd." " Then run setup.cmd again." }
+    Stop-Setup ($Why + (T " Redémarrez Windows." " Restart Windows.") + $next) 12
+}
+# Before a resume: leftovers of the cut install still holding Windows Installer
+function Assert-MsiFree {
+    if (Get-VsBusy) { return }
+    if (Wait-MsiFree 3) { return }
+    Stop-ForRestart (T "Une installation interrompue bloque encore Windows Installer." "An interrupted install still holds Windows Installer.")
+}
+function Stop-BuildTools([int]$Code) {
+    if ($Code -eq -1) {
+        Stop-Setup (T "Visual Studio Installer n'a pas obtenu l'autorisation de Windows. Relancez setup.cmd et acceptez la demande d'autorisation : l'installation reprendra où elle s'est arrêtée." `
+                      "Visual Studio Installer did not get Windows' permission. Run setup.cmd again and accept the permission prompt: the install picks up where it stopped.") 11
+    }
+    if ($Code -eq -2) {
+        Stop-ForRestart (T "Visual Studio Installer est resté bloqué sans progresser, même après une réparation ; il a été arrêté." `
+                           "Visual Studio Installer got stuck with no progress, even after a repair; it was stopped.")
+    }
+    if ($Code -in @(1001, 1618)) {
+        Stop-ForRestart (T "Une autre installation occupe Windows Installer." "Another installation holds Windows Installer.")
+    }
+    Stop-Setup (T "Visual Studio Build Tools n'a pas pu reprendre ni se réparer (code $Code). Ouvrez « Visual Studio Installer », choisissez Réparer (ou Désinstaller) sur Build Tools 2022, puis relancez setup.cmd." `
+                  "Visual Studio Build Tools could neither resume nor repair (exit $Code). Open 'Visual Studio Installer', choose Repair (or Uninstall) on Build Tools 2022, then run setup.cmd again.") 11
+}
+
 $vsPath = if (Test-Path $vswhere) { & $vswhere -latest -version '[17,18)' -products * -property installationPath } else { $null }
 $clangReady = $false
 $msvcPath = $null
@@ -132,7 +333,35 @@ if ($msvcPath -or $clangReady) {
     Write-Host '== Reusing the Visual Studio 2022 C++ tools already installed'
 } elseif ($useMsvc -or -not $vsPath) {
     $vsAdd = ($vsComponents | ForEach-Object { "--add $_" }) -join ' '
-    Install-Package 'Microsoft.VisualStudio.2022.BuildTools' "--wait --passive --norestart $vsAdd --includeRecommended"
+    Write-Host ''
+    Write-Host (T "== Visual Studio Build Tools : étape longue (plusieurs Go, de 20 minutes à plus d'une heure, davantage sur un PC lent). Ne fermez pas cette fenêtre : la progression détaillée est dans la fenêtre « Visual Studio Installer »." `
+                  "== Visual Studio Build Tools: a long step (several GB, 20 minutes to over an hour, more on a slow PC). Do not close this window: detailed progress shows in the 'Visual Studio Installer' window.") -ForegroundColor Yellow
+    Write-Host ''
+    $partial = Get-PartialBuildTools
+    if ($partial) {
+        Assert-MsiFree
+        $code = Resume-BuildTools $partial
+        if ($code -ne 0) { Stop-BuildTools $code }
+    } else {
+        try {
+            Install-Package 'Microsoft.VisualStudio.2022.BuildTools' "--wait --passive --norestart $vsAdd --includeRecommended" -Long
+            if (-not (Wait-Installer)) { throw 'Visual Studio Installer stuck' }
+        } catch {
+            $failure = $_.Exception.Message
+            Wait-Installer # a cancelled install may still be rolling back
+            # Cut short during this run: resume once before giving up
+            $partial = Get-PartialBuildTools
+            if (-not $partial) {
+                Stop-Setup (T "winget n'a pas pu installer Visual Studio Build Tools ($failure). Vérifiez la connexion Internet, puis relancez setup.cmd." `
+                              "winget could not install Visual Studio Build Tools ($failure). Check the Internet connection, then run setup.cmd again.") 11
+            }
+            Assert-MsiFree
+            $code = Resume-BuildTools $partial
+            if ($code -ne 0) { Stop-BuildTools $code }
+        }
+    }
+    # Resumed or installed: the tools are there now
+    $vsPath = if (Test-Path $vswhere) { & $vswhere -latest -version '[17,18)' -products * -property installationPath } else { $null }
 }
 
 if (-not $useMsvc -and -not (Test-VsClang)) {
@@ -192,6 +421,7 @@ if ($rom) {
     $shortcut.WorkingDirectory = $PSScriptRoot
     $shortcut.Save()
     Set-Content -LiteralPath (Join-Path $PSScriptRoot 'install-complete.txt') -Value "$daytonaVersion $game" -Encoding UTF8
+    Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'DaytonaRebornSetup' -ErrorAction SilentlyContinue
     Write-Host (T "== Jeu prêt : raccourci $shortcutPath" "== Game ready: shortcut $shortcutPath")
 }
 try { Stop-Transcript | Out-Null } catch {}

@@ -235,6 +235,7 @@ bool Raster::find_race_hud(const std::vector<GeoPoly> &polys, int crtc_x, int cr
 }
 
 int Raster::hud_polygon_offset(const GeoPoly& poly) const {
+    if (Geo::hud_object(poly.object_oba) == Geo::HudObject::Condition) return hud_dx_;
     if (poly.num_vertices && hud_dx_ && poly.z == hud_z_) {
         float x0 = poly.v[0].x, x1 = x0, y0 = poly.v[0].y, y1 = y0;
         for (int i = 1; i < poly.num_vertices; i++) {
@@ -259,30 +260,15 @@ void Raster::render_one(GeoPoly poly, int crtc_x, int crtc_y, int render_x, int 
         v.y = float((384 - poly.center[1]) + crtc_y) - (v.y / (v.p[0] + std::numeric_limits<float>::min()));
     }
 
-    if ((map_offset_.x || map_offset_.y) && Geo::hud_overlay_address(poly.object_oba) &&
-        poly.v[0].y >= HudLayout::bounds[HudLayout::Map].y && poly.v[0].x >= margin_ + HudLayout::bounds[HudLayout::Map].x) {
+    const auto object = Geo::hud_object(poly.object_oba);
+    const HudPoint shift = object == Geo::HudObject::Map ? map_offset_ : HudPoint{hud_polygon_offset(poly), 0};
+    if (shift.x || shift.y) {
         for (int i = 0; i < poly.num_vertices; ++i) {
-            poly.v[i].x += float(map_offset_.x);
-            poly.v[i].y += float(map_offset_.y);
+            poly.v[i].x += float(shift.x);
+            poly.v[i].y += float(shift.y);
         }
-        render_x += map_offset_.x;
-        render_y += map_offset_.y;
-    }
-    // Widescreen, HUD at the edges: the condition panel's own overlay quads
-    // (its z, inside its box) move with the HUD; nothing else does.
-    if (hud_dx_ && poly.z == hud_z_) {
-        float x0 = poly.v[0].x, x1 = x0, y0 = poly.v[0].y, y1 = y0;
-        for (int i = 1; i < poly.num_vertices; i++) {
-            x0 = std::min(x0, poly.v[i].x), x1 = std::max(x1, poly.v[i].x);
-            y0 = std::min(y0, poly.v[i].y), y1 = std::max(y1, poly.v[i].y);
-        }
-        const float sx = float(margin_); // projected x includes the margin
-        constexpr float kTol = 1.5f;
-        if (x0 - sx >= hud_box_[0] - kTol && x1 - sx <= hud_box_[1] + kTol && y0 >= hud_box_[2] - kTol &&
-            y1 <= hud_box_[3] + kTol) {
-            for (int i = 0; i < poly.num_vertices; i++) poly.v[i].x += float(hud_dx_);
-            render_x += hud_dx_;
-        }
+        render_x += shift.x;
+        render_y += shift.y;
     }
     // model2_3d_render
     Extra extra;

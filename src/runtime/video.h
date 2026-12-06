@@ -70,7 +70,7 @@ public:
         render_done_ = false;
     }
     HudPoint map_offset() const {
-        return hud_on_ && layout_.custom() ? layout_.offset(HudLayout::Map, margin_, hud_edges_) : HudPoint{0,0};
+        return hud_on_ ? layout_.offset(HudLayout::Map, margin_, hud_edges_) : HudPoint{0,0};
     }
     void set_hud_edges(bool on) {
         if (on == hud_edges_) return;

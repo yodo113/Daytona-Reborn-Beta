@@ -352,13 +352,19 @@ public:
     // before any race), for scenery replacements bound to one course.
     static void set_scenery_course(int course);
     static int scenery_course();
-    static bool hud_overlay_address(uint32_t address) {
+    enum class HudObject { Other, Map, Condition, RevNeedle };
+    static HudObject hud_object(uint32_t address) {
         switch (address & 0x1ffffffu) {
-        case 0x8d5da4u: case 0x8d5efau: case 0x8d5f4bu: case 0x8d5f9cu: case 0x8d60cdu:
-        case 0x8d61bfu: case 0x8d65eeu: case 0x8d6a0fu: case 0x94dd59u: return true;
-        default: return false;
+        case 0x8d5da4u: case 0x8d61bfu: case 0x94dd59u: // three course outlines
+        case 0x8d60cdu: case 0x8d65eeu:                 // map markers
+            return HudObject::Map;
+        case 0x8d5efau: case 0x8d5f4bu: case 0x8d5f9cu: // traffic, player, background
+            return HudObject::Condition;
+        case 0x8d6a0fu: return HudObject::RevNeedle;
+        default: return HudObject::Other;
         }
     }
+    static bool hud_overlay_address(uint32_t address) { return hud_object(address) != HudObject::Other; }
     void zclip_w(uint32_t data) { raster_.master_z_clip = uint8_t(data); } // model2_3d_zclip_w
     // Widescreen (enhancement, 0 = off): a full-width viewport's left and right
     // clip planes move out by this many pixels, so polygons beyond the 4:3
