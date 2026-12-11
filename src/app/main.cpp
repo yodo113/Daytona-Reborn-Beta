@@ -28,6 +28,7 @@
 // toggles fullscreen. Controls are set in the launcher and saved.
 
 #include "app/config.h"
+#include "app/windows_sandbox.h"
 #include "app/i18n_mark.h"
 #include "app/gpu_device.h"
 #include "app/hdr10_choice.h"
@@ -491,6 +492,16 @@ int main(int argc, char **argv) {
     open_log();
     app::Config cfg;
     cfg.load();
+#ifdef _WIN32
+    // Sandbox advertises the host GPU, then Direct3D 12 hangs (0x887A0006)
+    // before the menu. The software path reaches it. Chosen before the device
+    // and the home demo; launcher.ini is left as the player saved it.
+    if (app::windows_sandbox_session()) {
+        cfg.session_software = true;
+        std::printf("daytona: Windows Sandbox session uses the software renderer; saved profile stays %s\n",
+                    cfg.renderer.c_str());
+    }
+#endif
     if (!invitation_rom.empty()) cfg.rom_path = invitation_rom;
     rt::PcSolo::game_length = unsigned(cfg.game_length);
 #ifdef _WIN32
@@ -673,8 +684,8 @@ int main(int argc, char **argv) {
 
 #ifndef M2_MOBILE
     // The launcher's "Affichage HDR10" (hdr10=1), as --hdr10; captures stay SDR.
-    if (cfg.hdr10 && !raster_capture && !capture_home) hdr10 = true;
-    if (raster_capture && (cfg.renderer != "hardware" || !start_solo || !max_frames ||
+    if (cfg.hdr10 && cfg.uses_hardware_renderer() && !raster_capture && !capture_home) hdr10 = true;
+    if (raster_capture && (!cfg.uses_hardware_renderer() || !start_solo || !max_frames ||
                            hdr10 || capture_home || hardware_trace_path || present_trace_path)) {
         std::fprintf(stderr, "daytona: raster capture requires hardware, SDR and a bounded solo race\n");
         return 1;
@@ -683,7 +694,7 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "daytona: --hdr10-paper-white requires --hdr10\n");
         return 1;
     }
-    if (interpolate_poses && ((!pc_home && !pair.seat) || cfg.renderer != "hardware" || cfg.draw_mode != 0)) {
+    if (interpolate_poses && ((!pc_home && !pair.seat) || !cfg.uses_hardware_renderer() || cfg.draw_mode != 0)) {
         // The launcher option is simply not applied there; the flag is an error.
         if (!interpolate_flag) {
             std::fprintf(stderr, "daytona: smoothing needs PC mode, hardware rendering and draw mode 0; off\n");
@@ -743,14 +754,14 @@ int main(int argc, char **argv) {
     std::optional<PlayerInputCapture> player_input_capture;
     if (hardware_trace_path &&
         (present_trace_path || !pc_home || !start_solo || !max_frames ||
-         capture_home || cfg.renderer != "hardware" || cfg.supersampling != 1)) {
+         capture_home || !cfg.uses_hardware_renderer() || cfg.supersampling != 1)) {
         std::fprintf(stderr, "daytona: hardware present trace requires hardware renderer at 1x, "
                              "--start-solo and --frames\n");
         return 1;
     }
     uint64_t software_digest = 0;
     if (present_trace_path) {
-        if (!pc_home || !start_solo || !max_frames || capture_home || cfg.renderer != "software") {
+        if (!pc_home || !start_solo || !max_frames || capture_home || cfg.uses_hardware_renderer()) {
             std::fprintf(stderr, "daytona: software present trace requires software renderer, "
                                  "--start-solo and --frames\n");
             return 1;
@@ -1037,7 +1048,7 @@ int main(int argc, char **argv) {
     // Halos et eclats des feux, de nuit seulement (Direct3D 12, rendu materiel).
     app::NightGlow night_glow;
     nightona::dim = float(cfg.night_dim) * 0.01f;
-    if (nightona::requested() && gpu.ok()) {
+    if (nightona::requested() && gpu.ok() && cfg.uses_hardware_renderer()) {
         const char *driver = SDL_GetGPUDeviceDriver(dev);
         if (driver && std::strcmp(driver, "direct3d12") == 0 && night_glow.init(dev, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM))
             std::printf("daytona: night glow ready (halo %d%%, star %d%%)\n", cfg.night_glow, cfg.night_star);
@@ -1082,7 +1093,7 @@ int main(int argc, char **argv) {
     const bool dxr_wanted = false; // built without ray tracing (CMake M2_RAY_TRACING)
     (void)dxr_scene_env;
 #endif
-    if (dxr_wanted && gpu.ok()) {
+    if (dxr_wanted && gpu.ok() && cfg.uses_hardware_renderer()) {
         if (dxr_scene.init(dev)) {
             gpu.collect_triangles(&dxr_triangles);
             dxr_shadows = dxr_shadows_wanted && gpu.enable_shadows();
@@ -1995,7 +2006,7 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
         if (cfg.hdr10 != hdr_cfg_seen) {
             hdr_cfg_seen = cfg.hdr10;
-            if (!capture_home && !raster_capture) {
+            if (!capture_home && !raster_capture && cfg.uses_hardware_renderer()) {
                 hdr10 = cfg.hdr10;
                 follow_hdr = hdr10 && hdr_capable;
                 if (hdr_capable) {
@@ -2110,7 +2121,7 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
         int pixel_width = 0, pixel_height = 0;
         // Native mode uses the DXIL viewport-aware tile shaders.
-        const bool native_resolution = !capture_image && cfg.renderer == "hardware" && gpu.ok() && gpu_driver &&
+        const bool native_resolution = !capture_image && cfg.uses_hardware_renderer() && gpu.ok() && gpu_driver &&
             std::strcmp(gpu_driver, "direct3d12") == 0 &&
             cfg.uses_native_resolution() &&
             SDL_GetWindowSizeInPixels(window, &pixel_width, &pixel_height) &&
@@ -2141,13 +2152,13 @@ int main(int argc, char **argv) {
             }();
             game->board().set_top_margin(dxr_shadows && native_resolution ? top_margin : 0);
             game->set_frame_skip(cfg.draw_mode);
-            game->board().video().set_external_3d(cfg.renderer == "hardware" && gpu.ok(), true);
+            game->board().video().set_external_3d(cfg.uses_hardware_renderer() && gpu.ok(), true);
             game->set_stretch_backdrop(cfg.stretch_backdrop);
             rt::GameLoop::set_draw_distance(cfg.draw_distance);
             game->set_draw_budget(cfg.draw_budget);
 #ifndef M2_MOBILE
             const bool track_shafts = dxr_shadows && dxr_shafts > 0.0f && native_resolution &&
-                                      cfg.renderer == "hardware" && gpu.ok();
+                                      cfg.uses_hardware_renderer() && gpu.ok();
             game->board().track_shaft_route(track_shafts);
 #endif
             pair.pre_input=SDL_GetTicksNS();
@@ -2777,7 +2788,7 @@ int main(int argc, char **argv) {
                     quick.shadows = &cfg.sun_shadows, quick.sky = &cfg.sky_light;
 #endif
                     quick.smooth = &cfg.interpolate;
-                    quick.ready = cfg.renderer == "hardware" && cfg.draw_mode == 0;
+                    quick.ready = cfg.uses_hardware_renderer() && cfg.draw_mode == 0;
                     home_menu.set_quick(quick);
                 }
                 home_menu.set_game_length(cfg.game_length);

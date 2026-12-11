@@ -6,6 +6,7 @@
 #include "app/controls.h"
 #include "runtime/hud_layout.h"
 #include "app/music_cue.h"
+#include "app/windows_sandbox.h"
 
 #include <string>
 #include <cstdint>
@@ -18,6 +19,11 @@ struct Config {
     std::string rom_path;
     std::string gpu;          // "" (automatic), vulkan, direct3d12, metal
     std::string renderer = "software"; // the 3D: software (CPU, exact) or hardware (SDL_GPU)
+    // Windows Sandbox, this process only. save() does not write it.
+    bool session_software = false;
+    bool uses_hardware_renderer() const {
+        return draws_hardware_renderer(session_software, renderer == "hardware");
+    }
     bool fullscreen = false;
     bool hide_cursor = false; // no mouse cursor while the game plays; it shows again in the launcher
     // Exclusive fullscreen in this mode ("WxH@Hz", with "*density" when not

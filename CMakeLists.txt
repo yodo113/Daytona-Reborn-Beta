@@ -235,6 +235,18 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/extern/sdl3/CMakeLists.txt)
         add_executable(test_d3d12_uniform_fallback tests/test_d3d12_uniform_fallback.cpp)
         add_test(NAME d3d12_uniform_fallback COMMAND test_d3d12_uniform_fallback
             ${CMAKE_SOURCE_DIR}/patches/sdl3/0003-d3d12-uniform-upload-fallback.patch)
+        add_executable(test_windows_sandbox_session tests/test_windows_sandbox_session.cpp
+            src/app/windows_sandbox.cpp)
+        target_include_directories(test_windows_sandbox_session PRIVATE src)
+        if(WIN32)
+            target_link_libraries(test_windows_sandbox_session PRIVATE advapi32)
+        endif()
+        add_test(NAME windows_sandbox_session COMMAND test_windows_sandbox_session
+            ${CMAKE_SOURCE_DIR}/src/app/windows_sandbox.h
+            ${CMAKE_SOURCE_DIR}/src/app/windows_sandbox.cpp
+            ${CMAKE_SOURCE_DIR}/src/app/config.h
+            ${CMAKE_SOURCE_DIR}/src/app/config.cpp
+            ${CMAKE_SOURCE_DIR}/src/app/main.cpp)
     endif()
     set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/extern/imgui)
     add_library(imgui STATIC
@@ -255,7 +267,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/extern/sdl3/CMakeLists.txt)
     add_library(gpurender STATIC src/app/gpu/gpu_renderer.cpp src/app/gpu/opponent_bodies.cpp src/app/gpu/dxr_scene.cpp)
     target_include_directories(gpurender PUBLIC src)
     target_link_libraries(gpurender PUBLIC runtime ${M2_SDL_TARGET})
-    add_library(daytona_app OBJECT src/app/main.cpp src/app/launcher.cpp src/app/i18n.cpp src/app/config.cpp src/app/controls.cpp src/app/ffb.cpp src/app/link_socket.cpp src/app/hub_link.cpp src/app/upnp.cpp src/app/relay_bridge.cpp src/app/pacing.cpp)
+    add_library(daytona_app OBJECT src/app/main.cpp src/app/launcher.cpp src/app/i18n.cpp src/app/config.cpp src/app/controls.cpp src/app/ffb.cpp src/app/link_socket.cpp src/app/hub_link.cpp src/app/upnp.cpp src/app/relay_bridge.cpp src/app/pacing.cpp src/app/windows_sandbox.cpp)
     if(NOT M2_MOBILE)
         target_sources(daytona_app PRIVATE src/app/home_menu.cpp src/app/gpu/home_scene.cpp
             src/app/wheel_screen.cpp src/app/wheel_catalog.cpp src/app/haptic_test.cpp)
@@ -390,7 +402,7 @@ if(EXISTS ${GEN_DIR}/gen_table.cpp AND EXISTS ${TGP_GEN} AND EXISTS ${SND_GEN})
             add_dependencies(daytona copy_dual_helper)
             target_sources(daytona PRIVATE assets/windows/daytona.rc)
             target_include_directories(daytona PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/assets/windows")
-            target_link_libraries(daytona PRIVATE ws2_32) # link play's sockets
+            target_link_libraries(daytona PRIVATE ws2_32 advapi32) # sockets; Sandbox guest indicator
         endif()
         if(WIN32)
             find_package(Python3 REQUIRED COMPONENTS Interpreter)

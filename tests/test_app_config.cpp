@@ -37,6 +37,21 @@ int main() {
         std::istringstream back(saved.str());
         reloaded.read(back);
         check(!reloaded.sun_shadows && reloaded.hdr10 && reloaded.scenery_3d, "an unticked option survives save/load");
+        app::Config sandbox_session;
+        sandbox_session.apply_display_preset(true);
+        sandbox_session.session_software = true;
+        check(!sandbox_session.uses_hardware_renderer(), "a sandbox session draws with the software renderer");
+        std::ostringstream session_saved;
+        sandbox_session.write(session_saved);
+        check(session_saved.str().find("renderer=hardware\n") != std::string::npos &&
+              session_saved.str().find("session_software") == std::string::npos,
+              "the sandbox session does not rewrite the saved hardware profile");
+        app::Config session_reloaded;
+        std::istringstream session_back(session_saved.str());
+        session_reloaded.read(session_back);
+        check(session_reloaded.renderer == "hardware" && !session_reloaded.session_software &&
+              session_reloaded.uses_hardware_renderer(),
+              "the saved profile still draws hardware on a physical PC");
         // a Performance profile saved before the preset set the distance: farthest once
         app::Config old_preset;
         old_preset.apply_display_preset(true);
