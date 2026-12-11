@@ -40,5 +40,6 @@ float3 canyonSurface(float3 albedo,float3 p,float tag) {
         float amber=smoothstep(.06,.32,albedo.r-albedo.b)*smoothstep(.025,.14,albedo.g-albedo.b);
         emission+=amber*float3(.62,.23,.035);
     }
+    night_emit=emission;
     return saturate(albedo*illumination+emission);
 }

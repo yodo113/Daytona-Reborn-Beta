@@ -21,6 +21,21 @@ public:
                     RaceMode mode = RaceMode::Normal)
         : course_(course), transmission_(transmission), mode_(mode) {}
 
+    // The cabinet's GAME MODE (test menu, settings byte 0x1c), i.e. the race
+    // length. Laps Beginner / Advanced / Expert, from the guest's own table:
+    // 0 Normal 8/4/2, 1 Grand Prix 20/10/5, 2 Endurance 80/40/20. In link
+    // play the guest gives every slave the master's mode over the comm board;
+    // each cabinet still writes the same value. Set from the launcher.
+    static inline unsigned game_length = 0;
+
+    // Rewrites only the race length in a valid settings block (link play
+    // through TCP keeps the cabinet's other test-menu settings).
+    template <class Board> static void apply_game_length(Board &board) {
+        auto &settings = board.io().eeprom;
+        if ((unsigned(settings[8]) | (unsigned(settings[9]) << 8)) != crc(settings)) return;
+        store(board, settings);
+    }
+
     template <class Board> static void configure(Board &board, unsigned local_seat = 0) {
         auto &settings = board.io().eeprom;
         constexpr uint32_t factory = 0x239d60;
@@ -33,6 +48,11 @@ public:
         if (local_seat) settings[0x0c] = uint8_t(local_seat - 1);
         settings[0x10] = 26; // coin assignment 27, FREE PLAY (zero-based)
         settings[0x14] = 1;  // free-play flag consumed by the guest's credit gate
+        store(board, settings);
+    }
+
+    template <class Board> static void store(Board &board, std::array<uint8_t, 128> &settings) {
+        settings[0x1c] = uint8_t(std::min(game_length, 2u)); // GAME MODE
         const auto checksum = crc(settings);
         settings[8] = uint8_t(checksum);
         settings[9] = uint8_t(checksum >> 8);

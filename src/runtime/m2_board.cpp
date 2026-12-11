@@ -314,6 +314,11 @@ void M2Board::set_link(LinkTransport *transport, bool framesync) {
     comm_board_->set_framesync(framesync);
 }
 
+void M2Board::set_cabinet(NetCabinet *cabinet) {
+    comm_board_ = cabinet ? std::make_unique<CommBoard>(comm_.data()) : nullptr;
+    if (cabinet) comm_board_->set_cabinet(cabinet);
+}
+
 void M2Board::set_wide_margin(int pixels) {
     geo_->set_wide_margin(pixels);
     video_->set_wide_margin(pixels);

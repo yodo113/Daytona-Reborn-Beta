@@ -135,6 +135,7 @@ add_library(runtime STATIC
     src/runtime/native_sound_engine.cpp
     src/runtime/enhance.cpp
     src/runtime/comm_board.cpp
+    src/runtime/net_cabinet.cpp
 )
 target_include_directories(runtime PUBLIC src)
 target_compile_definitions(runtime PUBLIC M2_ROMSET="${M2_ROMSET}")
@@ -231,6 +232,9 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/extern/sdl3/CMakeLists.txt)
         add_executable(test_gpu_startup tests/test_gpu_startup.cpp)
         target_include_directories(test_gpu_startup PRIVATE src ${CMAKE_SOURCE_DIR}/extern/sdl3/include)
         add_test(NAME gpu_startup COMMAND test_gpu_startup)
+        add_executable(test_d3d12_uniform_fallback tests/test_d3d12_uniform_fallback.cpp)
+        add_test(NAME d3d12_uniform_fallback COMMAND test_d3d12_uniform_fallback
+            ${CMAKE_SOURCE_DIR}/patches/sdl3/0003-d3d12-uniform-upload-fallback.patch)
     endif()
     set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/extern/imgui)
     add_library(imgui STATIC
@@ -251,7 +255,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/extern/sdl3/CMakeLists.txt)
     add_library(gpurender STATIC src/app/gpu/gpu_renderer.cpp src/app/gpu/opponent_bodies.cpp src/app/gpu/dxr_scene.cpp)
     target_include_directories(gpurender PUBLIC src)
     target_link_libraries(gpurender PUBLIC runtime ${M2_SDL_TARGET})
-    add_library(daytona_app OBJECT src/app/main.cpp src/app/launcher.cpp src/app/i18n.cpp src/app/config.cpp src/app/controls.cpp src/app/ffb.cpp src/app/link_socket.cpp src/app/pacing.cpp)
+    add_library(daytona_app OBJECT src/app/main.cpp src/app/launcher.cpp src/app/i18n.cpp src/app/config.cpp src/app/controls.cpp src/app/ffb.cpp src/app/link_socket.cpp src/app/hub_link.cpp src/app/upnp.cpp src/app/relay_bridge.cpp src/app/pacing.cpp)
     if(NOT M2_MOBILE)
         target_sources(daytona_app PRIVATE src/app/home_menu.cpp src/app/gpu/home_scene.cpp
             src/app/wheel_screen.cpp src/app/wheel_catalog.cpp src/app/haptic_test.cpp)
@@ -274,6 +278,15 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/extern/sdl3/CMakeLists.txt)
     endif()
     if(M2_RAY_TRACING)
         target_compile_definitions(daytona_app PRIVATE M2_RAY_TRACING=1)
+    endif()
+    # La version affichee a l'accueil : celle de l'outil de mise a jour (une seule source).
+    file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows-installer/ReleaseVersion.cs" m2_release_line
+         REGEX "Number = \"[^\"]+\"")
+    string(REGEX REPLACE ".*Number = \"([^\"]+)\".*" "\\1" M2_GAME_VERSION "${m2_release_line}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows-installer/ReleaseVersion.cs")
+    if(M2_GAME_VERSION)
+        target_compile_definitions(daytona_app PRIVATE M2_GAME_VERSION="${M2_GAME_VERSION}")
     endif()
     if(WIN32)
         target_link_libraries(daytona_app PUBLIC ws2_32) # link play's sockets
@@ -300,6 +313,12 @@ if(EXISTS ${GEN_DIR}/gen_table.cpp AND EXISTS ${TGP_GEN} AND EXISTS ${SND_GEN})
     # The game on its own: native board runtime, no trace.
     add_executable(m2run tools/m2run/main.cpp src/app/link_socket.cpp ${GEN_SOURCES} ${TGP_GEN} ${SND_GEN})
     target_link_libraries(m2run PRIVATE runtime)
+    # Linked cabinets without a window, to measure network play (not in the app build).
+    add_executable(m2link EXCLUDE_FROM_ALL tools/m2link/main.cpp src/app/hub_link.cpp ${GEN_SOURCES} ${TGP_GEN} ${SND_GEN})
+    target_link_libraries(m2link PRIVATE runtime)
+    if(WIN32)
+        target_link_libraries(m2link PRIVATE ws2_32)
+    endif()
     if(M2_ROMSET STREQUAL "daytona")
         # Bounded selection experiment; never part of the normal app build.
         add_executable(m2selectionprobe EXCLUDE_FROM_ALL tools/m2selectionprobe.cpp
@@ -606,9 +625,29 @@ target_include_directories(test_hdr10_choice PRIVATE src)
 add_test(NAME hdr10_choice COMMAND test_hdr10_choice)
 
 # Link play's communication board, two boards wired in memory (no ROM, no network).
-add_executable(test_comm_board tests/test_comm_board.cpp src/runtime/comm_board.cpp)
+add_executable(test_comm_board tests/test_comm_board.cpp src/runtime/comm_board.cpp src/runtime/net_cabinet.cpp)
 target_include_directories(test_comm_board PRIVATE src)
 add_test(NAME comm_board COMMAND test_comm_board)
+
+# Link play in a star (host relays the ring): three cabinets over local TCP.
+add_executable(test_hub_link tests/test_hub_link.cpp src/app/hub_link.cpp src/runtime/comm_board.cpp src/runtime/net_cabinet.cpp)
+target_include_directories(test_hub_link PRIVATE src)
+add_test(NAME hub_link COMMAND test_hub_link)
+
+# Network race: the never-waiting cabinet, over a delayed line and two clocks.
+add_executable(test_net_cabinet tests/test_net_cabinet.cpp src/runtime/net_cabinet.cpp src/runtime/comm_board.cpp)
+target_include_directories(test_net_cabinet PRIVATE src)
+add_test(NAME net_cabinet COMMAND test_net_cabinet)
+
+# The router port opening (UPnP) against a fake router on 127.0.0.1.
+add_executable(test_upnp tests/test_upnp.cpp src/app/upnp.cpp src/app/hub_link.cpp src/runtime/comm_board.cpp src/runtime/net_cabinet.cpp)
+target_include_directories(test_upnp PRIVATE src)
+add_test(NAME upnp COMMAND test_upnp)
+# The Internet relay: a fake relay on 127.0.0.1, three cabinets through it
+add_executable(test_relay tests/test_relay.cpp src/app/relay_bridge.cpp src/app/hub_link.cpp src/runtime/comm_board.cpp src/runtime/net_cabinet.cpp)
+target_include_directories(test_relay PRIVATE src)
+add_test(NAME relay COMMAND test_relay)
+add_test(NAME relay_3_frames COMMAND test_relay 3)
 
 # Wheel and pedal bindings against SDL virtual joysticks.
 if(TARGET SDL3::SDL3-static)
@@ -666,7 +705,7 @@ if(M2_VITA_TESTS)
     target_include_directories(test_vita_imgui_gl PRIVATE . tests/vita_gl_shim tests/vita_gpu_shim src platform/vita extern/imgui)
     add_test(NAME vita_imgui_gl COMMAND test_vita_imgui_gl)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-        add_executable(test_vita_link tests/test_vita_link.cpp src/app/link_socket.cpp src/runtime/comm_board.cpp)
+        add_executable(test_vita_link tests/test_vita_link.cpp src/app/link_socket.cpp src/runtime/comm_board.cpp src/runtime/net_cabinet.cpp)
         target_include_directories(test_vita_link PRIVATE tests/vita_link_shim src)
         add_test(NAME vita_link COMMAND test_vita_link)
     endif()

@@ -224,7 +224,7 @@ def main():
 
     say("Fetching SDL 3.4.16 (window, input, SDL_GPU: Vulkan / Direct3D 12 / Metal)")
     fetch(*SDL3, "sdl3")
-    apply_patches("sdl3", "sdl3")  # Vulkan application name (THIRD_PARTY.md)
+    apply_patches("sdl3", "sdl3")  # Vulkan name, D3D12 handles, uniform upload fallback (THIRD_PARTY.md)
 
     say("Fetching ymfm (the sound board's YM3438)")
     fetch(*YMFM, "ymfm")

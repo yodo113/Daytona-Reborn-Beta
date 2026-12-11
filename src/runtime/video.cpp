@@ -1099,12 +1099,32 @@ struct HudGroup { int x0, x1, y0, y1, side; };
 constexpr HudGroup kHudGroups[2] = {{0, 125, 0, 130, -1},   // lap, lap times
                                     {352, 496, 0, 300, 1}}; // position ("40TH" reaches x 367), condition, course map
 constexpr int kHudJoin = 4;
+// The condition panel's frame, between the rank and the course map (it is not
+// an item of the HUD editor: it keeps the right-hand group's place).
+constexpr HudBounds kConditionBounds = {343, 78, 153, 100};
 } // namespace
 
+// Which HUD rectangle a front-layer pixel (496-wide coordinates) is in: a
+// layout item, HudLayout::Count for the condition panel, or -1 for none.
+int Video::hud_region(int x, int y) {
+    for (int item = 0; item < HudLayout::Count; ++item) {
+        const auto r = HudLayout::bounds[size_t(item)];
+        if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return item;
+    }
+    const auto c = kConditionBounds;
+    return x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h ? HudLayout::Count : -1;
+}
+
+// The condition panel (frame tiles, cars and backing polygons) has one move,
+// used by the front layers, the rasterizer and the GPU renderer alike: the
+// right-hand group's with the HUD at the edges, else none.
+HudPoint Video::condition_offset() const {
+    return hud_edges_ ? HudPoint{kHudGroups[1].side * margin_, 0} : HudPoint{0, 0};
+}
+
 void Video::set_raster_hud_moves() {
-    // The condition panel's overlay quads go with the right-hand group.
     raster_.set_map_offset(map_offset());
-    raster_.set_hud_shift(hud_on_ && hud_edges_ ? kHudGroups[1].side * margin_ : 0);
+    raster_.set_hud_shift(hud_on_ ? condition_offset().x : 0);
 }
 
 void Video::copy_front_hud_to_edges(std::vector<uint32_t> &out) {
@@ -1125,11 +1145,13 @@ void Video::copy_front_hud_to_edges(std::vector<uint32_t> &out) {
     // Label the widened blobs; bound each by its real pixels.
     hud_label_.assign(n, -1);
     hud_box_.clear();
+    hud_in_items_.clear();
     std::vector<uint32_t> &stack = hud_stack_;
     for (size_t start = 0; start < n; ++start) {
         if (!hud_mask_[start] || hud_label_[start] >= 0) continue;
         const int label = int(hud_box_.size());
         hud_box_.push_back({W, 0, H, 0});
+        hud_in_items_.push_back(1);
         stack.assign(1, uint32_t(start));
         hud_label_[start] = label;
         while (!stack.empty()) {
@@ -1137,6 +1159,7 @@ void Video::copy_front_hud_to_edges(std::vector<uint32_t> &out) {
             stack.pop_back();
             const int x = int(i % W), y = int(i / W);
             if (sys24_[i]) {
+                if (hud_region(x, y) < 0) hud_in_items_[size_t(label)] = 0;
                 auto &b = hud_box_[size_t(label)];
                 b[0] = std::min(b[0], x), b[1] = std::max(b[1], x + 1);
                 b[2] = std::min(b[2], y), b[3] = std::max(b[3], y + 1);
@@ -1164,16 +1187,24 @@ void Video::copy_front_hud_to_edges(std::vector<uint32_t> &out) {
     }
     const int out_w = width();
     const bool custom = layout_.custom();
-    const auto rank = HudLayout::bounds[HudLayout::Position];
-    const auto rank_offset = layout_.offset(HudLayout::Position, margin_, hud_edges_);
+    // The right-hand items touch: the rank sits on the condition frame, the
+    // frame on the course map (1-3 rows apart, inside kHudJoin), so dilation
+    // joins them into one blob that no single item contains, and it stayed
+    // put when the map was moved (Lenno-Y, 0.16.x, 16:9: the map's top-left
+    // piece and the frame left behind). A blob whose every pixel lies inside
+    // an item or the condition panel is HUD, never a banner: each pixel takes
+    // the move of the rectangle it is in. A banner reaches outside and keeps
+    // its blob's move, whole.
+    std::array<HudPoint, HudLayout::Count + 1> region_move{};
+    for (int item = 0; item < HudLayout::Count; ++item) region_move[size_t(item)] = layout_.offset(item, margin_, hud_edges_);
+    region_move[HudLayout::Count] = condition_offset();
     for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
             const size_t i = size_t(y) * W + x;
             if (const uint32_t pixel = sys24_[i]) {
-                auto delta = hud_move_[size_t(hud_label_[i])];
-                // At double-digit places the rank touches the condition frame after
-                // blob dilation. Their actual pixels occupy separate rows.
-                if (custom && x >= rank.x && y < rank.h) delta = rank_offset;
+                const size_t label = size_t(hud_label_[i]);
+                auto delta = hud_move_[label];
+                if (custom && hud_in_items_[label]) delta = region_move[size_t(hud_region(x, y))];
                 const int px = margin_ + x + delta.x, py = y + delta.y;
                 if (px >= 0 && px < out_w && py >= 0 && py < H)
                     out[size_t(py) * out_w + px] = pixel;

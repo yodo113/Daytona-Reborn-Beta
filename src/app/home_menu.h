@@ -24,6 +24,8 @@ public:
                 const std::function<bool()> &preview, int local_seat, int &original_track, int local_players = 2);
     // The output actually in use, shown at the bottom right (HDR10 or SDR,
     // with why when HDR10 was asked for).
+    // The loading screen's line (a network race: who is awaited); empty: a solo race's.
+    void set_loading(const std::string &line) { loading_line_ = line; }
     void set_hdr(bool hdr, bool requested, const std::string &reason) {
         hdr_ = hdr;
         hdr_requested_ = requested;
@@ -46,7 +48,15 @@ public:
 
     int local_players() const { return players_; }
 
+    // Race length (Config::game_length, the cabinet's GAME MODE): 0 Normal,
+    // 1 Grand Prix, 2 Endurance. A press on the selected race button cycles it.
+    void set_game_length(int length) { game_length_ = length; }
+    int game_length() const { return game_length_; }
+    bool game_length_changed() { const bool c = length_changed_; length_changed_ = false; return c; } // save it
+
 private:
+    int game_length_ = 0;
+    bool length_changed_ = false;
     int players_ = 1;
     enum class Screen { Ready, Loading, Paused };
     Screen screen_ = Screen::Ready;
@@ -59,7 +69,7 @@ private:
     bool hdr_ = false, hdr_requested_ = false;
     Quick quick_;
     bool quick_changed_ = false;
-    std::string hdr_reason_;
+    std::string hdr_reason_, loading_line_;
 };
 
 // "HDR10", "SDR", or "SDR (why)" when HDR10 was asked for; translated.

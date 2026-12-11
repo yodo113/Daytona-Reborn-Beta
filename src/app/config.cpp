@@ -28,7 +28,45 @@ std::string Config::path() { return pref_dir() + "launcher.ini"; }
 
 void Config::load() {
     std::ifstream f(path());
+    if (!f) {
+        first_run = true;
+#if defined(_WIN32) && !defined(M2_MOBILE)
+        apply_display_preset(true);
+        save(); // recorded now: an update finds a profile and keeps it
+#endif
+        return;
+    }
     read(f);
+}
+
+void Config::apply_display_preset(bool performance) {
+    pace_vrr = false; // G-Sync/FreeSync left to the player, never by a preset
+    draw_mode = 0;    // double buffered
+    if (performance) {
+        renderer = "hardware";
+        gpu = "direct3d12";
+        interpolate = true;
+        hdr10 = true;        // falls back to SDR when Windows is not in HDR
+        scenery_3d = true;
+        sun_shadows = true;  // falls back to none without DXR (tier 1.1)
+        supersampling = kNativeDirect; // the screen's own resolution
+        draw_distance = 2;   // the farthest scenery: a new player's preset left the game's own short range
+    } else {
+        renderer = "software";
+        gpu.clear();
+        interpolate = false;
+        hdr10 = false;
+        scenery_3d = false;
+        sun_shadows = false;
+        sky_light = false;
+        supersampling = 1;
+        draw_distance = 0;   // the cabinet's own range
+    }
+}
+
+bool Config::display_preset_is_performance() const {
+    return renderer == "hardware" && gpu == "direct3d12" && draw_mode == 0 && interpolate && hdr10 &&
+           scenery_3d && sun_shadows && supersampling == kNativeDirect;
 }
 
 void Config::read(std::istream &f) {
@@ -36,6 +74,7 @@ void Config::read(std::istream &f) {
     vibrance::enabled=false;
     vibrance::intensity=25;
     hdr_shadow::depth = 0;
+    bool distance_recorded = false;
     std::string line;
     while (std::getline(f, line)) {
         const auto eq = line.find('=');
@@ -60,9 +99,14 @@ void Config::read(std::istream &f) {
         }
         else if (k == "hud_edges") hud_edges = v == "1";
         else if (k == "stretch_backdrop") stretch_backdrop = v == "1";
+        else if (k == "game_length") game_length = std::clamp(std::atoi(v.c_str()), 0, 2);
         else if (k == "draw_distance") draw_distance = std::clamp(std::atoi(v.c_str()), -2, 2);
+        else if (k == "draw_distance_chosen") distance_recorded = true;
         else if (k == "scenery_3d") scenery_3d = v == "1";
         else if (k == "night_mode") night_mode = v == "1";
+        else if (k == "night_glow") night_glow = std::clamp(std::atoi(v.c_str()), 0, 100);
+        else if (k == "night_star") night_star = std::clamp(std::atoi(v.c_str()), 0, 100);
+        else if (k == "night_dim") night_dim = std::clamp(std::atoi(v.c_str()), 0, 100);
         else if (k == "interpolate") interpolate = v == "1";
         else if (k == "cars_near_model") cars_near_model = v == "1";
         else if (k == "sun_shadows") sun_shadows = v == "1";
@@ -119,6 +163,8 @@ void Config::read(std::istream &f) {
         else if (k == "link_port") link_port = std::clamp(std::atoi(v.c_str()), 1, 65535);
         else if (k == "link_next") link_next = v;
         else if (k == "link_framesync") link_framesync = v == "1";
+        else if (k == "relay_url") relay_url = v;
+        else if (k == "relay_frames") relay_frames = std::clamp(std::atoi(v.c_str()), 1, 4);
         else if (k == "ffb_strength") ffb_strength = std::clamp(std::strtof(v.c_str(), nullptr), 0.0f, 1.0f);
         else if (k == "ffb_invert") ffb_invert = v == "1";
         else if (k == "pad_steer_sensitivity") {
@@ -142,6 +188,11 @@ void Config::read(std::istream &f) {
                 else if (k == base + ".joy") controls.bind[a].joy = JoyInput::parse(v);
             }
     }
+    // Profiles made by the Performance preset before it set the draw distance
+    // (0.16.3 and older) kept the cabinet's short range without the player
+    // choosing it: the tower and bridge arches of Expert came in late. Once,
+    // give such a profile the farthest scenery; a choice saved since is kept.
+    if (!distance_recorded && draw_distance == 0 && display_preset_is_performance()) draw_distance = 2;
 }
 
 void Config::apply_night_graphics() {
@@ -186,9 +237,14 @@ void Config::write(std::ostream &f) const {
     }
     f << "hud_edges=" << (hud_edges ? 1 : 0) << "\n";
     f << "stretch_backdrop=" << (stretch_backdrop ? 1 : 0) << "\n";
+    f << "game_length=" << game_length << "\n";
     f << "draw_distance=" << draw_distance << "\n";
+    f << "draw_distance_chosen=1\n";
     f << "scenery_3d=" << (scenery_3d ? 1 : 0) << "\n";
     f << "night_mode=" << (night_mode ? 1 : 0) << "\n";
+    f << "night_glow=" << night_glow << "\n";
+    f << "night_star=" << night_star << "\n";
+    f << "night_dim=" << night_dim << "\n";
     f << "interpolate=" << (interpolate ? 1 : 0) << "\n";
     f << "cars_near_model=" << (cars_near_model ? 1 : 0) << "\n";
     f << "sun_shadows=" << (sun_shadows ? 1 : 0) << "\n";
@@ -227,6 +283,8 @@ void Config::write(std::ostream &f) const {
     f << "link_port=" << link_port << "\n";
     f << "link_next=" << link_next << "\n";
     f << "link_framesync=" << (link_framesync ? 1 : 0) << "\n";
+    f << "relay_frames=" << relay_frames << "\n";
+    f << "relay_url=" << relay_url << "\n";
     f << "ffb_strength=" << ffb_strength << "\n";
     f << "ffb_invert=" << (ffb_invert ? 1 : 0) << "\n";
     f << "pad_steer_sensitivity=" << controls.pad_steer_sensitivity << "\n";

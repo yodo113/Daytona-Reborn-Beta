@@ -1238,3 +1238,207 @@ msgstr ""
 
 # Plus utilisés (no longer used):
 #~ msgid "Réseau"
+
+msgid "Partie en réseau"
+msgstr "لعب عبر الشبكة"
+
+msgid "Héberger une partie"
+msgstr "استضافة مباراة"
+
+msgid "Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."
+msgstr "أنت الجهاز رقم 1. أعطِ رمز المباراة للاعبين الآخرين (ديسكورد، رسالة...)."
+
+msgid "Rejoindre"
+msgstr "انضمام"
+
+msgid "Collez le code de partie reçu de l'hôte, puis Rejoindre."
+msgstr "الصق رمز المباراة الذي أرسله المضيف، ثم اضغط انضمام."
+
+msgid "Code de partie :"
+msgstr "رمز المباراة:"
+
+msgid "Copier"
+msgstr "نسخ"
+
+msgid "Lancer la partie"
+msgstr "بدء المباراة"
+
+msgid "Quitter la partie"
+msgstr "مغادرة المباراة"
+
+msgid "Les joueurs sur un autre réseau ont besoin que ce port soit ouvert sur votre box."
+msgstr "يحتاج اللاعبون على شبكة أخرى إلى فتح هذا المنفذ على جهاز التوجيه لديك."
+
+msgid "Anneau de bornes (ancien mode, réglages à la main)"
+msgstr "حلقة الأجهزة (الوضع القديم، إعدادات يدوية)"
+
+msgid "Connexion à l'hôte..."
+msgstr "جارٍ الاتصال بالمضيف..."
+
+msgid "En attente de joueurs : %d/%d"
+msgstr "في انتظار اللاعبين: %d/%d"
+
+msgid "Dans la partie : %d joueurs. L'hôte lance la course."
+msgstr "في المباراة: %d لاعبين. المضيف يبدأ السباق."
+
+msgid "Relié : borne %d sur %d"
+msgstr "متصل: الجهاز %d من %d"
+
+msgid "Borne %d sur %d : liaison en cours..."
+msgstr "الجهاز %d من %d: جارٍ الربط..."
+
+msgid "Versions du jeu différentes : l'hôte a la %s, vous la %s."
+msgstr "إصدارات اللعبة مختلفة: لدى المضيف %s، ولديك %s."
+
+msgid "Port déjà utilisé : impossible d'héberger."
+msgstr "المنفذ مستخدم بالفعل: لا يمكن الاستضافة."
+
+msgid "Code de partie illisible."
+msgstr "رمز المباراة غير مقروء."
+
+msgid "Adresse de l'hôte introuvable."
+msgstr "تعذّر العثور على عنوان المضيف."
+
+msgid "L'hôte ne répond pas."
+msgstr "المضيف لا يستجيب."
+
+msgid "Versions du jeu différentes."
+msgstr "إصدارات اللعبة مختلفة."
+
+msgid "La partie est complète (8 bornes)."
+msgstr "المباراة مكتملة (8 أجهزة)."
+
+msgid "La course a déjà commencé."
+msgstr "السباق بدأ بالفعل."
+
+msgid "Version de liaison incompatible : mettez le jeu à jour."
+msgstr "إصدار الربط غير متوافق: حدّث اللعبة."
+
+msgid "Un joueur a quitté la partie."
+msgstr "غادر أحد اللاعبين المباراة."
+
+msgid "L'hôte a quitté la partie."
+msgstr "غادر المضيف المباراة."
+
+msgid "Un joueur ne suit plus (réseau trop lent)."
+msgstr "أحد اللاعبين لا يواكب (الشبكة بطيئة جدًا)."
+
+msgid "Internet : ouverture du port sur la box..."
+msgstr "الإنترنت: جارٍ فتح المنفذ على جهاز التوجيه..."
+
+msgid "Internet : port %d ouvert sur la box (adresse publique %s). Le code marche aussi hors de chez vous."
+msgstr "الإنترنت: المنفذ %d مفتوح على جهاز التوجيه (العنوان العام %s). يعمل الرمز أيضًا خارج منزلك."
+
+msgid "Internet : la box n'a pas répondu (UPnP désactivé ?). Pour des joueurs hors de chez vous, ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "الإنترنت: لم يستجب جهاز التوجيه (UPnP معطّل؟). للاعبين خارج منزلك، وجّه منفذ TCP %d إلى هذا الحاسوب في إعدادات جهاز التوجيه."
+
+msgid "Internet : la box a refusé d'ouvrir le port. Ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "الإنترنت: رفض جهاز التوجيه فتح المنفذ. وجّه منفذ TCP %d إلى هذا الحاسوب في إعدادات جهاز التوجيه."
+
+msgid "Internet : la box n'a pas d'adresse publique (partagée par l'opérateur). Seuls les joueurs de votre réseau peuvent rejoindre."
+msgstr "الإنترنت: ليس لجهاز التوجيه عنوان عام (مشترك مع المزوّد). يمكن فقط للاعبين على شبكتك الانضمام."
+
+msgid "Relais Internet"
+msgstr "مُرحِّل الإنترنت"
+
+msgid "Pour jouer avec des amis hors de chez vous sans régler la box. Tous les joueurs mettent la même adresse."
+msgstr "للعب مع أصدقاء خارج منزلك دون تغيير إعدادات جهاز التوجيه. يُدخل جميع اللاعبين العنوان نفسه."
+
+msgid "Relais Internet : connexion..."
+msgstr "مُرحِّل الإنترنت: جارٍ الاتصال..."
+
+msgid "Relais Internet : prêt. Les joueurs hors de chez vous passent par lui si besoin."
+msgstr "مُرحِّل الإنترنت: جاهز. يمر عبره اللاعبون من خارج منزلك عند الحاجة."
+
+msgid "Partie rejointe par le relais Internet."
+msgstr "تم الانضمام عبر مُرحِّل الإنترنت."
+
+msgid "Relais Internet : en attente de la box..."
+msgstr "مُرحِّل الإنترنت: في انتظار جهاز التوجيه..."
+
+msgid "Passage par le relais Internet..."
+msgstr "جارٍ المرور عبر مُرحِّل الإنترنت..."
+
+msgid "Relais Internet injoignable."
+msgstr "تعذّر الوصول إلى مُرحِّل الإنترنت."
+
+msgid "Le relais Internet a refusé la connexion."
+msgstr "رفض مُرحِّل الإنترنت الاتصال."
+
+msgid "Adresse du relais Internet illisible."
+msgstr "عنوان مُرحِّل الإنترنت غير مقروء."
+
+msgid "Relais Internet : impossible d'ouvrir le pont local."
+msgstr "مُرحِّل الإنترنت: تعذّر فتح الجسر المحلي."
+
+msgid "Le relais ne trouve pas cette partie (l'hôte n'y est pas)."
+msgstr "لا يجد المُرحِّل هذه المباراة (المضيف غير موجود)."
+
+msgid "Partie pleine sur le relais."
+msgstr "المباراة ممتلئة على المُرحِّل."
+
+msgid "Ce code de partie est déjà utilisé sur le relais."
+msgstr "رمز المباراة هذا مستخدم بالفعل على المُرحِّل."
+
+msgid "Liaison avec le relais Internet perdue."
+msgstr "انقطع الاتصال بمُرحِّل الإنترنت."
+
+msgid "Relais Internet non disponible sur ce système."
+msgstr "مُرحِّل الإنترنت غير متاح على هذا النظام."
+
+msgid "Course choisie par l'hôte : %s, %d tours"
+msgstr "السباق الذي اختاره المضيف: %s، %d لفات"
+
+msgid "Course terminée. En attente des autres joueurs : %d/%d"
+msgstr "انتهى السباق. في انتظار اللاعبين الآخرين: %d/%d"
+
+msgid "Connexion aux autres joueurs..."
+msgstr "جارٍ الاتصال باللاعبين الآخرين..."
+
+msgid "Sur la ligne de départ : %d joueurs sur %d"
+msgstr "على خط البداية: %d من %d لاعبين"
+
+msgid "Pilotes prêts : %d/%d"
+msgstr "السائقون الجاهزون: %d/%d"
+
+msgid "Je suis prêt"
+msgstr "أنا جاهز"
+
+msgid "Copier le lien d’invitation"
+msgstr "نسخ رابط الدعوة"
+
+msgid "Inviter sur Discord"
+msgstr "الدعوة على Discord"
+
+msgid "Envoi impossible. Réessayez ou copiez le lien."
+msgstr "تعذر إرسال الدعوة. حاول مجددًا أو انسخ الرابط."
+
+msgid "Envoi sur Discord…"
+msgstr "جارٍ الإرسال إلى Discord…"
+
+msgid "Invitation publiée sur Discord."
+msgstr "نُشرت الدعوة على Discord."
+
+msgid "Créer une course et inviter sur Discord"
+msgstr "إنشاء سباق والدعوة على Discord"
+
+msgid "Annonce Discord indisponible. Partagez le code ou le lien."
+msgstr "تعذر نشر الدعوة. شارك الرمز أو الرابط."
+
+msgid "Salle d’attente"
+msgstr "ردهة السباق"
+
+msgid "Prêt · Annuler"
+msgstr "جاهز · إلغاء"
+
+msgid "Joueurs dans la salle"
+msgstr "اللاعبون في الردهة"
+
+msgid "Hôte"
+msgstr "المضيف"
+
+msgid "Vous"
+msgstr "أنت"
+
+msgid "Autre pilote %d"
+msgstr "متسابق آخر %d"

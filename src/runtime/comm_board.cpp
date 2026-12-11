@@ -8,6 +8,7 @@
 // are dropped.
 
 #include "runtime/comm_board.h"
+#include "runtime/net_cabinet.h"
 
 #include <algorithm>
 #include <chrono>
@@ -21,7 +22,7 @@ constexpr auto kSyncTimeout = std::chrono::seconds(3);
 }
 
 CommBoard::Link CommBoard::link() const {
-    if (!transport_ || !linkenable_) return Link::Off;
+    if ((!transport_ && !cabinet_) || !linkenable_) return Link::Off;
     if (linkalive_ == 1) return Link::Up;
     if (linkalive_ == 2) return Link::Lost;
     return Link::Waiting;
@@ -73,7 +74,38 @@ void CommBoard::lost() {
     linktimer_ = 0x00;
 }
 
+// The cable played by NetCabinet: the others' blocks, brought to now, at
+// every frame. The flag the game waits on turns once a frame: after its
+// vertical blank handler has noted the old one (the first read), so the wait
+// that follows ends at once; at the next tick when nobody read it again.
+void CommBoard::cabinet_tick() {
+    if (linkenable_ != 0x01) return;
+    if (linkalive_ == 0x02 || cabinet_->lost()) {
+        if (linkalive_ != 0x02) lost();
+        shared_[0] = 0xff;
+        return;
+    }
+    const int slots = (shared_[0x13] << 8 | shared_[0x12]) / NetCabinet::kBlock;
+    uint8_t *received = shared_ + 0x2000 + (shared_[0x15] << 8 | shared_[0x14]);
+    cabinet_->exchange(shared_ + 0x2000, received, std::min(slots, NetCabinet::kMaxSeats));
+    if (linkalive_ == 0x00) {
+        shared_[0] = 0x00;
+        shared_[2] = shared_[3] = 0xff;
+        if (cabinet_->linked()) {
+            linkalive_ = 0x01;
+            linkid_ = uint8_t(cabinet_->seat()), linkcount_ = uint8_t(cabinet_->count());
+            shared_[0] = 0x01;
+            shared_[2] = linkid_;
+            shared_[3] = linkcount_;
+        }
+    }
+    if (fresh_) zfg_ ^= 0x01;
+    fresh_ = true;
+    zfg_delay_ = 0x01;
+}
+
 void CommBoard::comm_tick() {
+    if (cabinet_) return cabinet_tick();
     if (linkenable_ != 0x01 || !transport_) return;
     transport_->poll();
     const int frame_start = 0x2000;
@@ -240,6 +272,11 @@ void CommBoard::comm_tick() {
 void CommBoard::read_fg() {
     if (zfg_delay_ > 0x00) {
         zfg_delay_--;
+        return;
+    }
+    if (cabinet_) {
+        if (fresh_) zfg_ ^= 0x01;
+        fresh_ = false;
         return;
     }
     if (linkalive_ != 0x01 || !transport_) return;

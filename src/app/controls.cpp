@@ -231,6 +231,17 @@ void BindingCapture::start(int action, Kind kind, const Devices &devices, SDL_Jo
 
 bool BindingCapture::handle_event(const SDL_Event &e, Controls &controls, bool &changed) {
     changed = false;
+    if (held_) { // the press that made the binding: its twin event and its release
+        const bool down = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN;
+        const bool up = e.type == SDL_EVENT_GAMEPAD_BUTTON_UP || e.type == SDL_EVENT_JOYSTICK_BUTTON_UP;
+        const SDL_JoystickID id = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e.type == SDL_EVENT_GAMEPAD_BUTTON_UP
+                                      ? e.gbutton.which : e.jbutton.which;
+        if ((down || up) && id == held_) {
+            if (up) held_ = 0;
+            return true;
+        }
+        if (e.type == SDL_EVENT_JOYSTICK_REMOVED || e.type == SDL_EVENT_GAMEPAD_REMOVED) held_ = 0;
+    }
     if (action_ < 0) return false;
     Binding &b = controls.bind[action_];
     auto done = [&] {
@@ -253,6 +264,7 @@ bool BindingCapture::handle_event(const SDL_Event &e, Controls &controls, bool &
         b.pad.kind = PadInput::Button;
         b.pad.index = e.gbutton.button;
         done();
+        held_ = e.gbutton.which;
         return true;
     }
     if (kind_ == Pad && e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && std::abs(int(e.gaxis.value)) > 20000) {
@@ -265,6 +277,7 @@ bool BindingCapture::handle_event(const SDL_Event &e, Controls &controls, bool &
     if (kind_ == Joy && e.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN && !tracking_ && device_ok(e.jbutton.which)) {
         b.joy = JoyInput::button(e.jbutton.which, e.jbutton.button);
         done();
+        held_ = e.jbutton.which;
         return true;
     }
     if (kind_ == Joy && e.type == SDL_EVENT_JOYSTICK_HAT_MOTION && !tracking_ && device_ok(e.jhat.which)) {

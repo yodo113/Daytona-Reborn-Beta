@@ -239,7 +239,7 @@ void hook_draw_list(Cpu &c) {
             // (2) the cone follows the real view: the original cone is
             // |x| < z (45 degrees), widened by width / 496, plus a margin for
             // the cells' size, and (3) a cell listed last update keeps its
-            // place, first, while within a wider cone still.
+            // place, ahead by one cell, while within a wider cone still.
             static double sx = 0, sy = 0;
             static bool listed[256] = {};
             const double hl = std::hypot(double(hx), double(hy));
@@ -257,11 +257,14 @@ void hook_draw_list(Cpu &c) {
             constexpr uint8_t kExpertCourse = 1, kSkylineTowerCell = 0x91, kBridgeArchCell = 0x89;
             const bool expert = std::strcmp(M2_ROMSET, "daytona") == 0
                 && c.bus->read_byte(kCourseAddr) == kExpertCourse;
+            // On by default (the tower blinked in and out on Expert); M2_EXPERT_TOWER=0 off.
             static const bool extend_tower = [] {
                 const char *v = std::getenv("M2_EXPERT_TOWER");
-                return v && std::strcmp(v, "1") == 0;
+                return !(v && std::strcmp(v, "0") == 0);
             }();
-            const bool tower_approach = cx > 1 && cx <= 10 && std::abs(cy - 9) <= 1;
+            // The straight towards the tower starts at the turn before row 9
+            // (cells 12,7 and 11,7 on the way in): list it from there (07/12).
+            const bool tower_approach = cx > 1 && cx <= 12 && cy >= 7 && cy <= 10;
             struct Far { int rank; double d; double cosine; uint8_t cell; };
             Far far[256];
             int m = 0;
@@ -280,14 +283,35 @@ void hook_draw_list(Cpu &c) {
                     // heading mask. Its ordinary geometry still goes through clipping.
                     const bool near_tower = extend_tower && expert && tower_approach &&
                                             cell == kSkylineTowerCell && ring == 3;
-                    if (near_tower || (listed[cell] && cosine >= keep_cos)) far[m++] = {0, d, cosine, cell};
+                    // A cell listed last update keeps a head start of one cell, not
+                    // the first places outright: with the list full, kept far
+                    // cells shut out nearer ones coming into view, the second
+                    // bridge arch of Expert among them (seen late, 07/12).
+                    // M2_HORIZON_KEEP_FIRST=1: the former order.
+                    static const bool keep_first = [] {
+                        const char *v = std::getenv("M2_HORIZON_KEEP_FIRST");
+                        return v && v[0] == '1';
+                    }();
+                    constexpr double kKeepLead = 1.0;
+                    // The tower is listed whatever the heading: with the coarse,
+                    // smoothed heading it dropped out of the cone in the bends
+                    // after the lighthouse and came back at the underpass
+                    // (07/12). Behind the camera, clipping removes it.
+                    const bool tower_in_view = extend_tower && expert && cell == kSkylineTowerCell;
+                    if (near_tower || tower_in_view) far[m++] = {near_tower ? 0 : 1, d, cosine, cell};
+                    else if (listed[cell] && cosine >= keep_cos)
+                        far[m++] = keep_first ? Far{0, d, cosine, cell} : Far{1, d - kKeepLead, cosine, cell};
                     else if (cosine >= add_cos) far[m++] = {1, d, cosine, cell};
                 }
-            if (extend_tower && expert && tower_approach && cx > 7) {
+            // The tower stands above the whole course: beyond the horizon's
+            // reach it is still listed, wherever the car is (it vanished from
+            // the lighthouse to the underpass, 07/12). Clipping and depth
+            // still decide what shows.
+            if (extend_tower && expert && std::max(std::abs(1 - cx), std::abs(9 - cy)) > 6) {
                 const int dx = 1 - cx, dy = 9 - cy;
                 const double d = std::hypot(double(dx), double(dy));
                 const double cosine = (dx * ux + dy * uy) / d;
-                if (cosine >= add_cos) far[m++] = {1, d, cosine, kSkylineTowerCell};
+                far[m++] = {1, d, cosine, kSkylineTowerCell};
             }
             // A total order: many cells share a distance, and an unstable tie
             // would swap which of them fit under the cap from one update to
@@ -298,10 +322,10 @@ void hook_draw_list(Cpu &c) {
                 if (a.cosine != b.cosine) return a.cosine > b.cosine;
                 return a.cell < b.cell;
             });
-            const auto landmark = [expert, tower_approach, cy](const Far &f) {
+            const auto landmark = [expert, cy](const Far &f) {
                 if (!expert) return false;
-                // Approach from the straight, not the other side of the skyline.
-                if (f.cell == kSkylineTowerCell) return tower_approach;
+                // In view from anywhere: never left out for want of a slot.
+                if (f.cell == kSkylineTowerCell) return extend_tower;
                 // Let the canyon turn reveal the arch before prioritizing it.
                 constexpr double kBridgeApproachCos = 0.7071067811865476; // 45 degrees
                 return f.cell == kBridgeArchCell && cy >= 12 && f.cosine >= kBridgeApproachCos;
@@ -344,7 +368,9 @@ void hook_draw_list(Cpu &c) {
     }();
     if(skyline && c.bus->read_byte(0x501460)==1){
         const bool selected=std::find(list,list+n,uint8_t(0x91))!=list+n;
-        std::fprintf(skyline,"%d,%d,%d,%d,%u\n",cx,cy,n,int(selected),unsigned(budget));
+        std::fprintf(skyline,"%d,%d,%d,%d,%u,",cx,cy,n,int(selected),unsigned(budget));
+        for (int i = 0; i < n; ++i) std::fprintf(skyline, "%02x", list[i]); // the cells listed, in order
+        std::fputc('\n', skyline);
     }
     for (int i = 0; i < n; i++) c.bus->write_byte(0x5016c1 + uint32_t(i), list[i]);
     if (state && state->diagnostics) state->measured.selected_cells = uint32_t(n);

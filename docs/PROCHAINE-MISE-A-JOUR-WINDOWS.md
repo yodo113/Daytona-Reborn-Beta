@@ -1,4 +1,16 @@
-# Daytona Reborn 0.16.4 bêta pour Windows
+# Daytona Reborn 0.16.5 bêta pour Windows
+
+## Nouveautés de la 0.16.5
+
+**Nuit.** Les vraies lumières (lampes, néons, lentilles, fenêtres éclairées) s’entourent d’un halo doux, avec un éclat en étoile. Les voitures, les pare-brises, le HUD et les surfaces simplement claires n’en ont pas. Réglages → « Halos des feux » règle le halo et l’éclat, « Pénombre sur Beginner » assombrit le clair de lune et le cumul des projecteurs au départ. Sur Beginner, les deux projecteurs du carrousel balaient maintenant le ciel et se croisent. Sur Expert, les faisceaux du phare sont plus larges et bien visibles, avec un éclat quand ils passent vers vous.
+
+**Durée de course.** Réglages → Jeu propose la durée de la borne : Normale (8, 4 ou 2 tours selon le circuit), Grand Prix (20, 10 ou 5) et Endurance (80, 40 ou 20). Comme sur la borne, changer de durée remet à zéro les records du profil.
+
+**Distance d’affichage.** Le préréglage Performance affiche maintenant le décor au plus loin. Les profils déjà réglés en Performance en profitent aussi. Les arches proches ne disparaissent plus à l’horizon, et la tour d’Expert est visible dès le virage d’approche. Un nouveau profil démarre en Performance. Aucun préréglage n’active G-SYNC ou FreeSync : ce choix reste au joueur.
+
+**Corrections signalées par les joueurs.** Le retour de force d’un volant Logitech G Pro ne disparaît plus après la première course. Au format 16:9, déplacer la minicarte n’abandonne plus de morceaux de la carte ou du cadre d’état. En affectant une commande, l’appui sur le bouton choisi n’est plus pris pour l’affectation suivante.
+
+La version du jeu s’affiche en bas à gauche de l’accueil.
 
 ## Nouveautés à essayer
 
@@ -20,9 +32,11 @@ Sur Beginner à deux, chaque joueur voit l’accueil PC pendant la connexion, pu
 
 ### English notice for the release page
 
-**Daytona Reborn 0.16.4 beta for Windows is in testing.** Did everything work on your PC? We’d love to hear that too. A quick “Setup worked on Windows 11” tells us which setups are working for players. Thanks for taking a moment to let us know.
+**Daytona Reborn 0.16.5 beta for Windows is in testing.** Did everything work on your PC? We’d love to hear that too. A quick “Setup worked on Windows 11” tells us which setups are working for players. Thanks for taking a moment to let us know.
 
-Choose **Setup** for a first installation or **Update** if you already have Daytona Reborn 0.15, 0.16, 0.16.1, 0.16.2 or 0.16.3.
+Choose **Setup** for a first installation or **Update** if you already have Daytona Reborn 0.15, 0.16, 0.16.1, 0.16.2, 0.16.3 or 0.16.4.
+
+**New in 0.16.5.** At night, real lights (lamps, neon, lenses, lit windows) glow with a soft halo and a star flare; cars, windscreens, the HUD and merely bright surfaces do not. Settings → “Light halos” adjusts both, and “Darkness on Beginner” darkens the moonlight and the stacked floodlights at the start. On Beginner, the two searchlights by the carousel now sweep the sky and cross. On Expert, the lighthouse beams are wider and clearly visible, with a flash as they sweep past you. Settings → Game offers the cabinet’s race length: Normal (8, 4 or 2 laps depending on the course), Grand Prix (20, 10 or 5) and Endurance (80, 40 or 20); as on the cabinet, changing it resets the profile’s records. The Performance preset now draws the scenery at the longest distance, existing Performance profiles included; nearby arches no longer drop out at the horizon, Expert’s tower shows from the approach bend, and new profiles start in Performance; no preset turns on G-SYNC or FreeSync. Fixes from player reports: force feedback on a Logitech G Pro no longer stops after the first race; at 16:9, moving the minimap no longer leaves pieces of the map or condition frame behind; when binding a control, the button you pressed is no longer taken for the next binding. The game version is shown at the bottom left of the home screen.
 
 Please tell us which file you used, your Windows version, and whether the desktop shortcut launched the game. If you used **Update**, did it keep your saves, language, display settings (including HDR and frame smoothing), and audio settings?
 

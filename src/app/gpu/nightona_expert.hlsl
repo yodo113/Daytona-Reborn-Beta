@@ -1,8 +1,9 @@
 static const float3 lantern=float3(-88.0,86.3,1008.0);
 static const float3 padLeft=float3(500.,22.,-946.);
 static const float3 padRight=float3(548.,24.,-938.);
+// One turn in 7.5 s (eight whole turns in the 60-second clock: no jump).
 float3 beaconDirection() {
-    float s,c; sincos(seconds*.62831853,s,c);
+    float s,c; sincos(seconds*.83775804,s,c);
     return normalize(float3(c,.012,s));
 }
 // A view ray traverses only the part of each light volume ahead of the eye
@@ -42,16 +43,31 @@ float3 expertAir(float3 view,float depth) {
     float3 light=0.;
     if(distance(eye,lantern)<1700.) {
         float3 axis=beaconDirection();
-        light+=float3(1.,.90,.68)*searchlightAir(eye,ray,limit,lantern,axis,670.,float2(.059,.028),.026);
+        // Wider, denser beams than the first version, so they read from the
+        // track across the bay (Mel, 07/12): a cone of light that sweeps.
+        light+=float3(1.,.90,.68)*searchlightAir(eye,ray,limit,lantern,axis,760.,float2(.080,.042),.050);
         float3 reverse=axis*float3(-1.,1.,-1.);
-        light+=float3(1.,.90,.68)*searchlightAir(eye,ray,limit,lantern,reverse,670.,float2(.059,.028),.026);
+        light+=float3(1.,.90,.68)*searchlightAir(eye,ray,limit,lantern,reverse,760.,float2(.080,.042),.050);
         // Subpixel glow at long range. The same depth limit hides it behind scenery.
         float3 offset=lantern-eye;
         float t=dot(offset,ray);
         if(t>0. && t<limit+4.) {
             float3 sep=offset-t*ray; float radius=1.3+.0028*t;
-            float facing=smoothstep(.86,.996,max(dot(axis,-ray),dot(reverse,-ray)));
-            light+=float3(1.,.87,.56)*(.43+.54*facing)*exp2(-dot(sep,sep)/(radius*radius));
+            float facing=smoothstep(.80,.996,max(dot(axis,-ray),dot(reverse,-ray)));
+            light+=float3(1.,.87,.56)*(.55+.9*facing)*exp2(-dot(sep,sep)/(radius*radius));
+            // The flash as a beam swings past the camera: a wide soft glare
+            // around the lantern, only while the beam faces the eye.
+            float glare=radius*(5.+5.*facing);
+            light+=float3(1.,.84,.55)*(.55*facing*facing)*exp2(-dot(sep,sep)/(glare*glare));
+            // Flash blanc quand le faisceau balaie la camera (Mel, 07/12), comme
+            // au cinema : bref, eclatant, puis il repart. On compare les caps a
+            // plat, sinon la hauteur de la lanterne empeche d'etre "en face".
+            float2 eyeFlat=normalize(-offset.xz+float2(1e-4,0.));
+            float flatFace=max(dot(normalize(axis.xz),eyeFlat),dot(normalize(reverse.xz),eyeFlat));
+            float flash=smoothstep(.975,.9995,flatFace); flash*=flash;
+            float core=radius*(2.5+9.*flash), veil=radius*(14.+40.*flash);
+            light+=float3(1.,.98,.93)*flash*(3.2*exp2(-dot(sep,sep)/(core*core))+
+                                             .45*exp2(-dot(sep,sep)/(veil*veil)));
         }
     }
     if(distance(eye,padLeft)<500.) {
@@ -171,17 +187,84 @@ float sailBeam(float3 p,float3 from,float3 target,float slope){
     float width=3.6+slope*max(rise,0.);
     return smoothstep(-2.,3.,rise)*(1.-smoothstep(48.,74.,rise))*exp2(-dot(off,off)/(width*width));
 }
-float3 vesselLight(float3 p,float tag) {
-    float fore=sailBeam(p,float3(928.,13.,-156.),float3(939.,37.,-172.),.49);
-    float main=sailBeam(p,float3(949.5,15.,-179.),float3(959.,50.,-185.),.54);
-    float aft=sailBeam(p,float3(981.,13.,-208.),float3(974.,38.,-199.),.51);
-    if(tag==38.) {
-        float along=dot(p.xz-float2(956.,-184.),float2(.7071,-.7071));
-        float pier=.48+.52*pow(cos((along+4.)*.12),2.);
-        return float3(.35,.40,.46)+float3(.99,.79,.60)*pier*smoothstep(3.,9.,p.y);
+// The ship is lit from the quay, between it and the track, like the
+// containers' spots (Mel, 07/12): floodlights at ground level aim up at the
+// hull and the sails. Each has a cone, a falloff with distance and a facing
+// term, so the light pools and fades instead of a flat wash; the masts cut
+// dark stripes across the canvas behind them. Ship frame: centre (956,-184),
+// keel along (.7071,-.7071), the quay on the track side (-.7071,-.7071).
+static const float2 shipCentre=float2(956.,-184.);
+static const float2 shipAlong=float2(.7071,-.7071);
+static const float2 shipQuay=float2(-.7071,-.7071);
+float2 shipPoint(float along,float quay) {return shipCentre+along*shipAlong+quay*shipQuay;}
+float mastShade(float3 from,float3 p) {
+    // Shadow of the three masts (on the keel line) on what lies behind them.
+    float shade=1.;
+    [unroll] for(int m=0;m<3;++m) {
+        float2 mast=shipPoint(m==0?-20.5:(m==1?2.8:23.3),0.);
+        float2 a=from.xz,b=p.xz,ab=b-a;
+        float t=saturate(dot(mast-a,ab)/max(dot(ab,ab),1e-3));
+        if(t>.98) continue; // the point is in front of the mast, not behind
+        float2 gap=a+t*ab-mast;
+        float h=lerp(from.y,p.y,t);
+        float core=1.-smoothstep(.45,1.1,length(gap));
+        shade*=1.-.62*core*smoothstep(5.,9.,h)*(1.-smoothstep(52.,60.,h));
     }
-    float3 fill=tag==37.?float3(.47,.43,.40):float3(.37,.40,.48);
-    return fill+fore*float3(1.38,1.07,.74)+main*float3(1.16,1.23,1.37)+aft*float3(1.22,.92,.69);
+    return shade;
+}
+float quaySpot(float3 p,float3 normal,float along,float aimY,float cosOuter,float cosInner,bool cloth) {
+    float3 from=float3(shipPoint(along,17.),3.5).xzy;
+    float3 target=float3(shipPoint(along*.85,0.),aimY).xzy;
+    float3 aim=normalize(target-from),v=p-from;
+    float dist=length(v);float3 dir=v/max(dist,1e-3);
+    float cone=smoothstep(cosOuter,cosInner,dot(dir,aim));
+    float facing=abs(dot(normal,dir));
+    facing=cloth?.30+.70*facing:facing;
+    float fall=1./(1.+dist*dist/2600.);
+    return cone*fall*facing*mastShade(from,p);
+}
+float3 vesselLight(float3 p,float tag) {
+    float3 normal=cross(ddx(p),ddy(p));normal*=rsqrt(max(1e-9,dot(normal,normal)));
+    bool cloth=tag!=38.;
+    // Sails: three tall spots, one per mast, plus two wide ones at the ends.
+    float sails=3.6*quaySpot(p,normal,-21.,32.,.78,.95,cloth)+
+                3.9*quaySpot(p,normal,3.,36.,.78,.95,cloth)+
+                3.6*quaySpot(p,normal,23.,32.,.78,.95,cloth)+
+                2.0*quaySpot(p,normal,-42.,22.,.74,.93,cloth)+
+                2.0*quaySpot(p,normal,40.,22.,.74,.93,cloth);
+    // Hull: low grazing spots along the quay, bright at the waterline and
+    // fading towards the bulwark, in pools a few metres apart.
+    float hull=0.;
+    [unroll] for(int k=0;k<5;++k)
+        hull+=quaySpot(p,normal,-40.+20.*k,6.,.72,.93,false);
+    float3 warm=float3(1.32,1.06,.76),white=float3(1.10,1.10,1.12);
+    // Less moonlight on the ship than the base night fill, so the spots read.
+    float3 shade=float3(-.13,-.14,-.17);
+    if(tag==38.) return shade+warm*(1.7*hull+.55*sails);
+    return shade+lerp(white,warm,.35)*sails+warm*.35*hull;
+}
+// Statue de Jeffry (Mel, 07/12) : deux gros projecteurs poses au sol devant
+// le socle, cote piste, visent la statue de bas en haut. La lumiere rasante
+// fait ressortir les reliefs ; le clair de lune baisse sur la statue pour que
+// les parties hors du faisceau restent sombres. Centre (-1028,868), socle de
+// y 62 a 70, statue jusqu'a y 103, face vers la piste (.68,-.74).
+static const float2 statueCentre=float2(-1028.,868.);
+static const float2 statueFront=float2(.676,-.737);
+static const float2 statueSide=float2(.737,.676);
+float statueSpot(float3 p,float3 normal,float side) {
+    float3 from=float3(statueCentre+25.*statueFront+side*11.*statueSide,62.8).xzy;
+    float3 target=float3(statueCentre+side*2.*statueSide,88.).xzy;
+    float3 aim=normalize(target-from),v=p-from;
+    float dist=length(v);float3 dir=v/max(dist,1e-3);
+    float cone=smoothstep(.80,.94,dot(dir,aim));
+    float facing=abs(dot(normal,dir));
+    float fall=1./(1.+dist*dist/1500.);
+    return cone*fall*facing*facing;
+}
+float3 statueLight(float3 p) {
+    float3 normal=cross(ddx(p),ddy(p));normal*=rsqrt(max(1e-9,dot(normal,normal)));
+    float left=statueSpot(p,normal,-1.),right=statueSpot(p,normal,1.);
+    return float3(-.15,-.17,-.24)+float3(1.30,1.08,.80)*3.4*left+float3(1.18,1.10,.98)*3.4*right;
 }
 // Centres and horizontal axes of the original portable signs in the underpass.
 float redSignSpill(float3 p) {
@@ -214,7 +297,7 @@ float redSignSpill(float3 p) {
     return light;
 }
 float3 expertSurface(float3 base,float3 p,float tag,float3 ray,float depth,float2 uv) {
-    float3 ill=float3(.285,.33,.47),emission=0.;
+    float3 ill=float3(.285,.33,.47),emission=0.,cable_glint=0.;
     int2 cell=clamp(int2(floor((p.xz+float2(1280,1152))/float2(128,192))),int2(0,0),int2(19,11));
     uint4 packed=lightGrid[cell.y*20+cell.x];
     [loop] for(int n=0;n<16;++n) {
@@ -299,13 +382,18 @@ float3 expertSurface(float3 base,float3 p,float tag,float3 ray,float depth,float
         float lateral=dot(p.xz-float2(407.,-51.5),float2(.544639,.838671));
         float edge=abs(abs(lateral)-30.);
         float aa=clamp(fwidth(lateral),.025,.24);
-        emission+=float3(.77,.85,.97)*(1.-smoothstep(.25-aa,.25+aa,edge));
+        cable_glint=float3(.77,.85,.97)*(1.-smoothstep(.25-aa,.25+aa,edge));
+        emission+=cable_glint;
     }
     ill+=localized/(1.+.66*localized);
     if(tag==44.) emission+=float3(.036,.055,.020)*saturate(localized.g)*smoothstep(.012,.14,base.g);
     if(tag==35.) ill+=bridgeLight(p);
     if(tag>=36. && tag<=38.) ill+=vesselLight(p,tag);
+    if(tag==52.) ill+=statueLight(p);
     if(tag==42.) emission+=float3(1.,.032,.024)*redSignSpill(p)*(.48+.7*base);
+    // Le filet lumineux des cables du pont reste visible mais ne fait pas de
+    // halo : c'est le reflet du luminaire qui les longe, pas une lampe.
+    night_emit=emission-cable_glint;
     float3 exposed=base*ill+emission;
     // Preserve the folds and seams of the highly reflective canvas under
     // overlapping beams; leave the existing HDR display mapping downstream.

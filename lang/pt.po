@@ -1238,3 +1238,207 @@ msgstr ""
 
 # Plus utilisés (no longer used):
 #~ msgid "Réseau"
+
+msgid "Partie en réseau"
+msgstr "Jogo em rede"
+
+msgid "Héberger une partie"
+msgstr "Criar uma partida"
+
+msgid "Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."
+msgstr "Você é a cabine 1. Passe o código da partida aos outros jogadores (Discord, mensagem...)."
+
+msgid "Rejoindre"
+msgstr "Entrar"
+
+msgid "Collez le code de partie reçu de l'hôte, puis Rejoindre."
+msgstr "Cole o código da partida recebido do anfitrião e clique em Entrar."
+
+msgid "Code de partie :"
+msgstr "Código da partida:"
+
+msgid "Copier"
+msgstr "Copiar"
+
+msgid "Lancer la partie"
+msgstr "Iniciar a partida"
+
+msgid "Quitter la partie"
+msgstr "Sair da partida"
+
+msgid "Les joueurs sur un autre réseau ont besoin que ce port soit ouvert sur votre box."
+msgstr "Jogadores em outra rede precisam desta porta aberta no seu roteador."
+
+msgid "Anneau de bornes (ancien mode, réglages à la main)"
+msgstr "Anel de cabines (modo antigo, ajustes manuais)"
+
+msgid "Connexion à l'hôte..."
+msgstr "Conectando ao anfitrião..."
+
+msgid "En attente de joueurs : %d/%d"
+msgstr "Aguardando jogadores: %d/%d"
+
+msgid "Dans la partie : %d joueurs. L'hôte lance la course."
+msgstr "Na partida: %d jogadores. O anfitrião inicia a corrida."
+
+msgid "Relié : borne %d sur %d"
+msgstr "Conectado: cabine %d de %d"
+
+msgid "Borne %d sur %d : liaison en cours..."
+msgstr "Cabine %d de %d: conectando..."
+
+msgid "Versions du jeu différentes : l'hôte a la %s, vous la %s."
+msgstr "Versões do jogo diferentes: o anfitrião tem a %s, você a %s."
+
+msgid "Port déjà utilisé : impossible d'héberger."
+msgstr "Porta já em uso: não é possível criar a partida."
+
+msgid "Code de partie illisible."
+msgstr "Código da partida ilegível."
+
+msgid "Adresse de l'hôte introuvable."
+msgstr "Endereço do anfitrião não encontrado."
+
+msgid "L'hôte ne répond pas."
+msgstr "O anfitrião não responde."
+
+msgid "Versions du jeu différentes."
+msgstr "Versões do jogo diferentes."
+
+msgid "La partie est complète (8 bornes)."
+msgstr "A partida está cheia (8 cabines)."
+
+msgid "La course a déjà commencé."
+msgstr "A corrida já começou."
+
+msgid "Version de liaison incompatible : mettez le jeu à jour."
+msgstr "Versão de conexão incompatível: atualize o jogo."
+
+msgid "Un joueur a quitté la partie."
+msgstr "Um jogador saiu da partida."
+
+msgid "L'hôte a quitté la partie."
+msgstr "O anfitrião saiu da partida."
+
+msgid "Un joueur ne suit plus (réseau trop lent)."
+msgstr "Um jogador não acompanha (rede lenta demais)."
+
+msgid "Internet : ouverture du port sur la box..."
+msgstr "Internet: abrindo a porta no roteador..."
+
+msgid "Internet : port %d ouvert sur la box (adresse publique %s). Le code marche aussi hors de chez vous."
+msgstr "Internet: porta %d aberta no roteador (endereço público %s). O código também funciona fora de casa."
+
+msgid "Internet : la box n'a pas répondu (UPnP désactivé ?). Pour des joueurs hors de chez vous, ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "Internet: o roteador não respondeu (UPnP desativado?). Para jogadores fora de casa, abra a porta TCP %d para este PC nas configurações do roteador."
+
+msgid "Internet : la box a refusé d'ouvrir le port. Ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "Internet: o roteador recusou abrir a porta. Abra a porta TCP %d para este PC nas configurações do roteador."
+
+msgid "Internet : la box n'a pas d'adresse publique (partagée par l'opérateur). Seuls les joueurs de votre réseau peuvent rejoindre."
+msgstr "Internet: o roteador não tem endereço público (compartilhado pela operadora). Só jogadores da sua rede podem entrar."
+
+msgid "Relais Internet"
+msgstr "Retransmissor de Internet"
+
+msgid "Pour jouer avec des amis hors de chez vous sans régler la box. Tous les joueurs mettent la même adresse."
+msgstr "Para jogar com amigos fora de casa sem mexer no roteador. Todos os jogadores colocam o mesmo endereço."
+
+msgid "Relais Internet : connexion..."
+msgstr "Retransmissor de Internet: conectando..."
+
+msgid "Relais Internet : prêt. Les joueurs hors de chez vous passent par lui si besoin."
+msgstr "Retransmissor de Internet: pronto. Os jogadores fora de casa passam por ele se for preciso."
+
+msgid "Partie rejointe par le relais Internet."
+msgstr "Partida acessada pelo retransmissor de Internet."
+
+msgid "Relais Internet : en attente de la box..."
+msgstr "Retransmissor de Internet: aguardando o roteador..."
+
+msgid "Passage par le relais Internet..."
+msgstr "Passando pelo retransmissor de Internet..."
+
+msgid "Relais Internet injoignable."
+msgstr "Retransmissor de Internet inacessível."
+
+msgid "Le relais Internet a refusé la connexion."
+msgstr "O retransmissor de Internet recusou a conexão."
+
+msgid "Adresse du relais Internet illisible."
+msgstr "Endereço do retransmissor de Internet ilegível."
+
+msgid "Relais Internet : impossible d'ouvrir le pont local."
+msgstr "Retransmissor de Internet: não foi possível abrir a ponte local."
+
+msgid "Le relais ne trouve pas cette partie (l'hôte n'y est pas)."
+msgstr "O retransmissor não encontra esta partida (o anfitrião não está lá)."
+
+msgid "Partie pleine sur le relais."
+msgstr "Partida cheia no retransmissor."
+
+msgid "Ce code de partie est déjà utilisé sur le relais."
+msgstr "Este código de partida já está em uso no retransmissor."
+
+msgid "Liaison avec le relais Internet perdue."
+msgstr "Conexão com o retransmissor de Internet perdida."
+
+msgid "Relais Internet non disponible sur ce système."
+msgstr "Retransmissor de Internet não disponível neste sistema."
+
+msgid "Course choisie par l'hôte : %s, %d tours"
+msgstr "Corrida escolhida pelo anfitrião: %s, %d voltas"
+
+msgid "Course terminée. En attente des autres joueurs : %d/%d"
+msgstr "Corrida terminada. Aguardando os outros jogadores: %d/%d"
+
+msgid "Connexion aux autres joueurs..."
+msgstr "Conectando aos outros jogadores..."
+
+msgid "Sur la ligne de départ : %d joueurs sur %d"
+msgstr "Na linha de largada: %d de %d jogadores"
+
+msgid "Pilotes prêts : %d/%d"
+msgstr "Pilotos prontos: %d/%d"
+
+msgid "Je suis prêt"
+msgstr "Estou pronto"
+
+msgid "Copier le lien d’invitation"
+msgstr "Copiar link do convite"
+
+msgid "Inviter sur Discord"
+msgstr "Convidar no Discord"
+
+msgid "Envoi impossible. Réessayez ou copiez le lien."
+msgstr "Não foi possível enviar. Tente novamente ou copie o link."
+
+msgid "Envoi sur Discord…"
+msgstr "Enviando ao Discord…"
+
+msgid "Invitation publiée sur Discord."
+msgstr "Convite publicado no Discord."
+
+msgid "Créer une course et inviter sur Discord"
+msgstr "Criar uma corrida e convidar no Discord"
+
+msgid "Annonce Discord indisponible. Partagez le code ou le lien."
+msgstr "Anúncio indisponível. Compartilhe o código ou o link."
+
+msgid "Salle d’attente"
+msgstr "Sala de espera"
+
+msgid "Prêt · Annuler"
+msgstr "Pronto · Cancelar"
+
+msgid "Joueurs dans la salle"
+msgstr "Jogadores na sala"
+
+msgid "Hôte"
+msgstr "Anfitrião"
+
+msgid "Vous"
+msgstr "Você"
+
+msgid "Autre pilote %d"
+msgstr "Outro piloto %d"

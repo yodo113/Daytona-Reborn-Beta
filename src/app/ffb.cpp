@@ -115,7 +115,6 @@ void ForceFeedback::device_removed(SDL_JoystickID id) {
 
 void ForceFeedback::update(const std::vector<uint8_t> &commands, const Devices &devices, const Controls &controls,
                            float strength, bool invert, bool log, uint64_t frame, float wheel, bool centring_override) {
-    stopped_ = false;
     log_ = log;
     wheel_ = std::clamp(wheel, -1.0f, 1.0f);
     if (centring_override != override_ && log_)
@@ -127,13 +126,22 @@ void ForceFeedback::update(const std::vector<uint8_t> &commands, const Devices &
         if (log_) std::fprintf(stderr, "daytona: force feedback: frame %" PRIu64 ": command %02x\n", frame, c);
         drive_.command(c);
     }
-    SDL_Joystick *j = strength > 0 ? steering_device(devices, controls) : nullptr;
+    // The device stays open between races and in the menus: with no force
+    // wanted its effects only stop. Closing it there and opening it again
+    // for the next race left a Logitech G Pro without force feedback from
+    // the second race until the game restarted (Jesse_B1981, 0.16.2).
+    SDL_Joystick *j = steering_device(devices, controls);
     if (j != joy_) {
         close();
         if (j) open(j);
     } else if (wants_haptic_ && !haptic_ && SDL_GetTicks() >= retry_at_) {
         open_haptic();
     }
+    if (strength <= 0) {
+        stop();
+        return;
+    }
+    stopped_ = false;
     apply(strength, invert);
 }
 

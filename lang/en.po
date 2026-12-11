@@ -156,6 +156,15 @@ msgstr "Game mode"
 msgid "Course normale"
 msgstr "Normal race"
 
+msgid "Mode de jeu (cliquer à nouveau : durée)"
+msgstr "Game mode (click again: race length)"
+
+msgid "Normale"
+msgstr "Normal"
+
+msgid "%s · %d tours"
+msgstr "%s · %d laps"
+
 msgid "Time Attack"
 msgstr "Time Attack"
 
@@ -1268,3 +1277,255 @@ msgstr "Local multiplayer"
 
 msgid "TROIS JOUEURS"
 msgstr "THREE PLAYERS"
+
+msgid "Halos des feux"
+msgstr "Light halos"
+
+msgid "Halo autour des lumières"
+msgstr "Halo around lights"
+
+msgid "Éclat en étoile"
+msgstr "Star glint"
+
+msgid "Seuls les feux plus vifs que leurs alentours brillent : lampadaires, projecteurs, feux des voitures. La piste, le ciel et le HUD restent nets. Les deux à 0 : effet coupé, sans aucun coût. Se règle pendant la course."
+msgstr "Only lights brighter than their surroundings glow: street lamps, floodlights, car lights. The track, the sky and the HUD stay sharp. Both at 0: effect off, at no cost. Adjustable during the race."
+
+msgid "Arrêt"
+msgstr "Off"
+
+msgid "Pénombre"
+msgstr "Darkness"
+
+msgid "Pénombre sur Beginner"
+msgstr "Darkness on Beginner"
+
+msgid "Origine"
+msgstr "Original"
+
+msgid "Assombrit le clair de lune et le cumul des projecteurs au départ. 0 : éclairage d'origine."
+msgstr "Dims the moonlight and the stacked floodlights at the start. 0: original lighting."
+
+msgid "Durée de course"
+msgstr "Race length"
+
+msgid "Normale (8, 4 et 2 tours)"
+msgstr "Normal (8, 4 and 2 laps)"
+
+msgid "Grand Prix (20, 10 et 5 tours)"
+msgstr "Grand Prix (20, 10 and 5 laps)"
+
+msgid "Endurance (80, 40 et 20 tours)"
+msgstr "Endurance (80, 40 and 20 laps)"
+
+msgid ""
+"Le réglage « Game Mode » de la borne : tours à Beginner, Advanced et Expert.\n"
+"En partie liée, tous les joueurs prennent celui de la borne principale.\n"
+"Pris en compte à la prochaine course."
+msgstr ""
+"The cabinet's \"Game Mode\" setting: laps on Beginner, Advanced and Expert.\n"
+"In a linked race, every player uses the main cabinet's setting.\n"
+"Takes effect at the next race."
+
+msgid "Partie en réseau"
+msgstr "Network game"
+
+msgid "Héberger une partie"
+msgstr "Host a game"
+
+msgid "Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."
+msgstr "You are cabinet 1. Give the party code to the other players (Discord, message...)."
+
+msgid "Rejoindre"
+msgstr "Join"
+
+msgid "Collez le code de partie reçu de l'hôte, puis Rejoindre."
+msgstr "Paste the party code from the host, then Join."
+
+msgid "Code de partie :"
+msgstr "Party code:"
+
+msgid "Copier"
+msgstr "Copy"
+
+msgid "Lancer la partie"
+msgstr "Start the game"
+
+msgid "Quitter la partie"
+msgstr "Leave the game"
+
+msgid "Les joueurs sur un autre réseau ont besoin que ce port soit ouvert sur votre box."
+msgstr "Players on another network need this port open on your router."
+
+msgid "Anneau de bornes (ancien mode, réglages à la main)"
+msgstr "Cabinet ring (old mode, manual settings)"
+
+msgid "Connexion à l'hôte..."
+msgstr "Connecting to the host..."
+
+msgid "En attente de joueurs : %d/%d"
+msgstr "Waiting for players: %d/%d"
+
+msgid "Dans la partie : %d joueurs. L'hôte lance la course."
+msgstr "In the game: %d players. The host starts the race."
+
+msgid "Relié : borne %d sur %d"
+msgstr "Linked: cabinet %d of %d"
+
+msgid "Borne %d sur %d : liaison en cours..."
+msgstr "Cabinet %d of %d: linking..."
+
+msgid "Versions du jeu différentes : l'hôte a la %s, vous la %s."
+msgstr "Different game versions: the host has %s, you have %s."
+
+msgid "Port déjà utilisé : impossible d'héberger."
+msgstr "Port already in use: cannot host."
+
+msgid "Code de partie illisible."
+msgstr "Unreadable party code."
+
+msgid "Adresse de l'hôte introuvable."
+msgstr "Host address not found."
+
+msgid "L'hôte ne répond pas."
+msgstr "The host is not answering."
+
+msgid "Versions du jeu différentes."
+msgstr "Different game versions."
+
+msgid "La partie est complète (8 bornes)."
+msgstr "The game is full (8 cabinets)."
+
+msgid "La course a déjà commencé."
+msgstr "The race has already started."
+
+msgid "Version de liaison incompatible : mettez le jeu à jour."
+msgstr "Incompatible link version: update the game."
+
+msgid "Un joueur a quitté la partie."
+msgstr "A player left the game."
+
+msgid "L'hôte a quitté la partie."
+msgstr "The host left the game."
+
+msgid "Un joueur ne suit plus (réseau trop lent)."
+msgstr "A player can't keep up (network too slow)."
+
+msgid "Internet : ouverture du port sur la box..."
+msgstr "Internet: opening the port on the router..."
+
+msgid "Internet : port %d ouvert sur la box (adresse publique %s). Le code marche aussi hors de chez vous."
+msgstr "Internet: port %d open on the router (public address %s). The code also works outside your home."
+
+msgid "Internet : la box n'a pas répondu (UPnP désactivé ?). Pour des joueurs hors de chez vous, ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "Internet: the router did not answer (UPnP off?). For players outside your home, forward TCP port %d to this PC in the router's settings."
+
+msgid "Internet : la box a refusé d'ouvrir le port. Ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "Internet: the router refused to open the port. Forward TCP port %d to this PC in the router's settings."
+
+msgid "Internet : la box n'a pas d'adresse publique (partagée par l'opérateur). Seuls les joueurs de votre réseau peuvent rejoindre."
+msgstr "Internet: the router has no public address (shared by the provider). Only players on your network can join."
+
+msgid "Relais Internet"
+msgstr "Internet relay"
+
+msgid "Pour jouer avec des amis hors de chez vous sans régler la box. Tous les joueurs mettent la même adresse."
+msgstr "To play with friends outside your home without changing the router. Every player enters the same address."
+
+msgid "Relais Internet : connexion..."
+msgstr "Internet relay: connecting..."
+
+msgid "Relais Internet : prêt. Les joueurs hors de chez vous passent par lui si besoin."
+msgstr "Internet relay: ready. Players outside your home go through it if needed."
+
+msgid "Partie rejointe par le relais Internet."
+msgstr "Joined through the Internet relay."
+
+msgid "Relais Internet : en attente de la box..."
+msgstr "Internet relay: waiting for the router..."
+
+msgid "Passage par le relais Internet..."
+msgstr "Going through the Internet relay..."
+
+msgid "Relais Internet injoignable."
+msgstr "Internet relay unreachable."
+
+msgid "Le relais Internet a refusé la connexion."
+msgstr "The Internet relay refused the connection."
+
+msgid "Adresse du relais Internet illisible."
+msgstr "Unreadable Internet relay address."
+
+msgid "Relais Internet : impossible d'ouvrir le pont local."
+msgstr "Internet relay: cannot open the local bridge."
+
+msgid "Le relais ne trouve pas cette partie (l'hôte n'y est pas)."
+msgstr "The relay cannot find this party (the host is not there)."
+
+msgid "Partie pleine sur le relais."
+msgstr "Party full on the relay."
+
+msgid "Ce code de partie est déjà utilisé sur le relais."
+msgstr "This party code is already in use on the relay."
+
+msgid "Liaison avec le relais Internet perdue."
+msgstr "Connection to the Internet relay lost."
+
+msgid "Relais Internet non disponible sur ce système."
+msgstr "Internet relay not available on this system."
+
+msgid "Course choisie par l'hôte : %s, %d tours"
+msgstr "Race chosen by the host: %s, %d laps"
+
+msgid "Course terminée. En attente des autres joueurs : %d/%d"
+msgstr "Race over. Waiting for the other players: %d/%d"
+
+msgid "Connexion aux autres joueurs..."
+msgstr "Connecting to the other players..."
+
+msgid "Sur la ligne de départ : %d joueurs sur %d"
+msgstr "On the starting line: %d of %d players"
+
+msgid "Pilotes prêts : %d/%d"
+msgstr "Drivers ready: %d/%d"
+
+msgid "Je suis prêt"
+msgstr "I’m ready"
+
+msgid "Copier le lien d’invitation"
+msgstr "Copy invitation link"
+
+msgid "Inviter sur Discord"
+msgstr "Invite on Discord"
+
+msgid "Envoi impossible. Réessayez ou copiez le lien."
+msgstr "Couldn’t send the invitation. Try again or copy the link."
+
+msgid "Envoi sur Discord…"
+msgstr "Sending to Discord…"
+
+msgid "Invitation publiée sur Discord."
+msgstr "Invitation posted on Discord."
+
+msgid "Créer une course et inviter sur Discord"
+msgstr "Create a race and invite on Discord"
+
+msgid "Annonce Discord indisponible. Partagez le code ou le lien."
+msgstr "Discord announcements are unavailable. Share the code or link."
+
+msgid "Salle d’attente"
+msgstr "Race lobby"
+
+msgid "Prêt · Annuler"
+msgstr "Ready · Cancel"
+
+msgid "Joueurs dans la salle"
+msgstr "Players in the lobby"
+
+msgid "Hôte"
+msgstr "Host"
+
+msgid "Vous"
+msgstr "You"
+
+msgid "Autre pilote %d"
+msgstr "Other driver %d"

@@ -22,6 +22,7 @@
 //           [--interpolate-poses] (desktop PC solo, experimental hardware presentation)
 //           [--hdr10 [--hdr10-paper-white N]] (desktop D3D12, N in cd/mÂ², default 200)
 //           (--profile: a separate data folder, e.g. a second cabinet for link play)
+//           [--join CODE | daytona-reborn://join/CODE] (network game: join a host's party)
 //
 // In the game: Esc opens the launcher (resume, reset, controls), F11
 // toggles fullscreen. Controls are set in the launcher and saved.
@@ -32,6 +33,8 @@
 #include "app/hdr10_choice.h"
 #ifndef M2_MOBILE
 #include "app/gpu/hdr10_present.h"
+#include "app/gpu/night_glow.h"
+#include "app/gpu/nightona.h"
 #include "app/hdr_shadow.h"
 #endif
 #include "app/startup_error.h"
@@ -42,6 +45,13 @@
 #include "app/pacing.h"
 #include "runtime/test_hold.h"
 #include "app/link_socket.h"
+#include "app/hub_link.h"
+#ifndef M2_MOBILE
+#include "app/net_test.h"
+#endif
+#include "runtime/net_opponents.h"
+#include "app/relay_bridge.h"
+#include "app/upnp.h"
 #include "app/gpu/dxr_scene.h"
 #include "app/gpu/gpu_renderer.h"
 #ifdef M2_RAY_TRACING
@@ -97,6 +107,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
 #include <stdexcept>
 #include <vector>
@@ -445,6 +456,22 @@ void open_log() {
 
 #include "app/local_pair.h"
 int main(int argc, char **argv) {
+    std::string invitation_rom;
+    std::string join_code;
+    if (argc > 1 && !std::strcmp(argv[1], "--open-invitation")) {
+        if (argc != 4) return 2;
+        join_code = argv[3];
+        if (join_code.ends_with('/')) join_code.pop_back();
+        if (!join_code.starts_with("daytona-reborn://room/") || app::RelayBridge::room_of(join_code).empty()) return 2;
+        const auto rom = std::filesystem::u8path(argv[2]);
+        std::error_code error;
+        if (!rom.is_absolute() || !std::filesystem::is_regular_file(rom, error)) return 3;
+        std::filesystem::current_path(rom.parent_path().parent_path(), error);
+        if (error) return 3;
+        invitation_rom = argv[2];
+        if (std::getenv("M2_NET_TEST")) app::Config::profile = "reseau-2";
+        argc = 1; // The browser supplies only an invitation, never launcher options.
+    }
     LocalPair pair;
     bool autostart = false;
 #ifndef M2_MOBILE
@@ -464,6 +491,8 @@ int main(int argc, char **argv) {
     open_log();
     app::Config cfg;
     cfg.load();
+    if (!invitation_rom.empty()) cfg.rom_path = invitation_rom;
+    rt::PcSolo::game_length = unsigned(cfg.game_length);
 #ifdef _WIN32
     // Take a copy before installing process-local scenery overrides. Each
     // subsequent race should derive its scenery from its own graphics preset.
@@ -638,6 +667,8 @@ int main(int argc, char **argv) {
         else if (!std::strcmp(argv[i], "--fullscreen")) cfg.fullscreen = true;
         else if (!std::strcmp(argv[i], "--autostart")) autostart = true;
         else if (!std::strcmp(argv[i], "--profile") && i + 1 < argc) ++i; // read above
+        else if (!std::strcmp(argv[i], "--join") && i + 1 < argc) join_code = argv[++i];
+        else if (!std::strncmp(argv[i], "daytona-reborn://", 17)) join_code = argv[i];
     }
 
 #ifndef M2_MOBILE
@@ -797,7 +828,13 @@ int main(int argc, char **argv) {
         flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     }
 #endif
-    SDL_Window *window = SDL_CreateWindow("Daytona USA", window_width ? window_width : W * 2,
+#ifdef M2_GAME_VERSION
+    // La version dans le titre de la fenetre aussi (demande de Mel, 07/12).
+    const char *window_title = "Daytona USA - Daytona Reborn " M2_GAME_VERSION;
+#else
+    const char *window_title = "Daytona USA";
+#endif
+    SDL_Window *window = SDL_CreateWindow(window_title, window_width ? window_width : W * 2,
                                           window_height ? window_height : H * 2, flags);
     if (!window) return fail("SDL_CreateWindow");
     app::apply_fullscreen_mode(window, cfg.fullscreen_mode);
@@ -996,6 +1033,16 @@ int main(int argc, char **argv) {
     app::GpuRenderer gpu;
     if (!gpu.init(dev, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM))
         std::fprintf(stderr, "daytona: hardware renderer unavailable: %s\n", gpu.error().c_str());
+#ifndef M2_MOBILE
+    // Halos et eclats des feux, de nuit seulement (Direct3D 12, rendu materiel).
+    app::NightGlow night_glow;
+    nightona::dim = float(cfg.night_dim) * 0.01f;
+    if (nightona::requested() && gpu.ok()) {
+        const char *driver = SDL_GetGPUDeviceDriver(dev);
+        if (driver && std::strcmp(driver, "direct3d12") == 0 && night_glow.init(dev, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM))
+            std::printf("daytona: night glow ready (halo %d%%, star %d%%)\n", cfg.night_glow, cfg.night_star);
+    }
+#endif
     // The experimental ray-tracing options are both off by
     // default. M2_DXR_SCENE=1 builds the frame's acceleration structure after
     // each hardware render (nothing reads it; the image is unchanged).
@@ -1170,6 +1217,31 @@ int main(int argc, char **argv) {
     app::WheelScreen wheel_screen; // the home's wheel preview; the Wheels page is the launcher's
 #endif
     app::ForceFeedback ffb; // the drive board on the steering device
+    // Network game in a star (app/hub_link.h): the host relays the ring;
+    // declared before the game, which holds it as its link.
+    std::unique_ptr<app::HubLink> hub;
+    bool hub_in_game = false; // the running game is linked through the hub
+    bool hub_launched = false; // this party's game was started (once)
+    // The network race (protocol 2, runtime/net_cabinet.h). Its screens are
+    // ours: the arcade's own link and selection screens pass behind.
+    std::unique_ptr<rt::NetCabinet> hub_net;
+    rt::NetOpponents hub_opponents;
+    std::optional<rt::PcSolo> hub_menu; // Start, course and gearbox, pressed for the player
+    enum class HubRace { None, Starting, Racing, Over } hub_race_state = HubRace::None;
+    uint64_t hub_over_at = 0;
+#ifdef M2_GAME_VERSION
+    static const std::string kGameVersion = M2_GAME_VERSION;
+#else
+    static const std::string kGameVersion = "dev";
+#endif
+    std::string party_code; // the host's, computed once (again with the public address)
+    std::unique_ptr<app::PortMapper> port_mapper; // the host's port on the router (UPnP)
+    bool party_code_public = false;
+    std::unique_ptr<app::RelayBridge> relay; // the Internet relay (relais/), when one is set
+    std::string join_text;                   // the code a guest joined with: names the relay room
+    bool invite_on_host = false;
+    bool open_discord_after_post = false;
+    bool relay_joined = false;               // the guest's HubLink goes through the relay
     std::unique_ptr<rt::LinkTransport> link; // link play (declared first: outlives the game, which holds it)
     std::unique_ptr<rt::GameLoop> game;
     bool pose_session = false, last_render_was_pose = false;
@@ -1187,11 +1259,18 @@ int main(int argc, char **argv) {
         }
     } pose_report{pose_presentations, pose_fallbacks};
     bool pose_discontinuity = true;
-    const std::string eeprom_path = pref_file("ioboard_eeprom.bin"), backup_path = pref_file("backup_ram.bin");
+    const std::string eeprom_path = pref_file("ioboard_eeprom.bin");
+    // One backup RAM per race length: on a GAME MODE change the guest resets
+    // every course's best times to its defaults (0x2270d0), so each length
+    // keeps its own records. Normal keeps the original file name.
+    const auto backup_file = [&](unsigned length) {
+        return pref_file(length == 1 ? "backup_ram-grand-prix.bin" : length == 2 ? "backup_ram-endurance.bin" : "backup_ram.bin");
+    };
+    unsigned nv_length = rt::PcSolo::game_length; // the length of the running game's backup RAM
     auto save_nv = [&] {
         if (!game) return;
         save_file(eeprom_path, game->board().io().eeprom);
-        save_file(backup_path, game->board().backup_ram());
+        save_file(backup_file(nv_length), game->board().backup_ram());
     };
     auto start_game = [&](bool solo_mode = false) {
         save_nv();
@@ -1206,8 +1285,13 @@ int main(int argc, char **argv) {
         audio.close();
         game.reset();
         link.reset();
+        hub_net.reset();
+        hub_race_state = HubRace::None;
+        hub_in_game = false;
         have_audio = false;
         native_fault = false;
+        const bool hub_race = hub && hub->state() == app::HubLink::State::Started && !solo_mode;
+        if (hub_race) rt::PcSolo::game_length = hub->game_length(); // the host's race length, everywhere
         timed_audio_active = audio_timing_probe && solo_mode;
         native_active = pair.seat <= 1 && (cfg.native_audio || timed_audio_active);
         try {
@@ -1235,8 +1319,34 @@ int main(int argc, char **argv) {
             std::printf("daytona: audio backend %s\n", native_active
                 ? "native (experimental, 48000 Hz device clock; no reference sound board)" : "reference");
             load_file(eeprom_path, game->board().io().eeprom);
-            load_file(backup_path, game->board().backup_ram());
-            if (cfg.link && !solo_mode) { // link play: the communication board on TCP
+            nv_length = std::min(rt::PcSolo::game_length, 2u);
+            const std::string backup_path = backup_file(nv_length);
+            // a length's first race starts from the Normal file (bookkeeping);
+            // the guest then sets that length's default records once
+            load_file(std::filesystem::exists(std::filesystem::u8path(backup_path)) ? backup_path : backup_file(0),
+                      game->board().backup_ram());
+            if (hub_race) { // network game: LINK ID and car number from the seat, no test mode
+                rt::PcSolo::configure(game->board(), unsigned(hub->seat()));
+                if (hub->setup().ring) game->board().set_link(hub.get(), cfg.link_framesync); // the arcade's own exchange
+                else {
+                    hub_net = std::make_unique<rt::NetCabinet>(*hub, hub->seat(), hub->players(),
+                                                               [] { return double(SDL_GetTicksNS()) / 1e6; });
+                    hub_opponents = {};
+                    hub_menu.emplace(rt::RaceCourse(std::min<int>(hub->setup().course, 2)),
+                                     launcher.party_manual() ? rt::RaceTransmission::Manual : rt::RaceTransmission::Automatic);
+                    game->board().set_cabinet(hub_net.get());
+                    hub_race_state = HubRace::Starting;
+#ifndef M2_MOBILE
+                    rua::beginner = hub->setup().course == 0;
+                    rt::Geo::set_scenery_course(hub->setup().course);
+                    home_menu.select({rt::RaceCourse(std::min<int>(hub->setup().course, 2)),
+                                      launcher.party_manual() ? rt::RaceTransmission::Manual : rt::RaceTransmission::Automatic,
+                                      rt::RaceMode::Normal});
+#endif
+                }
+                hub_in_game = true;
+                std::printf("daytona: network game, cabinet %d of %d\n", hub->seat(), hub->players());
+            } else if (cfg.link && !solo_mode) { // link play: the communication board on TCP
 #ifdef _WIN32
                 if (pair.seat) {
                     rt::PcSolo::configure(game->board(), unsigned(pair.seat));
@@ -1245,6 +1355,7 @@ int main(int argc, char **argv) {
                 } else
 #endif
                 {
+                    rt::PcSolo::apply_game_length(game->board()); // the same race length on every cabinet
                     auto tcp = std::make_unique<app::TcpLink>(uint16_t(cfg.link_port),cfg.link_next);
                     if(!tcp->error().empty()) throw std::runtime_error("Link play: "+tcp->error());
                     link = std::move(tcp);
@@ -1329,6 +1440,8 @@ int main(int argc, char **argv) {
         running = false;
     }
 #endif
+    // our screen covers the arcade's: before the network race and after it
+    const auto hub_hidden = [&] { return hub_race_state == HubRace::Starting || hub_race_state == HubRace::Over; };
     auto arcade_music_volume = [&] {
 #ifndef M2_MOBILE
         if (local_music.playing()) return 0.f;
@@ -1340,13 +1453,13 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
         if (audio_initialized && std::strcmp(rt::rom_set_name(), "daytona") == 0) {
             local_music.configure(cfg.music_version, cfg.music_directory, cfg.original_track);
-            local_music.sync(game && !in_launcher && running, cfg.mute || solo || (pair.seat && !pair.raced) ? 0.f : cfg.volume * cfg.music_volume);
+            local_music.sync(game && !in_launcher && running, cfg.mute || solo || hub_hidden() || (pair.seat && !pair.raced) ? 0.f : cfg.volume * cfg.music_volume);
         }
 #endif
         if (!native_audio.available()) return;
         native_audio.volume(
 #ifndef M2_MOBILE
-            solo ? 0.f :
+            solo || hub_hidden() ? 0.f :
 #endif
             cfg.volume);
         native_audio.volumes(arcade_music_volume(), cfg.effects_volume);
@@ -1394,7 +1507,319 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
     bool ffb_focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
 #endif
+    // The network game's machine goes: a cabinet out of the ring leaves the
+    // others' boards on their communication error screen for good (09/12).
+    auto end_network_game = [&] {
+        if (hub_in_game && game) {
+            save_nv();
+            native_audio.close();
+            audio.close();
+            game.reset();
+            link.reset();
+            have_audio = false;
+            have_frame = false;
+        }
+        hub_net.reset();
+        hub_race_state = HubRace::None;
+        hub_in_game = false;
+    };
+    auto leave_party = [&] {
+        invite_on_host = false;
+        open_discord_after_post = false;
+        end_network_game();
+        hub_in_game = hub_launched = false;
+        hub.reset();
+        // after the hub: its connections close first. A relay that does not answer
+        // takes seconds to let go: not on the menu's thread
+        if (relay) std::thread([r = std::move(relay)] {}).detach();
+        join_text.clear();
+        relay_joined = false;
+        party_code.clear();
+        party_code_public = false;
+        // the router's answer may still be on its way: let it go and close
+        // the port on its own thread, not the menu's
+        if (port_mapper) std::thread([m = std::move(port_mapper)] {}).detach();
+        rt::PcSolo::game_length = unsigned(cfg.game_length);
+    };
+    // M2_RELAY_ONLY=1 (tests): no address is tried, the guest goes through the relay
+    // even when the host is on the same PC
+    const bool relay_only = std::getenv("M2_RELAY_ONLY") != nullptr;
+    const auto join_party = [&](const std::string &code) {
+        return app::HubLink::join(relay_only ? std::string("127.0.0.1:1") : code, kGameVersion);
+    };
+    if (!join_code.empty()) {
+        launcher.set_join_code(join_code);
+        hub = join_party(join_code);
+        join_text = join_code;
+        if (join_code.starts_with("daytona-reborn://")) launcher.open_invitation_lobby();
+        else launcher.open(app::Launcher::PageNetwork);
+#ifndef M2_MOBILE
+        settings = true;
+#endif
+        in_launcher = true;
+    }
+#ifndef M2_MOBILE
+    const auto net_test = app::NetTest::from_environment(!join_code.empty());
+    const uint64_t net_test_start = SDL_GetTicksNS();
+#endif
     while (running) {
+#ifndef M2_MOBILE
+        if (net_test) {
+            const double s = double(SDL_GetTicksNS() - net_test_start) / 1e9;
+            using S = app::HubLink::State;
+            if (!net_test->guest && !net_test->hosted && s > 3) {
+                net_test->hosted = true;
+                launcher.open(app::Launcher::PageNetwork);
+                in_launcher = settings = true;
+                launcher.ask_party(app::Launcher::PartyRequest::Host);
+            }
+            if (hub && hub->state() == S::Lobby) {
+                if (hub->is_host()) launcher.set_party_choice(net_test->length, 0, false);
+                hub->set_ready(true);
+                if (hub->players() < net_test->players || net_test->lobby_since < 0) net_test->lobby_since = s;
+                if (hub->is_host() && net_test->races < 2 && s > net_test->lobby_since + 8) launcher.ask_party(app::Launcher::PartyRequest::Start);
+            } else net_test->lobby_since = -1;
+            const bool racing = hub_race_state == HubRace::Racing;
+            if (racing && net_test->race_since < 0) net_test->race_since = s, ++net_test->races, net_test->pilot = {};
+            if (!racing) net_test->race_since = -1;
+            if (s > net_test->end || (net_test->leave && racing && net_test->races == net_test->leave_race && s > net_test->race_since + net_test->leave))
+                running = false;
+        }
+#endif
+        { // the network game: requests from the Network page, the hub's news
+            std::string code;
+            const auto request = launcher.take_party_request(code);
+            switch (request) {
+            case app::Launcher::PartyRequest::HostAndInvite:
+            case app::Launcher::PartyRequest::Host:
+                leave_party();
+                invite_on_host = request == app::Launcher::PartyRequest::HostAndInvite;
+                hub = app::HubLink::host(uint16_t(cfg.link_port), kGameVersion, uint8_t(std::min(rt::PcSolo::game_length, 2u)));
+                if (hub->state() != app::HubLink::State::Failed) {
+                    party_code = hub->code();
+                    port_mapper = std::make_unique<app::PortMapper>(hub->port(), app::HubLink::local_ipv4());
+#ifndef M2_MOBILE
+                    launcher.set_party_choice(cfg.game_length, int(home_menu.request().course),
+                                              home_menu.request().transmission == rt::RaceTransmission::Manual);
+#endif
+                }
+                break;
+            case app::Launcher::PartyRequest::Join:
+                leave_party();
+                hub = join_party(code);
+                join_text = code;
+#ifndef M2_MOBILE
+                launcher.set_party_choice(0, 0, home_menu.request().transmission == rt::RaceTransmission::Manual);
+#endif
+                break;
+            case app::Launcher::PartyRequest::InviteDiscord:
+                if (relay && hub && hub->is_host() && hub->state() == app::HubLink::State::Lobby) {
+                    open_discord_after_post = true;
+                    relay->announce(unsigned(launcher.party_course()));
+                }
+                break;
+            case app::Launcher::PartyRequest::ToggleReady:
+                if (hub) hub->set_ready(!hub->ready());
+                break;
+            case app::Launcher::PartyRequest::Start:
+                if (hub) hub->start();
+                break;
+            case app::Launcher::PartyRequest::Leave:
+                leave_party();
+                if (launcher.in_invitation_lobby()) {
+                    launcher.leave();
+#ifndef M2_MOBILE
+                    settings = false;
+#endif
+                }
+                break;
+            default: break;
+            }
+            if (hub) {
+                hub->poll();
+                if (hub->is_host() && hub->state() == app::HubLink::State::Lobby) {
+                    // M2_NET_RING=1: the arcade's own exchange (a cable or a local network only)
+                    static const bool ring = std::getenv("M2_NET_RING") != nullptr;
+                    hub->set_setup({uint8_t(launcher.party_length()), uint8_t(launcher.party_course()), ring});
+                }
+                // everyone has finished: back to the lobby together
+                if (hub_net && hub->is_host() && hub->state() == app::HubLink::State::Started &&
+                    (hub_net->lost() || (hub_race_state == HubRace::Over && hub_net->finished() == hub_net->present())))
+                    hub->regroup();
+                // the host is gone: this race ends here, then the party does
+                if (hub_net && hub->host_left() && hub_race_state != HubRace::Racing) hub->end_alone();
+                // a guest no address reached: through the relay, if one is set
+                if (!hub->is_host() && !relay_joined && hub->state() == app::HubLink::State::Failed &&
+                    !cfg.relay_url.empty()) {
+                    if (!relay) {
+                        const std::string room = app::RelayBridge::room_of(join_text);
+                        if (!room.empty()) relay = app::RelayBridge::guest(cfg.relay_url, room, cfg.relay_frames);
+                    } else if (relay->state() == app::RelayBridge::State::Ready) {
+                        hub = app::HubLink::join("127.0.0.1:" + std::to_string(relay->local_port()), kGameVersion);
+                        relay_joined = true;
+                    }
+                }
+                if (hub->state() == app::HubLink::State::Started && !hub_launched) {
+                    if (start_game()) {
+                        SDL_FlashWindow(window, SDL_FLASH_BRIEFLY);
+#ifdef _WIN32
+                        if (!cfg.mute && cfg.volume > 0 && cfg.effects_volume > 0) MessageBeep(MB_OK);
+#endif
+                        hub_launched = true;
+                        in_launcher = false, have_frame = false;
+#ifndef M2_MOBILE
+                        if (settings) launcher.leave(), settings = false;
+#endif
+                    } else leave_party();
+                } else if (hub_in_game && (hub->state() == app::HubLink::State::Lost || hub->state() == app::HubLink::State::Lobby ||
+                                           hub->state() == app::HubLink::State::Failed || (hub_net && hub_net->lost()))) {
+                    // Lobby: the race is over and the host brought everyone back
+                    if (hub->state() == app::HubLink::State::Lobby) hub_launched = false;
+                    // someone left: back to the Network page, which says who;
+                    // Leave there lets the party go
+                    end_network_game();
+                    rt::PcSolo::game_length = unsigned(cfg.game_length); // the host's race length was for that game
+                    solo = pc_race = false;
+                    in_launcher = true;
+#ifndef M2_MOBILE
+                    if (join_text.starts_with("daytona-reborn://")) launcher.open_invitation_lobby();
+                    else launcher.open(app::Launcher::PageNetwork);
+                    settings = true;
+#endif
+                } else if (hub_launched && !hub_in_game && hub->state() == app::HubLink::State::Started)
+                    leave_party(); // a solo race replaced the network game
+            }
+            app::Launcher::Party party;
+            if (hub) {
+                using S = app::HubLink::State;
+                party.lobby = hub->state() == S::Lobby;
+                if (relay && hub->is_host()) relay->set_lobby_open(party.lobby && hub->players() < app::HubLink::kMaxCabinets);
+                party.players = hub->players(), party.length = hub->setup().length, party.course = hub->setup().course;
+                if (relay && relay->state() == app::RelayBridge::State::Ready && hub->is_host() && party.lobby) {
+                    const auto invite = relay->invitation();
+                    party.invite_url = invite.url;
+#ifndef M2_MOBILE
+                    if (net_test) net_test->invitation(invite.url);
+#endif
+                    using A = app::RelayBridge::Announcement;
+                    party.can_announce = invite.discord && (invite.status == A::Available || invite.status == A::Failed);
+                    if (invite_on_host && invite.discord && invite.status == A::Available) {
+                        invite_on_host = false;
+                        open_discord_after_post = true;
+                        relay->announce(unsigned(launcher.party_course()));
+                    } else if (invite_on_host && !invite.discord) {
+                        party.invite_status = TX("Annonce Discord indisponible. Partagez le code ou le lien.");
+                    }
+                    if (invite.status == A::Failed) party.invite_status = TX("Envoi impossible. Réessayez ou copiez le lien.");
+                    if (invite.status == A::Sending) party.invite_status = TX("Envoi sur Discord…");
+                    if (invite.status == A::Published) {
+                        party.invite_status = TX("Invitation publiée sur Discord.");
+                        if (open_discord_after_post) {
+                            auto base = invite.url.substr(0, invite.url.find("/join/"));
+                            SDL_OpenURL((base + "/community").c_str());
+                            open_discord_after_post = false;
+                        }
+                    }
+                }
+                party.relay_ready = relay && relay->state() == app::RelayBridge::State::Ready;
+                party.mode = hub->is_host() ? app::Launcher::Party::Host : app::Launcher::Party::Guest;
+                if (port_mapper && hub->is_host() && hub->state() != S::Failed) {
+                    using R = app::upnp::Result;
+                    const R r = port_mapper->result();
+                    const int port = port_mapper->port();
+                    if (r.state == R::Mapped && !party_code_public) {
+                        party_code = hub->code(r.public_ip); // guests outside the house can use it too
+                        party_code_public = true;
+                    }
+                    const std::string ip = std::to_string(r.public_ip >> 24) + "." + std::to_string((r.public_ip >> 16) & 255) +
+                                           "." + std::to_string((r.public_ip >> 8) & 255) + "." + std::to_string(r.public_ip & 255);
+                    switch (r.state) {
+                    case R::Pending: party.internet = TX("Internet : ouverture du port sur la box..."); break;
+                    case R::Mapped:
+                        party.internet = TXF("Internet : port %d ouvert sur la box (adresse publique %s). Le code marche aussi hors de chez vous.",
+                                             port, ip.c_str());
+                        break;
+                    case R::NoRouter:
+                        party.internet = TXF("Internet : la box n'a pas répondu (UPnP désactivé ?). Pour des joueurs hors de chez vous, ouvrez le port TCP %d vers ce PC dans les réglages de la box.", port);
+                        party.internet_failed = true;
+                        break;
+                    case R::Refused:
+                        party.internet = TXF("Internet : la box a refusé d'ouvrir le port. Ouvrez le port TCP %d vers ce PC dans les réglages de la box.", port);
+                        party.internet_failed = true;
+                        break;
+                    case R::NotPublic:
+                        party.internet = TX("Internet : la box n'a pas d'adresse publique (partagée par l'opérateur). Seuls les joueurs de votre réseau peuvent rejoindre.");
+                        party.internet_failed = true;
+                        break;
+                    }
+                    // the relay once the router answered: the long code names its room,
+                    // with the public address or else a random tag
+                    if (!relay && !cfg.relay_url.empty() && r.state != R::Pending) {
+                        if (!party_code_public) {
+                            std::random_device rd;
+                            party_code = hub->code(0xF0000000u | (uint32_t(rd()) & 0x0FFFFFFFu));
+                        }
+                        relay = app::RelayBridge::host(cfg.relay_url, app::RelayBridge::room_of(party_code), hub->port(),
+                                                       cfg.relay_frames);
+                    }
+                }
+                // with a relay, the code waits for it (its room is in the code)
+                party.code = cfg.relay_url.empty() || relay ? party_code : std::string();
+                if (relay) {
+                    using B = app::RelayBridge::State;
+                    switch (relay->state()) {
+                    case B::Connecting: party.relay = TX("Relais Internet : connexion..."); break;
+                    case B::Ready:
+                        party.relay = hub->is_host()
+                            ? TX("Relais Internet : prêt. Les joueurs hors de chez vous passent par lui si besoin.")
+                            : TX("Partie rejointe par le relais Internet.");
+                        break;
+                    case B::Failed:
+                    case B::Closed:
+                        party.relay = TX(relay->error().c_str());
+                        party.relay_failed = true;
+                        break;
+                    }
+                } else if (hub->is_host() && !cfg.relay_url.empty() && hub->state() != S::Failed)
+                    party.relay = TX("Relais Internet : en attente de la box...");
+#ifndef M2_MOBILE
+                if (net_test && party.relay_ready) net_test->code(party.code);
+#endif
+                const rt::CommBoard *board = hub_in_game && game ? game->board().comm_board() : nullptr;
+                switch (hub->state()) {
+                case S::Connecting: party.status = TX("Connexion à l'hôte..."); break;
+                case S::Lobby:
+                    party.status = hub->is_host()
+                        ? TXF("En attente de joueurs : %d/%d", hub->players(), app::HubLink::kMaxCabinets)
+                        : TXF("Dans la partie : %d joueurs. L'hôte lance la course.", hub->players());
+                    party.ready = hub->ready();
+                    party.ready_count = hub->ready_count();
+                    party.can_start = hub->can_start();
+                    break;
+                case S::Started:
+                    party.status = board && board->link() == rt::CommBoard::Link::Up
+                        ? TXF("Relié : borne %d sur %d", board->id(), board->count())
+                        : TXF("Borne %d sur %d : liaison en cours...", hub->seat(), hub->players());
+                    break;
+                case S::Rejected:
+                case S::Lost:
+                case S::Failed:
+                    party.failed = true;
+                    party.status = hub->host_version().empty()
+                        ? std::string(TX(hub->error().c_str()))
+                        : TXF("Versions du jeu différentes : l'hôte a la %s, vous la %s.", hub->host_version().c_str(), kGameVersion.c_str());
+                    break;
+                }
+                // a guest on its way through the relay
+                if (!hub->is_host() && !relay_joined && hub->state() == S::Failed && relay) {
+                    if (relay->state() == app::RelayBridge::State::Failed || relay->state() == app::RelayBridge::State::Closed)
+                        party.status = TX(relay->error().c_str());
+                    else party.status = TX("Passage par le relais Internet..."), party.failed = false;
+                    party.relay.clear();
+                }
+            }
+            launcher.set_party(std::move(party));
+        }
 #ifndef M2_MOBILE
         auto cancel_start = [&] {
             if (game) game->cancel_race_start();
@@ -1518,7 +1943,8 @@ int main(int argc, char **argv) {
             if (pc_home && !settings) wheel_screen.preview_event(e);
 #endif
             app::trace_input_event(cfg.controls.trace, e, game ? game->frames() : 0);
-            if (e.type == SDL_EVENT_QUIT) {
+            if (e.type == SDL_EVENT_QUIT ||
+                (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(window))) {
                 ffb.stop();
                 running = false;
             } else if (!pair.seat && e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_F11) {
@@ -1538,8 +1964,13 @@ int main(int argc, char **argv) {
             } else
             // Back leaves the settings unless a capture takes it, or East is a
             // button under test on the Wheels page (Launcher::keeps_back).
-            if (pc_home && back && solo) cancel_start();
-            else if (pc_home && back && settings && !launcher.keeps_back(e)) launcher.leave(), settings = false;
+            if (pc_home && hub_in_game && hub_hidden()) ImGui_ImplSDL3_ProcessEvent(&e); // our screen's button
+            else if (pc_home && back && solo) cancel_start();
+            else if (pc_home && back && settings && !launcher.keeps_back(e)) {
+                if (launcher.in_invitation_lobby()) leave_party();
+                launcher.leave();
+                settings = false;
+            }
             else if (pc_home && pc_race && !in_launcher && e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
                      e.gbutton.button == SDL_GAMEPAD_BUTTON_START) in_launcher = true;
             else if (pc_home && (solo || (in_launcher && !settings))) ImGui_ImplSDL3_ProcessEvent(&e);
@@ -1654,7 +2085,7 @@ int main(int argc, char **argv) {
             return !(v && v[0] == '0');
         }();
         const bool attract_home = attract_wanted && pc_home && !pair.seat && in_launcher && !solo && !pc_race &&
-                                  !settings && !capture_image && !native_fault;
+                                  !hub_in_game && !settings && !capture_image && !native_fault;
         if (attract_home && !game && !home_attract_failed && launcher.rom_ok()) {
             home_attract_failed = !start_game();
             if (home_attract_failed) launcher.set_error("");
@@ -1668,7 +2099,12 @@ int main(int argc, char **argv) {
 #else
         const bool attract_bg = false;
 #endif
-        if (game && (!in_launcher || attract_bg))
+        // A network race keeps running behind the menu: the other cabinets
+        // wait for this one's frames, and a paused cabinet loses the link.
+        // No inputs (the car coasts), as a cabinet with nobody at the wheel.
+        const bool linked_bg = hub_in_game && game && in_launcher;
+        const bool hub_steps = hub_net && hub_in_game && game;
+        if (game && (!in_launcher || attract_bg || linked_bg))
             if (const uint64_t wait = pacer.wait_ns(SDL_GetTicksNS())) SDL_DelayPrecise(wait); // VRR: hold the frame
         const uint64_t now = SDL_GetTicksNS();
 #ifndef M2_MOBILE
@@ -1680,7 +2116,7 @@ int main(int argc, char **argv) {
             SDL_GetWindowSizeInPixels(window, &pixel_width, &pixel_height) &&
             pixel_width > 0 && pixel_height > 0;
 #endif
-        if (game && (!in_launcher || attract_bg)) {
+        if (game && (!in_launcher || attract_bg || linked_bg)) {
 #ifndef M2_MOBILE
             // The solo panorama can be previewed letterboxed on a narrower display.
             {
@@ -1715,7 +2151,8 @@ int main(int argc, char **argv) {
             game->board().track_shaft_route(track_shafts);
 #endif
             pair.pre_input=SDL_GetTicksNS();
-            const int due = pacer.frames(now);
+            int due = pacer.frames(now);
+            if (hub_steps) due = hub_net->pace(due, rt::PcSolo::in_race(game->board())); // the host's clock; 0 at the start line
             for (int frames = due; frames > 0; --frames) {
 #ifdef _WIN32
                 if (pair.seat && pair.seats == 3 && link && game->frames() % 4 == 0)
@@ -1723,7 +2160,13 @@ int main(int argc, char **argv) {
 #endif
                 rt::Inputs inputs = pair.seat ? pair.inputs(game->board(),cfg.controls,devices,game->frames()) : cfg.controls.sample(SDL_GetKeyboardState(nullptr), devices);
 #ifndef M2_MOBILE
-                if (solo || attract_bg) inputs = {}; // the runtime owns native startup inputs; the home's attract gets none
+                if (hub_steps && hub_race_state == HubRace::Starting) {
+                    inputs = hub_menu->input(game->board());
+                    // linked cabinets first join the entry countdown
+                    if (game->board().read_byte(0x5010a0) != 18 && game->frames() % 32 < 5) inputs.in0 &= 0xef;
+                } else if (hub_steps && hub_race_state == HubRace::Over) inputs = {};
+                else if (hub_steps && net_test && !net_test->hand) inputs = net_test->pilot.drive(game->board());
+                else if (solo || attract_bg || linked_bg) inputs = {}; // the runtime owns native startup inputs; the home's attract and a network race behind the menu get none
                 else if (pc_home) {
                     // Replays use absolute simulation ticks after the native start.
                     if (input_script && game->race_status() == rt::RaceStatus::Racing)
@@ -1750,6 +2193,23 @@ int main(int argc, char **argv) {
                     pair.board_ns+=SDL_GetTicksNS()-pair.board_start;
                 }
 #ifndef M2_MOBILE
+                if (hub_steps) {
+                    hub_opponents.after_frame(game->board(), *hub_net);
+                    const int mode = game->board().read_byte(0x5010a0);
+                    if (hub_race_state == HubRace::Starting && hub_net->phase() == rt::NetCabinet::Phase::Race && hub_net->tick() >= 1) {
+                        hub_race_state = HubRace::Racing;
+                        pc_race = true;
+                        pose_discontinuity = true;
+                        reveal_at = now;
+                    } else if (hub_race_state == HubRace::Racing && mode < 22) {
+                        // past the results (25 to 30) the arcade goes back to its attract or
+                        // entry screens: the race is over
+                        hub_race_state = HubRace::Over;
+                        pc_race = false;
+                        in_launcher = settings = false;
+                        hub_net->finish();
+                    }
+                }
                 if (interpolate_poses && !pose_session && (solo || pc_race || (pair.seat && pair.raced))) {
                     pose_session = game->board().enable_pose_presentation();
                     if (!pose_session) {
@@ -2209,6 +2669,10 @@ int main(int argc, char **argv) {
                     if (!frame) dxr_scene.build(dxr_triangles);
                     if (lit) gpu.apply_shadow(cmd, raster_target);
                 }
+                // apres les ombres, avant le niveau 1 : les halos suivent l'image affichee
+                night_glow.apply(cmd, raster_target, raster_width * aa, raster_height * aa, aa,
+                                 cfg.night_glow, cfg.night_star);
+                nightona::dim = float(cfg.night_dim) * 0.01f; // reglable en course (image suivante)
                 if (aa > 1) SDL_GenerateMipmapsForGPUTexture(cmd, raster_target);
                 shown = raster_target;
                 shown_scale = 1;
@@ -2264,7 +2728,17 @@ int main(int argc, char **argv) {
             cancel_start();
         }
         const bool local_screen = pair.seat && (!pair.raced || local_menu || in_launcher);
-        const bool draw_home = local_screen || (pc_home && !settings && (in_launcher || solo));
+        const bool hub_screen = hub_in_game && hub_hidden();
+        const bool draw_home = local_screen || (pc_home && !settings && (in_launcher || solo || hub_screen));
+        std::string hub_line;
+        if (hub_screen && hub_net) {
+            if (hub_race_state == HubRace::Over)
+                hub_line = TXF("Course terminée. En attente des autres joueurs : %d/%d", hub_net->finished(), hub_net->present());
+            else if (!hub_net->linked()) hub_line = TX("Connexion aux autres joueurs...");
+            else if (hub_net->ready() > 0) hub_line = TXF("Sur la ligne de départ : %d joueurs sur %d", hub_net->ready(), hub_net->present());
+            else hub_line = TX("Préparation de la course...");
+        }
+        home_menu.set_loading(hub_line);
         // the game's attract behind the home, once it is in attract (not its
         // boot, nor the results after a race): else the drawn scene
         const bool attract_shown = attract_bg && have_frame && draw_home && rt::PcSolo::in_attract(game->board());
@@ -2306,11 +2780,17 @@ int main(int argc, char **argv) {
                     quick.ready = cfg.renderer == "hardware" && cfg.draw_mode == 0;
                     home_menu.set_quick(quick);
                 }
-                const auto home_action = home_menu.draw(pc_race || (local_screen && pair.raced), solo || (local_screen && !pair.raced),
+                home_menu.set_game_length(cfg.game_length);
+                const auto home_action = home_menu.draw(pc_race || (local_screen && pair.raced), solo || hub_screen || (local_screen && !pair.raced),
                     cfg.night_mode, local_screen && in_launcher ? launcher.error().c_str() : home_message.c_str(), 1.f, [&] {
                     return wheel_screen.draw_preview(cfg, devices);
                 }, pair.seat, cfg.original_track, pair.seats);
                 if (home_menu.quick_changed()) cfg.save();
+                if (home_menu.game_length_changed()) { // the next race's laps, kept for every player
+                    cfg.game_length = home_menu.game_length();
+                    rt::PcSolo::game_length = unsigned(cfg.game_length);
+                    cfg.save();
+                }
                 switch (home_action) {
 #ifdef _WIN32
                 case app::HomeMenu::MusicChanged: cfg.save(); break;
@@ -2384,7 +2864,17 @@ int main(int argc, char **argv) {
                 }
 #endif
                 case app::HomeMenu::Quit: running = false; break;
-                case app::HomeMenu::Cancel: cancel_start(); break;
+                case app::HomeMenu::Cancel:
+                    if (!hub_screen) { cancel_start(); break; }
+                    // the host ends the race for everyone; a guest leaves the party
+                    if (hub_race_state == HubRace::Over && hub && hub->is_host()) hub->regroup();
+                    else {
+                        leave_party();
+                        solo = pc_race = false;
+                        launcher.open(app::Launcher::PageNetwork);
+                        in_launcher = settings = true;
+                    }
+                    break;
                 default: break;
                 }
             } else
@@ -2634,6 +3124,22 @@ int main(int argc, char **argv) {
                     native ? raster_height : Uint32(H * shown_scale), path, native && raster_scale > 1 ? 1u : 0u);
             } else {
                 submitted = SDL_SubmitGPUCommandBuffer(cmd);
+            }
+            if (net_test && swap && submitted) {
+                const double s = double(SDL_GetTicksNS() - net_test_start) / 1e9;
+                net_test->line(s, draw_home ? "attente" : settings ? "reglages" : in_launcher ? "accueil" : "course",
+                               game ? &game->board() : nullptr, hub_net.get());
+                if (!hdr_active && sdr_curve_ready && net_test->picture_due(s, in_launcher || draw_home)) {
+                    // the window's picture again, after the display curve
+                    const SDL_GPUTextureCreateInfo info{SDL_GPU_TEXTURETYPE_2D, app::Hdr10Present::scene_format,
+                        SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, sw, sh, 1, 1, SDL_GPU_SAMPLECOUNT_1, 0};
+                    SDL_GPUCommandBuffer *again = SDL_AcquireGPUCommandBuffer(dev);
+                    SDL_GPUTexture *copy = again ? SDL_CreateGPUTexture(dev, &info) : nullptr;
+                    if (!copy || !sdr_curve.compose(again, copy) ||
+                        !save_home_capture(dev, again, copy, app::Hdr10Present::scene_format, sw, sh, net_test->picture_path(s).c_str(), 0u))
+                        SDL_Log("Test picture failed: %s", SDL_GetError());
+                    if (copy) SDL_ReleaseGPUTexture(dev, copy);
+                }
             }
             if(swap && submitted && game) pair.rendered(game->frames());
             if (present_trace) {

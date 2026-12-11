@@ -92,4 +92,35 @@ inline int material(const rt::GeoPoly &p) {
     if (page==0x1a1c && p.texheader[3]==0x8c40) return 28; // existing rail markers
     return 26;
 }
+// Moored boats at the start, on the right (Mel, 07/12): the group is one
+// moving object whose address changes each frame. Its sails (0x0a30) find it;
+// every face of that object is boat (hull, cabin, masts, sails).
+inline bool sail(const rt::GeoPoly &p) {
+    return p.window==1 && !terrain(p) && p.texheader[0]==0x6412 && p.texheader[2]==0x0a30 &&
+           (p.texheader[3]==0x2800 || p.texheader[3]==0x43c0);
+}
+inline void boats(std::vector<uint32_t> &out,const std::vector<rt::GeoPoly> &polys) {
+    out.clear();
+    for (const auto &p : polys)
+        if (sail(p) && std::find(out.begin(),out.end(),p.object_oba)==out.end()) out.push_back(p.object_oba);
+}
+// The boats' own textures (hull, cabin, masts, rails), in case the sails are
+// out of view; the shader also keeps the light to the moorings.
+inline bool boat_texture(const rt::GeoPoly &p) {
+    switch (p.texheader[0]) {
+    case 0x44c8: case 0x44c9: case 0x44d0: case 0x44d1: case 0x44d3: case 0x44db: case 0x64c0: case 0x64c2: break;
+    default: return false;
+    }
+    switch (p.texheader[2]) {
+    case 0x0b31: case 0x0b32: case 0x0b35: case 0x0b36: case 0x0b37: case 0x0bb2: case 0x0bb3: case 0x0bb4:
+    case 0x0bb5: case 0x0bb6: case 0x0918: case 0x0934: case 0x0a18: case 0x0a36: case 0x0bf4: return true;
+    default: return false;
+    }
+}
+inline int boat(const rt::GeoPoly &p,const std::vector<uint32_t> &group) {
+    if (p.window!=1 || terrain(p)) return 0;
+    if (sail(p)) return 29;
+    if (std::find(group.begin(),group.end(),p.object_oba)!=group.end() || boat_texture(p)) return 30;
+    return 0;
+}
 } // namespace nightona::canyon

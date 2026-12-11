@@ -46,6 +46,8 @@ public:
     // capture; East is being tested on the Wheels page): do not leave on it.
     bool keeps_back(const SDL_Event &e) const;
     void open(Page page); // shows that page (the home's Wheels button)
+    void open_invitation_lobby();
+    bool in_invitation_lobby() const { return invitation_lobby_; }
     void leave();         // the settings close: stops any capture and wheel test
     Page page() const { return page_; }
     // The home's typefaces (headline, body); the default font otherwise.
@@ -59,6 +61,36 @@ public:
     void set_error(const std::string &e) { error_ = e; }
     void set_ffb_device(const char *kind) { ffb_device_ = kind; } // what force feedback is playing on
     void set_link_status(const std::string &s) { link_status_ = s; } // link play, for the Game tab
+    // Network game in a star (app/hub_link.h), on the Network page: the
+    // host's party code, everyone's status. The buttons leave a request.
+    struct Party {
+        enum Mode { None, Host, Guest } mode = None;
+        std::string code, status, internet; // internet: the router's port, for players outside the house
+        std::string relay;                  // the Internet relay (app/relay_bridge.h), when one is set
+        std::string invite_url, invite_status;
+        bool can_announce = false;
+        bool ready = false;
+        int ready_count = 0;
+        int players = 0, length = 0, course = 0; // the lobby's race, as the host set it
+        bool lobby = false, relay_ready = false;
+        bool can_start = false, failed = false, internet_failed = false, relay_failed = false;
+    };
+    enum class PartyRequest { None, Host, HostAndInvite, Join, InviteDiscord, ToggleReady, Start, Leave };
+    void ask_party(PartyRequest r) { party_request_ = r; } // as its button (tests)
+    void set_party(Party p) { party_ = std::move(p); }
+    // The host's race (length: Config::game_length, course 0..2) and this
+    // player's gearbox, chosen on the Network page.
+    int party_length() const { return party_length_; }
+    int party_course() const { return party_course_; }
+    bool party_manual() const { return party_manual_; }
+    void set_party_choice(int length, int course, bool manual) { party_length_ = length, party_course_ = course, party_manual_ = manual; }
+    void set_join_code(const std::string &code); // fills the Join field (--join)
+    PartyRequest take_party_request(std::string &code) {
+        const auto r = party_request_;
+        party_request_ = PartyRequest::None;
+        code = join_buf_;
+        return r;
+    }
     void set_pacing_status(const std::string &s) { pacing_status_ = s; } // frame pacing now, for the Game tab
     void set_hdr_status(const std::string &s) { hdr_status_ = s; } // HDR10 or SDR (why), under the box
 
@@ -75,6 +107,7 @@ private:
     void page_sound(float u);
     void page_night(float u);
     void page_network(float u);
+    void draw_invitation_lobby(float scale);
     void heading(const char *title);
     void browse();
     static void SDLCALL dialog_done(void *self, const char *const *files, int filter);
@@ -92,6 +125,13 @@ private:
     std::string link_status_ = "off";
     std::string pacing_status_;
     char link_next_buf_[256] = {};
+    char join_buf_[256] = {};
+    char relay_buf_[256] = {};
+    Party party_;
+    bool invitation_lobby_ = false;
+    int party_length_ = 0, party_course_ = 0;
+    bool party_manual_ = false;
+    PartyRequest party_request_ = PartyRequest::None;
     char path_buf_[1024] = {};
 
     std::mutex dialog_mutex_;

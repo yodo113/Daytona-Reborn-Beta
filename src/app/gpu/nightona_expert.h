@@ -131,6 +131,8 @@ inline int material(const rt::GeoPoly &p) {
     if (p.window!=1) return 0;
     const auto ob=p.object_oba, page=unsigned(p.texheader[2]);
     if(ob==0xa5fb6f && page==0xa20 && p.texheader[3]==0x9c00) return 50; // Virtua Inn artwork
+    // Jeffry statue and its plinth, lit by ground floodlights (Mel, 07/12).
+    if(ob==0xa14c25 || (ob==0xa57f8a && page==0x1a08 && p.texheader[3]==0x9680)) return 52;
     if(ob==0xa035b6 && page==0xf0d && p.texheader[3]==0x4840) return 48;
     if(p.texheader[3]==0x9b40 &&
        ((page==0x9b7 && (ob==0xa49832 || ob==0xa4f9d7)) ||

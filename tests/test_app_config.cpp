@@ -15,6 +15,47 @@ int main() {
     check(original.draw_budget == 0 && original.aspect_ratio() == 0, "new installs preserve original defaults");
     check(original.music_version == app::MusicVersion::Arcade && original.music_directory.empty(),
           "new settings use arcade music next to the game by default");
+    {   // display presets: Performance never turns on variable refresh; Basique is the original image
+        app::Config preset;
+        preset.pace_vrr = true;
+        preset.volume = 0.3f;
+        preset.apply_display_preset(true);
+        check(preset.display_preset_is_performance() && !preset.pace_vrr && preset.volume == 0.3f,
+              "Performance preset: enhanced image, no VRR, sound untouched");
+        check(preset.draw_distance == 2, "Performance preset: the farthest scenery");
+        preset.apply_display_preset(false);
+        check(!preset.display_preset_is_performance() && preset.renderer == "software" && !preset.sun_shadows,
+              "Basique preset: the original image");
+        check(preset.draw_distance == 0, "Basique preset: the cabinet's own draw distance");
+        // an existing profile with an option unticked keeps it on load
+        app::Config ticked;
+        ticked.apply_display_preset(true);
+        ticked.sun_shadows = false;
+        std::ostringstream saved;
+        ticked.write(saved);
+        app::Config reloaded;
+        std::istringstream back(saved.str());
+        reloaded.read(back);
+        check(!reloaded.sun_shadows && reloaded.hdr10 && reloaded.scenery_3d, "an unticked option survives save/load");
+        // a Performance profile saved before the preset set the distance: farthest once
+        app::Config old_preset;
+        old_preset.apply_display_preset(true);
+        old_preset.draw_distance = 0;
+        std::ostringstream old_saved;
+        old_preset.write(old_saved);
+        std::string old_text = old_saved.str();
+        const auto mark = old_text.find("draw_distance_chosen=1\n");
+        check(mark != std::string::npos, "the draw distance choice is recorded");
+        if (mark != std::string::npos) old_text.erase(mark, std::string("draw_distance_chosen=1\n").size());
+        app::Config migrated;
+        std::istringstream old_back(old_text);
+        migrated.read(old_back);
+        check(migrated.draw_distance == 2, "an old Performance profile gets the farthest scenery");
+        app::Config kept;
+        std::istringstream new_back(old_saved.str());
+        kept.read(new_back);
+        check(kept.draw_distance == 0, "a recorded draw distance is kept");
+    }
     original.music_version = app::MusicVersion::Dreamcast;
     original.music_directory = "my tracks/music";
     original.aspect = "21:9";

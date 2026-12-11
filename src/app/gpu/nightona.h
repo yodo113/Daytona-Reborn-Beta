@@ -11,6 +11,9 @@ inline bool requested() {
     static const bool on = [] { const char *v = std::getenv("M2_NIGHTONA"); return v && *v == '1'; }();
     return on;
 }
+// Penombre de Beginner, 0..1 (nightona.hlsl nightDim) : 0 = l'eclairage
+// d'origine. Le jeu la tient a jour depuis le reglage night_dim.
+inline float dim = 0.5f;
 struct Pool { float x, y, z, warm; };
 // Lighting coverage is independent of whether the course needs an extra mast.
 constexpr Pool sites[] = {

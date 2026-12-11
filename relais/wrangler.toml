@@ -1,0 +1,21 @@
+# Daytona Reborn: network game relay (see LISEZMOI.md)
+name = "daytona-relais"
+main = "src/index.js"
+compatibility_date = "2025-04-07"
+
+[vars]
+DISCORD_CHANNEL_URL = "https://discord.com/channels/1580316726720069694/1580326111651299348"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[ratelimits]]
+name = "DISCORD_LIMIT"
+namespace_id = "1001"
+simple = { limit = 4, period = 60 }
+
+# Workers Free: Durable Objects with the SQLite backend only
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

@@ -1238,3 +1238,207 @@ msgstr ""
 
 # Plus utilisés (no longer used):
 #~ msgid "Réseau"
+
+msgid "Partie en réseau"
+msgstr "网络对战"
+
+msgid "Héberger une partie"
+msgstr "创建对战"
+
+msgid "Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."
+msgstr "你是1号机台。把对战码发给其他玩家（Discord、消息等）。"
+
+msgid "Rejoindre"
+msgstr "加入"
+
+msgid "Collez le code de partie reçu de l'hôte, puis Rejoindre."
+msgstr "粘贴房主发来的对战码，然后点“加入”。"
+
+msgid "Code de partie :"
+msgstr "对战码："
+
+msgid "Copier"
+msgstr "复制"
+
+msgid "Lancer la partie"
+msgstr "开始对战"
+
+msgid "Quitter la partie"
+msgstr "退出对战"
+
+msgid "Les joueurs sur un autre réseau ont besoin que ce port soit ouvert sur votre box."
+msgstr "其他网络的玩家需要你在路由器上开放此端口。"
+
+msgid "Anneau de bornes (ancien mode, réglages à la main)"
+msgstr "机台环网（旧模式，手动设置）"
+
+msgid "Connexion à l'hôte..."
+msgstr "正在连接房主..."
+
+msgid "En attente de joueurs : %d/%d"
+msgstr "等待玩家：%d/%d"
+
+msgid "Dans la partie : %d joueurs. L'hôte lance la course."
+msgstr "已加入：%d名玩家。由房主开始比赛。"
+
+msgid "Relié : borne %d sur %d"
+msgstr "已连接：机台 %d / %d"
+
+msgid "Borne %d sur %d : liaison en cours..."
+msgstr "机台 %d / %d：正在连接..."
+
+msgid "Versions du jeu différentes : l'hôte a la %s, vous la %s."
+msgstr "游戏版本不同：房主是 %s，你是 %s。"
+
+msgid "Port déjà utilisé : impossible d'héberger."
+msgstr "端口已被占用：无法创建对战。"
+
+msgid "Code de partie illisible."
+msgstr "无法识别的对战码。"
+
+msgid "Adresse de l'hôte introuvable."
+msgstr "找不到房主的地址。"
+
+msgid "L'hôte ne répond pas."
+msgstr "房主没有响应。"
+
+msgid "Versions du jeu différentes."
+msgstr "游戏版本不同。"
+
+msgid "La partie est complète (8 bornes)."
+msgstr "对战已满（8台）。"
+
+msgid "La course a déjà commencé."
+msgstr "比赛已经开始。"
+
+msgid "Version de liaison incompatible : mettez le jeu à jour."
+msgstr "联机版本不兼容：请更新游戏。"
+
+msgid "Un joueur a quitté la partie."
+msgstr "有玩家退出了对战。"
+
+msgid "L'hôte a quitté la partie."
+msgstr "房主退出了对战。"
+
+msgid "Un joueur ne suit plus (réseau trop lent)."
+msgstr "有玩家跟不上（网络太慢）。"
+
+msgid "Internet : ouverture du port sur la box..."
+msgstr "互联网：正在路由器上打开端口..."
+
+msgid "Internet : port %d ouvert sur la box (adresse publique %s). Le code marche aussi hors de chez vous."
+msgstr "互联网：路由器端口 %d 已打开（公网地址 %s）。在家以外也能使用此对战码。"
+
+msgid "Internet : la box n'a pas répondu (UPnP désactivé ?). Pour des joueurs hors de chez vous, ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "互联网：路由器没有响应（UPnP 已关闭？）。如需让家以外的玩家加入，请在路由器设置中把 TCP 端口 %d 转发到这台电脑。"
+
+msgid "Internet : la box a refusé d'ouvrir le port. Ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "互联网：路由器拒绝打开端口。请在路由器设置中把 TCP 端口 %d 转发到这台电脑。"
+
+msgid "Internet : la box n'a pas d'adresse publique (partagée par l'opérateur). Seuls les joueurs de votre réseau peuvent rejoindre."
+msgstr "互联网：路由器没有公网地址（与运营商共享）。只有同一网络的玩家可以加入。"
+
+msgid "Relais Internet"
+msgstr "互联网中继"
+
+msgid "Pour jouer avec des amis hors de chez vous sans régler la box. Tous les joueurs mettent la même adresse."
+msgstr "无需设置路由器，就能和家以外的朋友一起玩。所有玩家填写同一个地址。"
+
+msgid "Relais Internet : connexion..."
+msgstr "互联网中继：正在连接..."
+
+msgid "Relais Internet : prêt. Les joueurs hors de chez vous passent par lui si besoin."
+msgstr "互联网中继：已就绪。家以外的玩家在需要时会经由它连接。"
+
+msgid "Partie rejointe par le relais Internet."
+msgstr "已通过互联网中继加入。"
+
+msgid "Relais Internet : en attente de la box..."
+msgstr "互联网中继：正在等待路由器..."
+
+msgid "Passage par le relais Internet..."
+msgstr "正在经由互联网中继..."
+
+msgid "Relais Internet injoignable."
+msgstr "无法连接互联网中继。"
+
+msgid "Le relais Internet a refusé la connexion."
+msgstr "互联网中继拒绝了连接。"
+
+msgid "Adresse du relais Internet illisible."
+msgstr "互联网中继地址无法识别。"
+
+msgid "Relais Internet : impossible d'ouvrir le pont local."
+msgstr "互联网中继：无法打开本地桥接。"
+
+msgid "Le relais ne trouve pas cette partie (l'hôte n'y est pas)."
+msgstr "中继找不到这场对战（主机不在）。"
+
+msgid "Partie pleine sur le relais."
+msgstr "中继上的对战已满。"
+
+msgid "Ce code de partie est déjà utilisé sur le relais."
+msgstr "这个对战码已在中继上使用。"
+
+msgid "Liaison avec le relais Internet perdue."
+msgstr "与互联网中继的连接已断开。"
+
+msgid "Relais Internet non disponible sur ce système."
+msgstr "此系统无法使用互联网中继。"
+
+msgid "Course choisie par l'hôte : %s, %d tours"
+msgstr "主机选择的比赛：%s，%d圈"
+
+msgid "Course terminée. En attente des autres joueurs : %d/%d"
+msgstr "比赛结束。正在等待其他玩家：%d/%d"
+
+msgid "Connexion aux autres joueurs..."
+msgstr "正在连接其他玩家..."
+
+msgid "Sur la ligne de départ : %d joueurs sur %d"
+msgstr "已到起跑线：%d 人，共 %d 人"
+
+msgid "Pilotes prêts : %d/%d"
+msgstr "已准备的车手：%d/%d"
+
+msgid "Je suis prêt"
+msgstr "我准备好了"
+
+msgid "Copier le lien d’invitation"
+msgstr "复制邀请链接"
+
+msgid "Inviter sur Discord"
+msgstr "在 Discord 上邀请"
+
+msgid "Envoi impossible. Réessayez ou copiez le lien."
+msgstr "发送失败。请重试或复制链接。"
+
+msgid "Envoi sur Discord…"
+msgstr "正在发送到 Discord…"
+
+msgid "Invitation publiée sur Discord."
+msgstr "邀请已发布到 Discord。"
+
+msgid "Créer une course et inviter sur Discord"
+msgstr "创建比赛并在 Discord 上邀请"
+
+msgid "Annonce Discord indisponible. Partagez le code ou le lien."
+msgstr "无法发布邀请。请分享代码或链接。"
+
+msgid "Salle d’attente"
+msgstr "比赛大厅"
+
+msgid "Prêt · Annuler"
+msgstr "已准备 · 取消"
+
+msgid "Joueurs dans la salle"
+msgstr "大厅中的玩家"
+
+msgid "Hôte"
+msgstr "房主"
+
+msgid "Vous"
+msgstr "你"
+
+msgid "Autre pilote %d"
+msgstr "其他车手 %d"

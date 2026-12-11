@@ -21,7 +21,8 @@ Set-Location -LiteralPath $PSScriptRoot
 $logFile = Join-Path $PSScriptRoot 'setup.log'
 try { Start-Transcript -LiteralPath $logFile -Append | Out-Null } catch { $logFile = $null }
 
-$daytonaVersion = if ($env:DAYTONA_VERSION) { $env:DAYTONA_VERSION } else { '0.16.4' }
+$daytonaVersion = if ($env:DAYTONA_VERSION) { $env:DAYTONA_VERSION } else { '0.16.5' }
+try { $Host.UI.RawUI.WindowTitle = "Daytona Reborn $daytonaVersion" } catch { }
 $french = (Get-UICulture).TwoLetterISOLanguageName -eq 'fr'
 function T([string]$Fr, [string]$En) { if ($french) { $Fr } else { $En } }
 
@@ -59,8 +60,9 @@ function Update-Path {
 # A long step (Visual Studio Build Tools: several GB, 20 minutes to hours):
 # without a word for that long, players think setup froze and close it. A
 # line every minute says it still runs; its output goes to setup.log after.
-# With -VsStall, give up (-2) once the Visual Studio Installer logs have not
-# moved for $vsStallMinutes: a stuck resume used to wait here forever.
+# With -VsStall, give up (-2) once neither the Visual Studio Installer logs
+# nor the Windows SDK sub-installer logs have moved for $vsStallMinutes: a
+# stuck resume used to wait here forever.
 function Wait-Long([System.Diagnostics.Process]$Process, [string]$Label, [switch]$VsStall) {
     $null = $Process.Handle # else ExitCode can stay empty (Start-Process)
     $start = Get-Date
@@ -166,18 +168,25 @@ function Get-PartialBuildTools {
 }
 # The Visual Studio Installer can update itself and carry on in a new
 # process: the one started here may end first. Wait for all of them.
-# No log written for this long = stuck (a slow download still writes its log)
+# No log written for this long = stuck (a slow download still writes its log).
+# The Windows SDK sub-installer keeps writing under %TEMP%\windowssdk while
+# the parent dd_*.log in TEMP stays quiet. That quiet parent is not a stall.
 $vsStallMinutes = 30
 function Get-VsBusy {
     Get-Process vs_installer, vs_installershell, vs_setup_bootstrapper, vs_BuildTools*, setup -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -ne 'setup' -or -not $_.Path -or $_.Path -like "$installerDir*" }
 }
-# Last write of the Visual Studio Installer logs (dd_*.log in TEMP)
+# Newest write among the Visual Studio Installer logs (dd_*.log in TEMP)
+# and the Windows SDK sub-installer logs (dd_*.log in %TEMP%\windowssdk).
 function Get-VsLogTime {
-    $last = Get-ChildItem $env:TEMP -Filter 'dd_*.log' -ErrorAction SilentlyContinue |
+    $newest = [datetime]::MinValue
+    foreach ($dir in @($env:TEMP, (Join-Path $env:TEMP 'windowssdk'))) {
+        if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { continue }
+        $found = Get-ChildItem -LiteralPath $dir -Filter 'dd_*.log' -File -ErrorAction SilentlyContinue |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if ($last) { return $last.LastWriteTime }
-    return [datetime]::MinValue
+        if ($found -and $found.LastWriteTime -gt $newest) { $newest = $found.LastWriteTime }
+    }
+    return $newest
 }
 function Test-VsStalled([datetime]$Since) {
     $last = Get-VsLogTime
@@ -420,6 +429,8 @@ if ($rom) {
     $shortcut.Arguments = "--rom `"$rom`""
     $shortcut.WorkingDirectory = $PSScriptRoot
     $shortcut.Save()
+    # Register the browser invitation for the current Windows user.
+    & (Join-Path $PSScriptRoot 'scripts\register-race-invitations.ps1') -Game $game -Rom $rom
     Set-Content -LiteralPath (Join-Path $PSScriptRoot 'install-complete.txt') -Value "$daytonaVersion $game" -Encoding UTF8
     Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'DaytonaRebornSetup' -ErrorAction SilentlyContinue
     Write-Host (T "== Jeu prêt : raccourci $shortcutPath" "== Game ready: shortcut $shortcutPath")

@@ -3,6 +3,9 @@
 #include "wall_mips.hlsl"
 #undef ps_poly
 #undef ps_tiles_back
+// La lumiere que la surface emet elle-meme (lampes, lentilles, neons,
+// fenetres allumees), sans l'eclairage recu : seule source des halos.
+static float3 night_emit=0;
 
 cbuffer TrackLighting : register(b0, space3) {
     float4 worldAxis[3];
@@ -16,6 +19,13 @@ cbuffer TrackLighting : register(b0, space3) {
     uint4 decorRefs[56];
     float4 groundSpots[48];
 };
+// Penombre de Beginner (0..1, reglage night_dim) : 0 = l'eclairage d'origine.
+// Cause du depart trop eclaire : quatre lumieres empilees sans budget commun
+// (clair de lune, flaques des mats qui se chevauchent, faisceaux de la
+// tribune, voile des faisceaux dans l'air), chacune pouvant mener au blanc.
+// La penombre baisse le clair de lune et fait partager aux flaques un seul
+// budget (epaule douce), puis modere faisceaux et voile : les feux ressortent.
+#define nightDim saturate(padding.x)
 // Local coordinates are lateral distance, height relative to the panel and
 // horizontal distance along its aim. Each half of a bank has its own axis.
 struct FloodBank { float2 centre; float2 facing; };
@@ -79,9 +89,12 @@ float3 viewRay(float2 pixel) {
 }
 // A pair of narrow sky beams mounted on the sign's crossbar. Integrate the
 // visible segment only, so the lettering, cars and landscape can occlude it.
-float carouselBeam(float3 eye,float3 direction,float limit,float side,float sway) {
+// Searchlight sweep: each beam swings across the sky (the side the track
+// sees, about 33 degrees either way) and a little in depth, the two out of
+// step so they cross. phase is the beam's angle in its 2.5-second cycle. Light only; the scenery and the race are untouched.
+float carouselBeam(float3 eye,float3 direction,float limit,float side,float phase) {
     float3 o=eye-float3(314.+9.*side,28.25,99.);
-    float2 slope=float2(side*(.39+.07*sway),.14-side*.09*sway);
+    float2 slope=float2(side*.15+.50*sin(phase),.14+.12*cos(phase));
     float2 atEye=o.xz-o.y*slope;
     float2 along=direction.xz-direction.y*slope;
     const float spread=.072;
@@ -125,8 +138,10 @@ float3 projectorAir(float3 ray,float depth) {
     float nearest=clamp(-dot(delta,direction),0.,limit);
     float3 separation=delta+nearest*direction;
     if (dot(separation,separation)<67.*67.) {
-        float sway=sin(seconds*.41887902); // slow 15-second cycle
-        float skyLamps=carouselBeam(eye,direction,limit,-1.,sway)+carouselBeam(eye,direction,limit,1.,sway);
+        // 2.5-second cycle: 24 whole turns in the 60-second clock, so the
+        // wrap of seconds leaves no jump. The lamps are 115 degrees apart.
+        float phase=seconds*2.5132741;
+        float skyLamps=carouselBeam(eye,direction,limit,-1.,phase)+carouselBeam(eye,direction,limit,1.,phase+2.);
         result+=float3(.78,.86,1.)*min(skyLamps,.39);
     }
     return result;
@@ -147,7 +162,7 @@ float4 ps_tiles_back(QuadOut i) : SV_Target {
         return float4(sky,1.);
     }
     float3 sky=float3(.009,.019,.052)+cloud*float3(.065,.083,.15);
-    if (enabled>1.5) sky+=projectorAir(viewRay(i.pos.xy),2000.);
+    if (enabled>1.5) sky+=projectorAir(viewRay(i.pos.xy),2000.)*(1.-.40*nightDim);
     return float4(sky,1);
 }
 
@@ -166,7 +181,9 @@ float3 track_lighting(float3 p) {
         warm+=influence*site.w;
         cool+=influence*(1-site.w);
     }
-    return float3(.30,.345,.455) + min(cool,1.2)*float3(.53,.54,.53) + min(warm,1.1)*float3(.68,.53,.36);
+    float3 pools=min(cool,1.2)*float3(.53,.54,.53) + min(warm,1.1)*float3(.68,.53,.36);
+    pools/=1.+nightDim*.9*dot(pools,float3(.2126,.7152,.0722));
+    return float3(.30,.345,.455)*(1.-.40*nightDim) + pools;
 }
 
 float grandstandExposure(float3 p) {
@@ -239,10 +256,12 @@ float amber_on_paint(float3 p, float3 normal, float railZ, float offset, int fir
 }
 
 #include "nightona_canyon.hlsl"
-float4 ps_poly(PolyOut i) : SV_Target {
+float4 night_surface(PolyOut i) {
     float tag=-i.color.a;
     if(enabled>3.5 && tag==46.) {
         float across=abs(i.oz.z/i.oz.x*2.-1.);
+        // Arete eclairee des cables du pont : une surface eclairee, pas une
+        // lampe (Mel, 07/12) : elle ne fait pas de halo (night_emit reste 0).
         return float4(float3(.79,.87,.98)*(1.-.22*smoothstep(.56,1.,across)),1.);
     }
     if (enabled>3.5 && tag>=19. && tag<=22.) {
@@ -250,16 +269,62 @@ float4 ps_poly(PolyOut i) : SV_Target {
         float edge=max(uv.x,uv.y);
         float core=1.-smoothstep(.72,.96,edge);
         float3 lens=tag==21.?float3(.85,.94,1.):(tag==20.?float3(1.,.57,.22):float3(1.,.84,.66));
+        night_emit=lens*core*.6; // portiques : halo adouci (Mel, 07/12)
         return float4(lerp(float3(.12,.13,.14),lens,core),1);
     }
     if (tag==18.) {
         float2 uv=i.oz.yz/i.oz.x;
         float radius=length((uv-.5)*float2(1.85,2));
         float softness=clamp(fwidth(radius),.08,.6);
+        night_emit=float3(1,.958,.83)*(1-smoothstep(.82-softness,.82+softness,radius));
         return float4(lerp(float3(.26,.27,.29),float3(1,.958,.83),1-smoothstep(.82-softness,.82+softness,radius)),1);
     }
     if (tag>=16.) i.color.a=1;
     float4 surface=day_surface(i);
+    if ((i.info.x&(1u<<11))!=0u) {
+        // Grand panneau du depart (gpu_renderer.cpp) : allume comme un ecran a
+        // ampoules, a sa luminosite de jour ; un halo leger autour des chiffres.
+        // Les ampoules (texels clairs) brillent franchement, le fond reste noir.
+        // Seules les ampoules allumees par le jeu (texels tres clairs) brillent ;
+        // les eteintes restent sombres pour que le texte se lise.
+        const float bulb_on=smoothstep(.55,.8,dot(surface.rgb,float3(.2126,.7152,.0722)));
+        const float3 lit=saturate(surface.rgb*lerp(.55,3.,bulb_on))*lerp(1.,float3(1.,.88,.5),bulb_on);
+        night_emit=lit*bulb_on*2.;
+        return float4(lit,surface.a);
+    }
+    if(enabled>2.5 && enabled<3.5 && (tag==29. || tag==30.)) {
+        // Bateaux amarres au depart de Dinosaur Canyon (Mel, 07/12) : un
+        // projecteur de pont par bateau eclaire voiles, mats et cockpit par
+        // le bas ; les hublots des cabines sont allumes.
+        float depth=rcp(max(i.oz.x,.000001));
+        float3 p=float3(worldAxis[0].w,worldAxis[1].w,worldAxis[2].w)+viewRay(i.pos.xy)*depth;
+        // Hors du quai (meme texture ailleurs) : eclairage du canyon.
+        if (p.x<-280. || p.x>-250. || p.z<-240. || p.z>8. || p.y>16.) return float4(canyonSurface(surface.rgb,p,0.),surface.a);
+        float3 normal=cross(ddx(p),ddy(p));normal*=rsqrt(max(1e-9,dot(normal,normal)));
+        static const float3 boatLamp[4]={float3(-264.,1.8,-226.5),float3(-265.,2.6,-197.),float3(-263.,2.6,-46.),float3(-265.,2.6,-8.)};
+        float deck=0.;
+        [unroll] for(int b=0;b<4;++b){
+            float3 d=p-boatLamp[b];
+            float d2=dot(d,d);
+            float facing=.35+.65*abs(dot(normal,d*rsqrt(max(d2,1e-4))));
+            deck+=facing*saturate(1.-d2/520.)/(1.+d2/22.);
+        }
+        float3 night=float3(.24,.28,.40);
+        float3 lamp=float3(1.,.85,.62);
+        // Coques : les feux de pont les eclairent aussi de pres.
+        float3 lit=surface.rgb*(night+lamp*((tag==29.?3.:2.2)*deck+(tag==30.?.38:0.)));
+        night_emit=0.;
+        if(tag==30.) {
+            float luma=dot(surface.rgb,float3(.2126,.7152,.0722));
+            float window=(1.-smoothstep(.05,.14,luma))*smoothstep(1.7,2.1,p.y)*(1.-smoothstep(5.,5.6,p.y));
+            // Pieces plus ou moins eclairees, plus chaudes vers le bas de la vitre.
+            float room=frac(sin(dot(floor(p.xz/1.6),float2(12.9898,78.233)))*43758.5453);
+            float3 cabin=float3(1.,.83,.56)*(.38+.42*room)*(1.15-.3*smoothstep(2.,4.5,p.y));
+            night_emit=cabin*window*.5;
+            lit=lerp(lit,cabin+surface.rgb*.8,window*.7);
+        }
+        return float4(saturate(lit),surface.a);
+    }
     if(enabled>3.5 && tag==50.) {
         // On the original face U runs down the sign, V across it.
         float2 uv=saturate(i.oz.yz/(128.*i.oz.x));
@@ -279,7 +344,9 @@ float4 ps_poly(PolyOut i) : SV_Target {
         float t=frac(seconds-arrow/3.+.018);
         float pulse=smoothstep(0.,.046,t)*(1.-smoothstep(.27,.35,t));
         float marking=smoothstep(.025,.18,surface.r-max(surface.g,surface.b));
-        float3 lit=lerp(float3(.53,.014,.022),float3(1.,.070,.058),pulse);
+        // Feux de signalisation (Mel, 07/12) : plus vifs, ils doivent signaler.
+        float3 lit=lerp(float3(.78,.024,.03),float3(1.,.15,.11),pulse);
+        night_emit=lit*marking;
         return float4(lerp(surface.rgb*.39,lit,marking),surface.a);
     }
     if(enabled>2.5 && enabled<3.5 && tag==51.) {
@@ -287,14 +354,17 @@ float4 ps_poly(PolyOut i) : SV_Target {
         float phase=frac(seconds-(2.-min(2.,floor(v*3.)))/3.);
         float pulse=smoothstep(0.,.05,phase)*(1.-smoothstep(.28,.38,phase));
         float ink=smoothstep(.03,.23,surface.r-surface.b);
+        night_emit=lerp(float3(.56,.16,.012),float3(1.,.46,.025),pulse)*ink;
         return float4(lerp(surface.rgb*.55,lerp(float3(.56,.16,.012),float3(1.,.46,.025),pulse),ink),surface.a);
     }
     if(enabled>3.5 && tag==49.) {
         float white=smoothstep(.085,.48,min(surface.r,min(surface.g,surface.b)));
+        night_emit=float3(.90,.95,1.)*white*.55; // panneaux bleus du parking : halo adouci (Mel, 07/12)
         return float4(lerp(surface.rgb*.59,float3(.90,.95,1.),white),surface.a);
     }
     if (tag==17.) {
         float lens=smoothstep(.085,.40,dot(surface.rgb,float3(.25,.56,.19)));
+        night_emit=float3(1.,.985,.94)*lens;
         return float4(lerp(surface.rgb*.38,float3(1.,.985,.94),lens),surface.a);
     }
     if(enabled<.5 || tag==16.) return surface;
@@ -303,7 +373,7 @@ float4 ps_poly(PolyOut i) : SV_Target {
     float3 p=float3(worldAxis[0].w,worldAxis[1].w,worldAxis[2].w)+ray*depth;
     if (enabled>3.5) return float4(expertSurface(surface.rgb,p,tag,ray,depth,i.oz.yz*depth),surface.a);
     if (enabled>2.5) return float4(canyonSurface(surface.rgb,p,tag),surface.a);
-    float3 illum=enabled>1.5 ? track_lighting(p) : float3(.30,.345,.455);
+    float3 illum=enabled>1.5 ? track_lighting(p) : float3(.30,.345,.455)*(1.-.40*nightDim);
     float3 emit=0;
     float pitPaint=0;
     if (tag==24.) {
@@ -352,14 +422,29 @@ float4 ps_poly(PolyOut i) : SV_Target {
         float3 normal=cross(ddx(p),ddy(p));
         if(normal.y*normal.y>.70*dot(normal,normal)) pitPaint=pit_markers(p);
     }
+    night_emit=emit;
     float3 lit=saturate(surface.rgb*illum+emit);
     if (enabled>1.5) {
         // Reserve highlight detail on the white track stripes and roof when
         // the camera passes through a pool. Dark surfaces still catch the beam.
-        float3 reflected=1.-exp2(-grandstandExposure(p)*float3(1.35,1.39,1.48)*surface.rgb);
+        float3 reflected=1.-exp2(-grandstandExposure(p)*(1.-.45*nightDim)*float3(1.35,1.39,1.48)*surface.rgb);
         lit+=(1.-lit)*reflected;
-        lit+=(1.-lit)*projectorAir(ray,depth);
+        lit+=(1.-lit)*projectorAir(ray,depth)*(1.-.40*nightDim);
     }
     lit=lerp(lit,float3(1.,.82,.065)*(.86+.14*surface.r),pitPaint);
     return float4(lit,surface.a);
+}
+
+// Alpha = la part du pixel emise par une vraie lumiere (night_emit) : seules
+// les lampes, lentilles, neons et fenetres allumees font un halo, pas une
+// surface claire ou eclairee (barriere, carrosserie). 0 pour le HUD en 3D
+// (tag 16) et les voitures (bit 26, gpu_renderer.cpp). Aucun melange ne lit
+// cet alpha : la passe d'ajout des halos le remet a 1.
+float4 ps_poly(PolyOut i) : SV_Target {
+    const bool quiet=-i.color.a==16. || (i.info.x&(1u<<26))!=0u;
+    night_emit=0;
+    float4 c=night_surface(i);
+    const float3 w=float3(.2126,.7152,.0722);
+    c.a=quiet ? 0. : saturate(dot(saturate(night_emit),w)/max(dot(c.rgb,w),.004));
+    return c;
 }

@@ -314,12 +314,29 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
     qi.target_info.num_color_targets = 1;
     qi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
     qi.target_info.has_depth_stencil_target = true; // same pass as the polygons
+    // De nuit, les couches avant (HUD) laissent alpha 0 sur l'image : les
+    // halos (night_glow.h) ne naissent que du decor et des voitures. La passe
+    // des halos remet l'alpha a 1. Le ciel et le decor gardent alpha 1.
+    SDL_GPUColorTargetDescription hud_color = color;
+    if (night) {
+        hud_color.blend_state.enable_blend = true;
+        hud_color.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+        hud_color.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
+        hud_color.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+        hud_color.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
+        hud_color.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
+        hud_color.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+    }
+    qi.target_info.color_target_descriptions = &hud_color;
     quad_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &qi);
     // Tilemap layers: the same quad, composed per pixel.
+    qi.target_info.color_target_descriptions = &color;
     qi.fragment_shader = ps_back;
     back_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &qi);
+    qi.target_info.color_target_descriptions = &hud_color;
     qi.fragment_shader = ps_front;
     front_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &qi);
+    qi.target_info.color_target_descriptions = &color;
 
     for (SDL_GPUShader *s : {vs_poly, ps_poly, vs_quad, ps_quad, ps_back, ps_front}) SDL_ReleaseGPUShader(dev_, s);
     if (!poly_pipe_ || !quad_pipe_ || !back_pipe_ || !front_pipe_) {
@@ -489,6 +506,8 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     const bool lit_canyon = nightona::requested() && rt::Geo::scenery_course()==1;
     const bool lit_expert = nightona::requested() && rt::Geo::scenery_course()==2;
     const auto *expert_camera=lit_expert ? nightona::expert::camera(polys) : nullptr;
+    static std::vector<uint32_t> canyon_boats;
+    if (lit_canyon) nightona::canyon::boats(canyon_boats,polys); else canyon_boats.clear();
     if (lit_course)
         if (const auto *cam = nightona::course_camera(polys)) nightona::fixtures(fixtures, *cam);
     if (expert_camera) nightona::expert::pad_fixtures(fixtures,*expert_camera,polys);
@@ -679,6 +698,26 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         if (lit_expert && i>=polys.size() && i<first_blossom &&
             poly.local_solid_palette>=0x76e1 && poly.local_solid_palette<=0x76e4)
             for(int k=0;k<poly.num_vertices;++k) v[k].a=-float(19+poly.local_solid_palette-0x76e1);
+        // Le grand panneau d'affichage du depart de Beginner (Mel, 07/12) :
+        // de nuit il s'allume, comme un ecran a ampoules (nightona.hlsl, bit 11).
+        const bool start_board =
+            // Panneau a ampoules au-dessus du depart, ses cinq cases (1st a 5th) :
+            // objets d'affichage 0x8d5xxx, texture 0x4409/0x49c0 (sonde image 1360).
+            (rua::beginner && !poly.mobile_key.part && (oba >> 12) == 0x8d5 &&
+             poly.texheader[0]==0x4409 && poly.texheader[3]==0x49c0) ||
+            // Sa ligne du haut (message defilant) : objet 0x8d9xxx, texture 0x4419/0x49c0.
+            (rua::beginner && !poly.mobile_key.part && (oba >> 12) == 0x8d9 &&
+             poly.texheader[0]==0x4419 && poly.texheader[3]==0x49c0);
+        if (lit_course && start_board)
+            for (int k = 0; k < poly.num_vertices; ++k) v[k].info[0] |= 1u << 11;
+        // De nuit, les voitures (carrosserie, vitres) n'emettent pas de halo :
+        // nightona.hlsl leur laisse alpha 0, comme au HUD (night_glow.hlsl).
+        // Reflets des pare-brises (polygones en RAM, texture 0x4409/0x1b98 : oba 4
+        // pour le joueur, 0x91 et 0x10a pour les adversaires, geo.cpp) : idem.
+        const bool windshield_glint = poly.texheader[0] == 0x4409 && poly.texheader[2] == 0x1b98;
+        if ((lit_course || lit_canyon || lit_expert) &&
+            ((poly.mobile_key.part && !painted_vehicle_shadow(poly)) || windshield_glint))
+            for (int k = 0; k < poly.num_vertices; ++k) v[k].info[0] |= 1u << 26;
         if (bulb || (lit_course && rt::Geo::hud_overlay_address(poly.object_oba)))
             for (int k=0;k<poly.num_vertices;++k) v[k].a = bulb ? -18.f : -16.f;
         if (lit_course && texture_slot == 1.f && !(material.info[0] & ((1u<<29)|(1u<<30)))) {
@@ -690,6 +729,7 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             int tag=hud ? 16 : 0;
             if (!hud && lit_expert && poly.mobile_key.part && !painted_vehicle_shadow(poly))
                 tag=poly.mobile_key.part==0x7d94 ? 41 : 40;
+            if (!tag && lit_canyon) tag=nightona::canyon::boat(poly,canyon_boats);
             if (!tag && texture_slot==1.f && !(material.info[0]&((1u<<29)|(1u<<30))))
                 tag=lit_expert ? nightona::expert::material(poly) : nightona::canyon::material(poly);
             if (tag) {
@@ -1254,6 +1294,7 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
         auto &lighting=night_uniforms;
         lighting = expert ? nightona::expert::layout() : (canyon ? nightona::canyon::layout() : nightona::fixed_lighting());
         lighting.time = float(SDL_GetTicksNS() % 60000000000ull) * 1e-9f;
+        lighting.pad[0] = std::clamp(nightona::dim, 0.0f, 1.0f); // penombre (nightona.hlsl nightDim)
         if (rua::beginner || canyon || expert) {
             if (const auto *cam = expert ? nightona::expert::camera(original) :
                                   (canyon ? nightona::canyon::camera(original) : nightona::course_camera(original))) {

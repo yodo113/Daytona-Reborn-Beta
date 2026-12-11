@@ -1238,3 +1238,207 @@ msgstr ""
 
 # Plus utilisés (no longer used):
 #~ msgid "Réseau"
+
+msgid "Partie en réseau"
+msgstr "ネットワーク対戦"
+
+msgid "Héberger une partie"
+msgstr "対戦を開く"
+
+msgid "Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."
+msgstr "あなたは筐体1です。対戦コードを他のプレイヤーに伝えてください（Discord、メッセージなど）。"
+
+msgid "Rejoindre"
+msgstr "参加"
+
+msgid "Collez le code de partie reçu de l'hôte, puis Rejoindre."
+msgstr "ホストから届いた対戦コードを貼り付けて「参加」を押してください。"
+
+msgid "Code de partie :"
+msgstr "対戦コード："
+
+msgid "Copier"
+msgstr "コピー"
+
+msgid "Lancer la partie"
+msgstr "対戦を開始"
+
+msgid "Quitter la partie"
+msgstr "対戦をやめる"
+
+msgid "Les joueurs sur un autre réseau ont besoin que ce port soit ouvert sur votre box."
+msgstr "別のネットワークのプレイヤーが参加するには、ルーターでこのポートを開放する必要があります。"
+
+msgid "Anneau de bornes (ancien mode, réglages à la main)"
+msgstr "筐体リング（旧方式・手動設定）"
+
+msgid "Connexion à l'hôte..."
+msgstr "ホストに接続中..."
+
+msgid "En attente de joueurs : %d/%d"
+msgstr "プレイヤー待ち：%d/%d"
+
+msgid "Dans la partie : %d joueurs. L'hôte lance la course."
+msgstr "対戦中：%d人。ホストがレースを開始します。"
+
+msgid "Relié : borne %d sur %d"
+msgstr "接続済み：筐体 %d / %d"
+
+msgid "Borne %d sur %d : liaison en cours..."
+msgstr "筐体 %d / %d：接続中..."
+
+msgid "Versions du jeu différentes : l'hôte a la %s, vous la %s."
+msgstr "ゲームのバージョンが違います：ホストは %s、あなたは %s です。"
+
+msgid "Port déjà utilisé : impossible d'héberger."
+msgstr "ポートが使用中のため、対戦を開けません。"
+
+msgid "Code de partie illisible."
+msgstr "対戦コードが読み取れません。"
+
+msgid "Adresse de l'hôte introuvable."
+msgstr "ホストのアドレスが見つかりません。"
+
+msgid "L'hôte ne répond pas."
+msgstr "ホストが応答しません。"
+
+msgid "Versions du jeu différentes."
+msgstr "ゲームのバージョンが違います。"
+
+msgid "La partie est complète (8 bornes)."
+msgstr "対戦は満員です（8台）。"
+
+msgid "La course a déjà commencé."
+msgstr "レースはすでに始まっています。"
+
+msgid "Version de liaison incompatible : mettez le jeu à jour."
+msgstr "通信のバージョンが合いません。ゲームを更新してください。"
+
+msgid "Un joueur a quitté la partie."
+msgstr "プレイヤーが対戦を抜けました。"
+
+msgid "L'hôte a quitté la partie."
+msgstr "ホストが対戦を抜けました。"
+
+msgid "Un joueur ne suit plus (réseau trop lent)."
+msgstr "プレイヤーが遅れています（ネットワークが遅すぎます）。"
+
+msgid "Internet : ouverture du port sur la box..."
+msgstr "インターネット：ルーターのポートを開いています..."
+
+msgid "Internet : port %d ouvert sur la box (adresse publique %s). Le code marche aussi hors de chez vous."
+msgstr "インターネット：ルーターのポート %d を開きました（グローバルアドレス %s）。このコードは家の外からも使えます。"
+
+msgid "Internet : la box n'a pas répondu (UPnP désactivé ?). Pour des joueurs hors de chez vous, ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "インターネット：ルーターが応答しません（UPnPが無効？）。家の外のプレイヤーのために、ルーターの設定でTCPポート %d をこのPCへ転送してください。"
+
+msgid "Internet : la box a refusé d'ouvrir le port. Ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "インターネット：ルーターがポートの開放を拒否しました。ルーターの設定でTCPポート %d をこのPCへ転送してください。"
+
+msgid "Internet : la box n'a pas d'adresse publique (partagée par l'opérateur). Seuls les joueurs de votre réseau peuvent rejoindre."
+msgstr "インターネット：ルーターにグローバルアドレスがありません（プロバイダーと共有）。同じネットワークのプレイヤーだけが参加できます。"
+
+msgid "Relais Internet"
+msgstr "インターネット中継"
+
+msgid "Pour jouer avec des amis hors de chez vous sans régler la box. Tous les joueurs mettent la même adresse."
+msgstr "ルーターを設定せずに、家の外の友だちと遊べます。全員が同じアドレスを入力します。"
+
+msgid "Relais Internet : connexion..."
+msgstr "インターネット中継：接続中..."
+
+msgid "Relais Internet : prêt. Les joueurs hors de chez vous passent par lui si besoin."
+msgstr "インターネット中継：準備完了。家の外のプレイヤーは必要に応じてここを経由します。"
+
+msgid "Partie rejointe par le relais Internet."
+msgstr "インターネット中継で参加しました。"
+
+msgid "Relais Internet : en attente de la box..."
+msgstr "インターネット中継：ルーターの応答を待っています..."
+
+msgid "Passage par le relais Internet..."
+msgstr "インターネット中継を経由しています..."
+
+msgid "Relais Internet injoignable."
+msgstr "インターネット中継に接続できません。"
+
+msgid "Le relais Internet a refusé la connexion."
+msgstr "インターネット中継が接続を拒否しました。"
+
+msgid "Adresse du relais Internet illisible."
+msgstr "インターネット中継のアドレスが読み取れません。"
+
+msgid "Relais Internet : impossible d'ouvrir le pont local."
+msgstr "インターネット中継：ローカルのブリッジを開けません。"
+
+msgid "Le relais ne trouve pas cette partie (l'hôte n'y est pas)."
+msgstr "中継にこの対戦が見つかりません（ホストがいません）。"
+
+msgid "Partie pleine sur le relais."
+msgstr "中継上の対戦が満員です。"
+
+msgid "Ce code de partie est déjà utilisé sur le relais."
+msgstr "この対戦コードは中継ですでに使われています。"
+
+msgid "Liaison avec le relais Internet perdue."
+msgstr "インターネット中継との接続が切れました。"
+
+msgid "Relais Internet non disponible sur ce système."
+msgstr "このシステムではインターネット中継を使えません。"
+
+msgid "Course choisie par l'hôte : %s, %d tours"
+msgstr "ホストが選んだレース：%s、%d周"
+
+msgid "Course terminée. En attente des autres joueurs : %d/%d"
+msgstr "レース終了。ほかのプレイヤーを待っています：%d/%d"
+
+msgid "Connexion aux autres joueurs..."
+msgstr "ほかのプレイヤーに接続中..."
+
+msgid "Sur la ligne de départ : %d joueurs sur %d"
+msgstr "スタートライン：%d人（全%d人）"
+
+msgid "Pilotes prêts : %d/%d"
+msgstr "準備完了：%d/%d 人"
+
+msgid "Je suis prêt"
+msgstr "準備完了"
+
+msgid "Copier le lien d’invitation"
+msgstr "招待リンクをコピー"
+
+msgid "Inviter sur Discord"
+msgstr "Discord で招待"
+
+msgid "Envoi impossible. Réessayez ou copiez le lien."
+msgstr "送信できませんでした。再試行するかリンクをコピーしてください。"
+
+msgid "Envoi sur Discord…"
+msgstr "Discord に送信中…"
+
+msgid "Invitation publiée sur Discord."
+msgstr "Discord に招待を投稿しました。"
+
+msgid "Créer une course et inviter sur Discord"
+msgstr "レースを作成して Discord で招待"
+
+msgid "Annonce Discord indisponible. Partagez le code ou le lien."
+msgstr "Discord に投稿できません。コードまたはリンクを共有してください。"
+
+msgid "Salle d’attente"
+msgstr "レースロビー"
+
+msgid "Prêt · Annuler"
+msgstr "準備完了・取り消す"
+
+msgid "Joueurs dans la salle"
+msgstr "ロビーのプレイヤー"
+
+msgid "Hôte"
+msgstr "ホスト"
+
+msgid "Vous"
+msgstr "あなた"
+
+msgid "Autre pilote %d"
+msgstr "他のドライバー %d"

@@ -550,8 +550,11 @@ int main() {
     ffb.update({}, devices, c, 1.0f, false); // a new game: motor off until the game turns it on
     SDL_UpdateJoysticks();
     check(rumble_low == 0 && rumble_high == 0, "reset: the motor off");
-    ffb.update({}, devices, c, 0.0f, false); // strength 0: off, the device released
-    check(std::string(ffb.device_kind()) == "aucun", "strength 0 releases the device");
+    ffb.update({}, devices, c, 1.0f, false);
+    ffb.update({}, devices, c, 0.0f, false); // strength 0: effects stopped, the device kept open
+    SDL_UpdateJoysticks();
+    check(std::string(ffb.device_kind()) == "manette (vibrations)", "strength 0 keeps the device open");
+    check(rumble_low == 0 && rumble_high == 0, "strength 0 stops the motor");
     ffb.close();
     SDL_DetachVirtualJoystick(rumbler_again);
     pump(devices);

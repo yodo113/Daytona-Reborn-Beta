@@ -48,9 +48,19 @@ struct Config {
     rt::HudLayout hud_layout;
     bool hud_edges = false;    // with widescreen: lap times, position and maps at the screen edges
     bool stretch_backdrop = false; // with widescreen, in-game: the tile backdrop stretched across the width, else plain sky
+    // Race length, the cabinet's GAME MODE: 0 Normal (8/4/2 laps), 1 Grand
+    // Prix (20/10/5), 2 Endurance (80/40/20). Every linked player must match.
+    int game_length = 0;
     int draw_distance = 0;     // scenery: 0 = the game's own, -2..+2 (rt::Enhance)
     bool scenery_3d = false;   // fir trees in volume, filled stands, Dinosaur Canyon piers (next start)
     bool night_mode = false;
+    // Course de nuit : halo autour des feux et eclat en etoile, 0..100 % (0 = coupe).
+    // Effet de l'image (gpu/night_glow.h), pris en compte image par image.
+    int night_glow = 60;
+    int night_star = 40;
+    // Penombre de la nuit sur Beginner, 0..100 % : 0 = l'eclairage d'origine
+    // (depart tres eclaire). Baisse le clair de lune et le cumul des lumieres.
+    int night_dim = 50;
     bool interpolate = false;  // pose smoothing between game frames, as --interpolate-poses (next start)
     bool cars_near_model = false; // every opponent drawn with its near model (next start)
     // HDR10 output (Direct3D 12, a display set to HDR in Windows), as --hdr10 (next start)
@@ -84,6 +94,9 @@ struct Config {
     int link_port = 15112;               // where the cabinet before this one connects
     std::string link_next = "127.0.0.1:15113"; // host:port of the next cabinet
     bool link_framesync = false;         // hold every cabinet to the master's frame
+    // network game relay (relais/), the project's own by default; empty: none
+    std::string relay_url = "https://daytona-relais.daytona-relais.workers.dev";
+    int relay_frames = 1;                // game frames per relay message, 1..4 (fewer messages, more delay)
     float ffb_strength = 0.7f; // force feedback (the drive board) on the steering device: 0 off .. 1
     bool ffb_invert = false;   // turn the wheel the other way
     bool input_log = false;    // trace buttons, bindings and actions (daytona.log on Windows)
@@ -117,6 +130,21 @@ struct Config {
     };
     std::optional<NightDefaults> before_night;
     void apply_night_graphics();
+    // Display presets (home button "Affichage : Performance / Basique").
+    // Performance: Direct3D 12, double buffered, pose smoothing, HDR10 (SDR
+    // when Windows is not in HDR: choose_hdr10), fir trees and stands in
+    // volume, ray-traced sun shadows (skipped when the GPU has no DXR), the
+    // screen's own resolution. Never variable refresh (pace_vrr): it upsets
+    // the draw distance (Mel, 05/12). Basique: the cabinet's original image.
+    // Only the graphics keys change; controls, sound and the HUD stay.
+    void apply_display_preset(bool performance);
+    // True when the current graphics keys match the Performance preset.
+    bool display_preset_is_performance() const;
+    // A profile with no launcher.ini yet (a new player): Performance on
+    // Windows, saved at once so later updates keep it; unchanged elsewhere.
+    // An existing launcher.ini is only read: every choice already in it,
+    // unticked options included, is kept across updates.
+    bool first_run = false;
     void load();
     void save() const;
     void read(std::istream &input);

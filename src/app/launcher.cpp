@@ -9,6 +9,7 @@
 #include "rom_picker.h"
 #endif
 #include "runtime/game_loop.h"
+#include "runtime/pc_solo.h"
 
 #include "imgui.h"
 
@@ -50,6 +51,7 @@ void apply_fullscreen_mode(SDL_Window *window, const std::string &key) {
 
 Launcher::Launcher(Config &cfg, SDL_Window *window) : cfg_(cfg), window_(window) {
     std::snprintf(link_next_buf_, sizeof link_next_buf_, "%s", cfg_.link_next.c_str());
+    std::snprintf(relay_buf_, sizeof relay_buf_, "%s", cfg_.relay_url.c_str());
 #ifdef SDL_PLATFORM_ANDROID
     // Older mobile builds saved the picker result (content://...) directly.
     // Do not reopen such a URI during startup: Android's temporary document
@@ -135,6 +137,8 @@ namespace {
 const ImVec4 kIce{0.63f, 0.83f, 0.93f, 1}, kCream{0.96f, 0.98f, 1, 1}, kMint{0.48f, 0.98f, 0.79f, 1};
 const ImVec4 kSubdued{0.74f, 0.82f, 0.87f, 1}, kAmber{1, 0.79f, 0.39f, 1};
 const ImVec4 kPanel{0.055f, 0.12f, 0.17f, 0.94f}, kField{0.09f, 0.19f, 0.26f, 1}, kFieldHover{0.14f, 0.30f, 0.38f, 1};
+constexpr const char *courses[] = {"Beginner", "Advanced", "Expert"};
+constexpr int laps[3][3] = {{8, 4, 2}, {20, 10, 5}, {80, 40, 20}};
 
 const char *page_name(Launcher::Page p) {
     switch (p) {
@@ -168,6 +172,7 @@ std::string key_label(SDL_Scancode sc) {
 } // namespace
 
 void Launcher::open(Page page) {
+    invitation_lobby_ = false;
     if (!page_shown(page)) page = PageGame;
     if (page_ != page) {
 #ifndef M2_MOBILE
@@ -179,7 +184,13 @@ void Launcher::open(Page page) {
     }
 }
 
+void Launcher::open_invitation_lobby() {
+    open(PageNetwork);
+    invitation_lobby_ = true;
+}
+
 void Launcher::leave() {
+    invitation_lobby_ = false;
     capture_.cancel();
 #ifndef M2_MOBILE
     wheels_.close();
@@ -211,6 +222,7 @@ bool Launcher::wheel_paddle(const SDL_Event &e, int &step) const {
 }
 
 bool Launcher::handle_event(const SDL_Event &e) {
+    if (invitation_lobby_) return false;
     bool changed = false;
 #ifndef M2_MOBILE
     if (page_ == PageWheels && devices_ && wheels_.handle_event(e, cfg_, *devices_)) return true;
@@ -241,7 +253,7 @@ bool Launcher::handle_event(const SDL_Event &e) {
 }
 
 bool Launcher::keeps_back(const SDL_Event &e) const {
-    if (capture_.active()) return true;
+    if (capture_.active() || capture_.holding()) return true;
 #ifndef M2_MOBILE
     (void)e;
     // The Wheels page: Escape cancels its capture, else leaves; East is a
@@ -321,11 +333,24 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                           ImGui::GetColorU32(ImVec4(0.63f, 0.83f, 0.93f, 0.07f)));
     }
 
+    if (invitation_lobby_) {
+        draw_invitation_lobby(s);
+        ImGui::End();
+        return Stay;
+    }
+
     // The title, and the language at the right.
     const float top = std::max(18.f * s, size.y * 0.03f);
     dl->AddRectFilled(at(margin, top + 10 * s), at(margin + 31 * s, top + 13 * s), mint);
     ImGui::PushFont(body_, 15 * s);
     dl->AddText(at(margin + 43 * s, top + 3 * s), ice, TX("D A Y T O N A   U S A    /    M O D E L   2"));
+#ifdef M2_GAME_VERSION
+    {   // la version, apres le titre (demande de Mel, 07/12)
+        const float w = ImGui::CalcTextSize(TX("D A Y T O N A   U S A    /    M O D E L   2")).x;
+        dl->AddText(at(margin + 43 * s + w, top + 3 * s), ImGui::GetColorU32(ImVec4(0.55f, 0.68f, 0.74f, 1)),
+                    "    /    V E R S I O N   " M2_GAME_VERSION);
+    }
+#endif
     ImGui::PopFont();
     ImGui::PushFont(display_, 52 * s);
     dl->AddText(at(margin - 2 * s, top + 22 * s), cream, TX("RÉGLAGES"));
@@ -606,6 +631,22 @@ void Launcher::page_game(bool game_running, bool from_home, float u) {
             if (rua::save_failed)
                 ImGui::TextUnformatted(fr ? "Impossible d'enregistrer ce choix." : "Could not save this preference.");
     }
+    heading(TX("Durée de course"));
+    {
+            const char *lengths[] = {TX("Normale (8, 4 et 2 tours)"), TX("Grand Prix (20, 10 et 5 tours)"),
+                                     TX("Endurance (80, 40 et 20 tours)")};
+            const int length = std::clamp(cfg_.game_length, 0, 2);
+            for (int i = 0; i < 3; ++i) {
+                if (ImGui::RadioButton(lengths[i], length == i) && length != i) {
+                    cfg_.game_length = i;
+                    rt::PcSolo::game_length = unsigned(i);
+                    cfg_.save();
+                }
+            }
+            ImGui::TextDisabled(TX("Le réglage « Game Mode » de la borne : tours à Beginner, Advanced et Expert.\n"
+                                "En partie liée, tous les joueurs prennent celui de la borne principale.\n"
+                                "Pris en compte à la prochaine course."));
+    }
     heading(TX("Démarrage"));
             if (ImGui::Checkbox(TX("Passer le lanceur"), &cfg_.skip_launcher)) cfg_.save();
             ImGui::SameLine();
@@ -880,16 +921,178 @@ void Launcher::page_night(float u) {
 #else
     ImGui::TextDisabled("%s", TX("Ombres et lumière du ciel : version avec tracé de rayons seulement."));
 #endif
+    heading(TX("Pénombre"));
+    ImGui::SetNextItemWidth(260 * u);
+    if (ImGui::SliderInt(TX("Pénombre sur Beginner"), &cfg_.night_dim, 0, 100,
+                         cfg_.night_dim ? "%d %%" : TX("Origine"), ImGuiSliderFlags_AlwaysClamp)) cfg_.save();
+    ImGui::TextDisabled("%s", TX("Assombrit le clair de lune et le cumul des projecteurs au départ. 0 : éclairage d'origine."));
+    heading(TX("Halos des feux"));
+    ImGui::SetNextItemWidth(260 * u);
+    if (ImGui::SliderInt(TX("Halo autour des lumières"), &cfg_.night_glow, 0, 100,
+                         cfg_.night_glow ? "%d %%" : TX("Arrêt"), ImGuiSliderFlags_AlwaysClamp)) cfg_.save();
+    ImGui::SetNextItemWidth(260 * u);
+    if (ImGui::SliderInt(TX("Éclat en étoile"), &cfg_.night_star, 0, 100,
+                         cfg_.night_star ? "%d %%" : TX("Arrêt"), ImGuiSliderFlags_AlwaysClamp)) cfg_.save();
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 760 * u);
+    ImGui::TextDisabled("%s", TX("Seuls les feux plus vifs que leurs alentours brillent : lampadaires, projecteurs, "
+                                 "feux des voitures. La piste, le ciel et le HUD restent nets. Les deux à 0 : effet coupé, "
+                                 "sans aucun coût. Se règle pendant la course."));
+    ImGui::PopTextWrapPos();
+}
+
+void Launcher::set_join_code(const std::string &code) {
+    std::snprintf(join_buf_, sizeof join_buf_, "%s", code.c_str());
+}
+
+void Launcher::draw_invitation_lobby(float s) {
+    const ImVec2 size = ImGui::GetWindowSize();
+    const float width = std::min(750.f * s, size.x - 24.f * s);
+    ImGui::SetCursorPos({(size.x - width) * .5f, 20.f * s});
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, kPanel);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {22.f * s, 16.f * s});
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 10.f * s);
+    ImGui::BeginChild("invitation-lobby", {width, size.y - 40.f * s},
+                      ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::PushFont(body_, 21.f * s);
+    ImGui::PushStyleColor(ImGuiCol_Text, kCream);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.f * s);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {12.f * s, 7.f * s});
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {10.f * s, 9.f * s});
+
+    ImGui::TextColored(kIce, "DAYTONA REBORN");
+    heading(TX("Salle d’attente"));
+    if (party_.lobby) {
+        const int course = std::clamp(party_.course, 0, 2);
+        const int length = std::clamp(party_.length, 0, 2);
+        ImGui::PushFont(display_, 31.f * s);
+        ImGui::TextWrapped("%s", TXF("%s · %d tours", courses[course], laps[length][course]).c_str());
+        ImGui::PopFont();
+        ImGui::TextUnformatted(TXF("Pilotes prêts : %d/%d", party_.ready_count, party_.players).c_str());
+        ImGui::PushStyleColor(ImGuiCol_Button, kFieldHover);
+        if (ImGui::Button(party_.ready ? TX("Prêt · Annuler") : TX("Je suis prêt"), {0, 46.f * s}))
+            party_request_ = PartyRequest::ToggleReady;
+        ImGui::SetItemDefaultFocus();
+        ImGui::PopStyleColor();
+        ImGui::Separator();
+        ImGui::TextColored(kIce, "%s", TX("Joueurs dans la salle"));
+        ImGui::BulletText("%s", TX("Hôte"));
+        ImGui::BulletText("%s", TX("Vous"));
+        for (int i = 0; i < party_.players - 2; ++i)
+            ImGui::BulletText("%s", TXF("Autre pilote %d", i + 1).c_str());
+        ImGui::Separator();
+        ImGui::TextUnformatted(TX("Boîte de vitesses"));
+        if (ImGui::RadioButton(TX("Automatique"), !party_manual_)) party_manual_ = false;
+        ImGui::SameLine();
+        if (ImGui::RadioButton(TX("Manuelle"), party_manual_)) party_manual_ = true;
+    } else {
+        ImGui::TextWrapped("%s", party_.status.c_str());
+        if (!error_.empty()) ImGui::TextWrapped("%s", error_.c_str());
+    }
+    if (ImGui::Button(TX("Quitter la partie"))) party_request_ = PartyRequest::Leave;
+
+    ImGui::PopStyleVar(3);
+    ImGui::PopStyleColor();
+    ImGui::PopFont();
+    ImGui::EndChild();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor();
 }
 
 void Launcher::page_network(float u) {
+    heading(TX("Partie en réseau"));
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 760 * u);
+    if (party_.mode == Party::None) {
+        if (ImGui::Button(TX("Héberger une partie"))) party_request_ = PartyRequest::Host;
+        if (!cfg_.relay_url.empty() && ImGui::Button(TX("Créer une course et inviter sur Discord")))
+            party_request_ = PartyRequest::HostAndInvite;
+        ImGui::TextDisabled("%s", TX("Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."));
+        ImGui::Spacing();
+        ImGui::SetNextItemWidth(320 * u);
+        const bool enter = ImGui::InputTextWithHint("##join", "DR-XXXXX-XXXXX", join_buf_, sizeof join_buf_,
+                                                    ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::SameLine();
+        if ((ImGui::Button(TX("Rejoindre")) || enter) && join_buf_[0]) party_request_ = PartyRequest::Join;
+        ImGui::TextDisabled("%s", TX("Collez le code de partie reçu de l'hôte, puis Rejoindre."));
+        ImGui::Spacing();
+        ImGui::SetNextItemWidth(420 * u);
+        if (ImGui::InputTextWithHint(TX("Relais Internet"), "https://...workers.dev", relay_buf_, sizeof relay_buf_)) {
+            cfg_.relay_url = relay_buf_;
+            cfg_.save();
+        }
+        ImGui::TextDisabled("%s", TX("Pour jouer avec des amis hors de chez vous sans régler la box. Tous les joueurs mettent la même adresse."));
+    } else {
+        if (party_.mode == Party::Host && !party_.code.empty()) {
+            ImGui::Text("%s", TX("Code de partie :"));
+            ImGui::SameLine();
+            ImGui::TextColored(ImVec4(1.f, .85f, .3f, 1.f), "%s", party_.code.c_str());
+            ImGui::SameLine();
+            if (ImGui::Button(TX("Copier"))) SDL_SetClipboardText(party_.code.c_str());
+        }
+        if (!party_.invite_url.empty()) {
+            if (ImGui::Button(TX("Copier le lien d’invitation"))) SDL_SetClipboardText(party_.invite_url.c_str());
+            if (party_.can_announce) {
+                ImGui::SameLine();
+                if (ImGui::Button(TX("Inviter sur Discord"))) party_request_ = PartyRequest::InviteDiscord;
+            }
+            if (!party_.invite_status.empty()) ImGui::TextWrapped("%s", party_.invite_status.c_str());
+        }
+        if (party_.failed) ImGui::TextColored(ImVec4(1.f, .45f, .4f, 1.f), "%s", party_.status.c_str());
+        else ImGui::TextWrapped("%s", party_.status.c_str());
+        if (party_.lobby) { // what will be raced: the host's choice, everyone's own gearbox
+            const char *lengths[] = {TX("Normale"), "Grand Prix", "Endurance"};
+            const int shown = std::clamp(party_.mode == Party::Host ? party_course_ : party_.course, 0, 2);
+            const int length = std::clamp(party_.mode == Party::Host ? party_length_ : party_.length, 0, 2);
+            ImGui::Spacing();
+            if (party_.mode == Party::Host) {
+                ImGui::PushID("course");
+                for (int i = 0; i < 3; ++i) {
+                    if (i) ImGui::SameLine();
+                    if (ImGui::RadioButton(courses[i], shown == i)) party_course_ = i;
+                }
+                ImGui::PopID();
+                ImGui::PushID("length");
+                for (int i = 0; i < 3; ++i) {
+                    if (i) ImGui::SameLine();
+                    const std::string label = TXF("%s · %d tours", lengths[i], laps[i][shown]);
+                    if (ImGui::RadioButton(label.c_str(), length == i)) party_length_ = i;
+                }
+                ImGui::PopID();
+            } else
+                ImGui::Text("%s", TXF("Course choisie par l'hôte : %s, %d tours", courses[shown], laps[length][shown]).c_str());
+            ImGui::TextUnformatted(TXF("Pilotes prêts : %d/%d", party_.ready_count, party_.players).c_str());
+            if (ImGui::Checkbox(TX("Je suis prêt"), &party_.ready)) party_request_ = PartyRequest::ToggleReady;
+            ImGui::AlignTextToFramePadding();
+            ImGui::Text("%s", TX("Boîte de vitesses"));
+            ImGui::SameLine();
+            if (ImGui::RadioButton(TX("Automatique"), !party_manual_)) party_manual_ = false;
+            ImGui::SameLine();
+            if (ImGui::RadioButton(TX("Manuelle"), party_manual_)) party_manual_ = true;
+            ImGui::Spacing();
+        }
+        if (party_.mode == Party::Host) {
+            ImGui::BeginDisabled(!party_.can_start);
+            if (ImGui::Button(TX("Lancer la partie"))) party_request_ = PartyRequest::Start;
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+        }
+        if (ImGui::Button(TX("Quitter la partie"))) party_request_ = PartyRequest::Leave;
+        if (!party_.internet.empty() && !(party_.internet_failed && party_.relay_ready)) { // the relay does: no router to set
+            if (party_.internet_failed) ImGui::TextColored(ImVec4(1.f, .75f, .35f, 1.f), "%s", party_.internet.c_str());
+            else ImGui::TextDisabled("%s", party_.internet.c_str());
+        }
+        if (!party_.relay.empty()) {
+            if (party_.relay_failed) ImGui::TextColored(ImVec4(1.f, .75f, .35f, 1.f), "%s", party_.relay.c_str());
+            else ImGui::TextDisabled("%s", party_.relay.c_str());
+        }
+    }
+    ImGui::PopTextWrapPos();
 #ifdef _WIN32
     heading(TX("Joueurs sur ce PC"));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 760 * u);
     ImGui::TextWrapped("%s", TX("Sur l'accueil, choisissez deux ou trois joueurs puis Jouer. Course sur Beginner, de jour. J1 utilise le clavier ou un volant. J2 et J3 ont chacun une manette."));
     ImGui::PopTextWrapPos();
 #endif
-    heading(TX("Jeu en réseau (expérimental, réinitialiser)"));
+    heading(TX("Anneau de bornes (ancien mode, réglages à la main)"));
             if (ImGui::Checkbox(TX("Relier à d'autres bornes"), &cfg_.link)) cfg_.save();
             ImGui::BeginDisabled(!cfg_.link);
             ImGui::SetNextItemWidth(200 * u);

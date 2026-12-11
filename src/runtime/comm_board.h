@@ -36,12 +36,18 @@ public:
     virtual bool write(const uint8_t *buf, int n) = 0;
 };
 
+class NetCabinet;
+
 class CommBoard {
 public:
     // shared: the board's 16 KB shared RAM. frame_offset: where in the
     // received block a frame lands (0x1c0 for most games).
     explicit CommBoard(uint8_t *shared, uint16_t frame_offset = 0x1c0) : shared_(shared), frame_offset_(frame_offset) {}
     void set_transport(LinkTransport *t) { transport_ = t; }
+    // Network play without waiting (runtime/net_cabinet.h): no ring and no
+    // numbering token; the seats are the cabinet numbers, and fresh blocks are
+    // there at every frame.
+    void set_cabinet(NetCabinet *c) { cabinet_ = c; }
     // Hold each cabinet to the master's frame (MAME's -comm_framesync); off
     // by default, as in MAME: cabinets run free and exchange data as it comes.
     void set_framesync(bool on) { framesync_ = on ? 1 : 0; }
@@ -62,12 +68,15 @@ private:
     uint8_t *shared_;
     uint16_t frame_offset_;
     LinkTransport *transport_ = nullptr;
+    NetCabinet *cabinet_ = nullptr;
+    bool fresh_ = false; // set_cabinet: blocks given, the game not told yet
     uint8_t zfg_ = 0, cn_ = 0, fg_ = 0, framesync_ = 0;
     uint8_t linkenable_ = 0, linkalive_ = 0, linkid_ = 0, linkcount_ = 0, zfg_delay_ = 0;
     uint16_t linktimer_ = 0;
     uint8_t buffer0_[0x1000] = {};
     std::vector<uint8_t> rx_; // bytes received toward the next whole frame
     void comm_tick();
+    void cabinet_tick();
     void read_fg();
     int read_frame(int data_size);
     void send_data(uint8_t frame_type, int frame_start, int frame_size, int data_size);

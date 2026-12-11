@@ -48,6 +48,8 @@
 #include "runtime/game_loop.h"
 #include "runtime/msc2_snapshot.h"
 #include "runtime/race_request.h"
+#include "runtime/autopilot.h"
+#include <bit>
 #include "runtime/rom_import.h"
 #include "runtime/snapshot_timing.h"
 #include "../common/input_script.h"
@@ -147,6 +149,8 @@ int main(int argc, char **argv) {
     std::string rom_object_counts_path;
     int link_listen = 0;
     std::optional<rt::StartRaceRequest> solo;
+    std::optional<rt::Autopilot> autopilot; // --autopilot SIGN: drives once the PC solo race has started
+    bool racing = false;
     std::optional<rt::RaceTransmission> transmission;
     std::optional<rt::RaceMode> race_mode;
     bool link_sync = false, native_check = false;
@@ -162,7 +166,8 @@ int main(int argc, char **argv) {
         if ((!std::strcmp(argv[i], "--draw-budget") || !std::strcmp(argv[i], "--pc-solo") ||
              !std::strcmp(argv[i], "--race-status-log") || !std::strcmp(argv[i], "--transmission") ||
              !std::strcmp(argv[i], "--scene-pair") || !std::strcmp(argv[i], "--omit-scenery-cell") ||
-             !std::strcmp(argv[i], "--race-mode") ||
+             !std::strcmp(argv[i], "--race-mode") || !std::strcmp(argv[i], "--game-length") ||
+             !std::strcmp(argv[i], "--autopilot") ||
              !std::strcmp(argv[i], "--rom-object-counts")) && i + 1 == argc) {
             std::fprintf(stderr, "m2run: %s needs a value\n", argv[i]);
             return 2;
@@ -247,6 +252,26 @@ int main(int argc, char **argv) {
                 std::fprintf(stderr, "m2run: --race-mode expects normal or time-attack\n");
                 return 2;
             }
+        }
+        else if (!std::strcmp(argv[i], "--autopilot")) {
+            rt::Autopilot::Tuning tuning;
+            if (std::atoi(argv[i + 1]) > 0) tuning.steer_sign = 1; // default -1 (see autopilot.h)
+            if (const char *t = std::getenv("M2_AUTOPILOT_TUNING")) // gain,lookahead,per-speed,brake angle,brake speed
+            {
+                int facing = 0;
+                std::sscanf(t, "%f,%f,%f,%f,%f,%f,%d", &tuning.steer_gain, &tuning.lookahead, &tuning.lookahead_speed,
+                            &tuning.brake_angle, &tuning.brake_speed, &tuning.gain_speed, &facing);
+                tuning.facing = facing != 0;
+            }
+            autopilot.emplace(tuning);
+        }
+        else if (!std::strcmp(argv[i], "--game-length")) { // the cabinet's GAME MODE, as the app's setting
+            const int length = std::atoi(argv[i + 1]);
+            if (length < 0 || length > 2) {
+                std::fprintf(stderr, "m2run: --game-length expects 0 (normal), 1 (grand prix) or 2 (endurance)\n");
+                return 2;
+            }
+            rt::PcSolo::game_length = unsigned(length);
         }
         else if (!std::strcmp(argv[i], "--pc-solo")) {
             const std::string course = argv[i + 1];
@@ -364,7 +389,43 @@ int main(int argc, char **argv) {
         for (uint64_t f = 0; f < frames; f++) {
             const bool omit_this_tick = omit_cell && f == omit_cell->first;
             if (omit_this_tick) scenery.omit_cell = omit_cell->second;
-            game.run_frame(script.at(game.board().frame()));
+            {
+                rt::Inputs in = script.at(game.board().frame());
+                if (autopilot && racing) {
+                    in = autopilot->drive(game.board());
+                    // M2_AUTOPILOT_HOLD_TIMER=1, test only: the race clock (frames
+                    // left, 0x5010d0) is kept from running out, to reach the finish
+                    // with a driver slower than the clock allows. Writes guest RAM.
+                    static const bool hold_timer = [] { const char *v = std::getenv("M2_AUTOPILOT_HOLD_TIMER"); return v && v[0] == '1'; }();
+                    if (hold_timer && game.board().read_dword(0x5010d0) < 1800) game.board().write_dword(0x5010d0, 1800);
+                    static int last_mode = -1, last_laps = -1;
+                    const int mode = game.board().read_byte(0x5010a0), laps_done = game.board().read_byte(0x5010e0);
+                    if (f % 600 == 0 || mode != last_mode || laps_done != last_laps)
+                        std::printf("autopilot,%" PRIu64 ",mode %d,x %.1f,z %.1f,angle %.2f,bend %.2f,trail %zu%s,laps done %u,speed %.2f\n", f, mode,
+                                    std::bit_cast<float>(game.board().read_dword(0x50519c)),
+                                    std::bit_cast<float>(game.board().read_dword(0x5051a4)), autopilot->last_angle(), autopilot->last_bend(),
+                                    autopilot->trail_size(), autopilot->trail_closed() ? " closed" : "",
+                                    unsigned(game.board().read_byte(0x5010e0)),
+                                    std::hypot(std::bit_cast<float>(game.board().read_dword(0x505228)),
+                                               std::bit_cast<float>(game.board().read_dword(0x505230))));
+                    static std::FILE *trace = [] { // M2_AUTOPILOT_TRACE=FILE.csv: every frame
+                        const char *p = std::getenv("M2_AUTOPILOT_TRACE");
+                        std::FILE *t = p && *p ? std::fopen(p, "w") : nullptr;
+                        if (t) std::fputs("frame,x,z,speed,angle,bend,steer,accel,brake,laps\n", t);
+                        return t;
+                    }();
+                    if (trace)
+                        std::fprintf(trace, "%" PRIu64 ",%.2f,%.2f,%.3f,%.3f,%.3f,%u,%u,%u,%d\n", f,
+                                     std::bit_cast<float>(game.board().read_dword(0x50519c)),
+                                     std::bit_cast<float>(game.board().read_dword(0x5051a4)),
+                                     std::hypot(std::bit_cast<float>(game.board().read_dword(0x505228)),
+                                                std::bit_cast<float>(game.board().read_dword(0x505230))),
+                                     autopilot->last_angle(), autopilot->last_bend(), in.steer, in.accel, in.brake, laps_done);
+                    last_mode = mode;
+                    last_laps = laps_done;
+                }
+                game.run_frame(in);
+            }
             // Diagnostic (divergence search): M2_RAM_HASH=FILE.csv writes, per
             // frame from M2_RAM_HASH_FROM, an FNV-1a hash of each 4 KB of work
             // RAM (0x500000..0x5fffff) and of each 4 KB of 0x200000..0x21ffff.
@@ -399,6 +460,21 @@ int main(int argc, char **argv) {
                     const char *v = std::getenv("M2_RAM_DUMP_AT");
                     return v ? std::strtoull(v, nullptr, 10) : ~0ull;
                 }();
+                // M2_RAM_TRACE=FILE, every M2_RAM_TRACE_EVERY frames (default 4):
+                // the frame number then work RAM 0x500000..0x50ffff, appended.
+                static std::FILE *ram_trace = [] {
+                    const char *p = std::getenv("M2_RAM_TRACE");
+                    return p && *p ? std::fopen(p, "wb") : nullptr;
+                }();
+                static const uint64_t ram_trace_every = [] {
+                    const char *v = std::getenv("M2_RAM_TRACE_EVERY");
+                    return v ? std::max<uint64_t>(1, std::strtoull(v, nullptr, 10)) : 4ull;
+                }();
+                if (ram_trace && f % ram_trace_every == 0) {
+                    const uint32_t frame = uint32_t(f);
+                    std::fwrite(&frame, 4, 1, ram_trace);
+                    for (uint32_t a = 0x500000u; a < 0x510000u; ++a) std::fputc(game.board().read_byte(a), ram_trace);
+                }
                 if (ram_dump && *ram_dump && f == ram_dump_at) {
                     if (std::FILE *d = std::fopen(ram_dump, "wb")) {
                         for (uint32_t a = 0x500000u; a < 0x600000u; ++a) std::fputc(game.board().read_byte(a), d);
@@ -449,8 +525,10 @@ int main(int argc, char **argv) {
                     if (race_log.is_open()) log_race("end");
                 });
                 if (status == rt::RaceStatus::Racing) {
-                    std::printf("m2run: PC solo race started at frame %" PRIu64 "\n", game.frames());
+                    std::printf("m2run: PC solo race started at frame %" PRIu64 " (game mode %u, %u laps)\n", game.frames(),
+                                unsigned(game.board().read_byte(0x5fe5e0)), unsigned(game.board().read_byte(0x5010ec)));
                     solo.reset();
+                    racing = true;
                 }
             }
             for (uint8_t c : std::exchange(game.board().io().drive_commands, {})) ++drive_commands, ++drive_kinds[c >> 4];

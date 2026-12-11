@@ -93,10 +93,17 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
     text(body_, 15, left+43*scale, top-7*scale, ice, TX("M O D E L   2    /    É D I T I O N   P C"));
     text(display_, 94, left-4*scale, top+24*scale, cream, "DAYTONA");
     text(body_, 26, left, top+123*scale, mint, "A R C A D E   N A T I V E");
-    text(body_, 18, left, top+184*scale, cream, local_seat ? (local_seat == 1 ? TX("Joueur 1") : local_seat == 2 ? TX("Joueur 2") : TX("Joueur 3")) : loading ? TX("Préparation de la course...") : players_ > 1 ? TX("Multijoueur local") : TX("Course solo"));
+    text(body_, 18, left, top+184*scale, cream, local_seat ? (local_seat == 1 ? TX("Joueur 1") : local_seat == 2 ? TX("Joueur 2") : TX("Joueur 3")) : loading ? (loading_line_.empty() ? TX("Préparation de la course...") : loading_line_.c_str()) : players_ > 1 ? TX("Multijoueur local") : TX("Course solo"));
     const char *tracks[] = {"Three Seven Speedway", "Dinosaur Canyon", "Seaside Street Galaxy"};
     const unsigned course = unsigned(course_);
-    text(display_, 24, left, top+211*scale, ice, tracks[players_ > 1 ? 0 : course]);
+    const unsigned shown = players_ > 1 ? 0 : course;
+    text(display_, 24, left, top+211*scale, ice, tracks[shown]);
+    // The race length (the cabinet's GAME MODE): laps per course, from the
+    // guest's table (Beginner, Advanced, Expert).
+    static constexpr int laps[3][3] = {{8, 4, 2}, {20, 10, 5}, {80, 40, 20}};
+    const int length = std::clamp(game_length_, 0, 2);
+    const char *formulas[] = {TX("Normale"), "Grand Prix", "Endurance"};
+    const std::string race_length = TXF("%s · %d tours", formulas[length], laps[length][shown]);
 
     const Screen screen = loading ? Screen::Loading : has_race ? Screen::Paused : Screen::Ready;
     const bool focus_primary = screen != screen_;
@@ -117,12 +124,20 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         if (button(TX("Reprendre"),left,row,panel_width,63*scale,true)) action = Resume;
         if (button((local_players == 3 ? TX("Quitter") : TX("Quitter la course à deux")),left,row+76*scale,panel_width,42*scale,false)) action = Quit;
     } else {
-        ImGui::BeginDisabled(players_ > 1);
         text(body_, 15, left, top+247*scale, subdued,
-             has_race ? TX("Mode de la prochaine course") : TX("Mode de jeu"));
-        if (button(TX("Course normale"),left,top+270*scale,174*scale,38*scale,
-                   players_ > 1 || mode_==rt::RaceMode::Normal,16.f))
+             has_race ? TX("Mode de la prochaine course") : TX("Mode de jeu (cliquer à nouveau : durée)"));
+        // The race button shows its length; pressed again, the next length.
+        // Enabled in local multiplayer too: every player gets the same laps.
+        const std::string race_label = race_length + "##race-length";
+        if (button(race_label.c_str(),left,top+270*scale,174*scale,38*scale,
+                   players_ > 1 || mode_==rt::RaceMode::Normal,16.f)) {
+            if (players_ > 1 || mode_ == rt::RaceMode::Normal) {
+                game_length_ = (length + 1) % 3;
+                length_changed_ = true;
+            }
             mode_ = rt::RaceMode::Normal;
+        }
+        ImGui::BeginDisabled(players_ > 1);
         if (button(TX("Time Attack"),left+189*scale,top+270*scale,174*scale,38*scale,
                    players_ == 1 && mode_==rt::RaceMode::TimeAttack,16.f))
             mode_ = rt::RaceMode::TimeAttack;
@@ -301,7 +316,16 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         draw->AddCircle({a.x + d / 2, a.y + d / 2}, d / 2, color({0.72f,0.85f,0.91f,0.45f}), 0, 1.5f * scale);
     }
     draw->AddLine(px(left,bottom), px(w-left,bottom), color({0.72f,0.85f,0.91f,0.38f}), scale);
-    text(body_, 13, left, bottom+12*scale, subdued, (local_seat ? local_players : players_) == 3 ? TX("TROIS JOUEURS") : (local_seat || players_ == 2) ? TX("DEUX JOUEURS   /   DEUX ÉCRANS") : TX("SOLO   /   JEU LIBRE"));
+    const char *players_label = (local_seat ? local_players : players_) == 3 ? TX("TROIS JOUEURS") : (local_seat || players_ == 2) ? TX("DEUX JOUEURS   /   DEUX ÉCRANS") : TX("SOLO   /   JEU LIBRE");
+    text(body_, 13, left, bottom+12*scale, subdued, players_label);
+#ifdef M2_GAME_VERSION
+    {   // la version du jeu, apres le mode (demande de Mel, 07/12)
+        ImGui::PushFont(body_, 13*scale);
+        const float players_w = ImGui::CalcTextSize(players_label).x;
+        ImGui::PopFont();
+        text(body_, 13, left + players_w, bottom+12*scale, subdued, "   /   VERSION " M2_GAME_VERSION);
+    }
+#endif
     const auto ratio = ImGui::GetIO().DisplayFramebufferScale;
     std::string mode=hdr10_status_text(hdr_,hdr_requested_,hdr_reason_);
     if(vibrance::active()) mode+="   /   RTX Dynamic Vibrance "+std::to_string(vibrance::intensity)+" %";

@@ -157,6 +157,7 @@ public:
     // Link play: the communication board on a host transport (CommBoard;
     // nullptr: no link, the registers stay plain). Set before the game runs.
     void set_link(LinkTransport *transport, bool framesync = false);
+    void set_cabinet(NetCabinet *cabinet); // network play without waiting (runtime/net_cabinet.h)
     const CommBoard *comm_board() const { return comm_board_.get(); }
 #ifdef M2_DC_SPIN_SKIP
     uint64_t spin_skipped() const { return spin_skipped_; } // instructions skipped in the frame wait (read_byte)

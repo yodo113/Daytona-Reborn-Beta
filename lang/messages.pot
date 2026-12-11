@@ -1181,3 +1181,207 @@ msgstr ""
 
 msgid "TROIS JOUEURS"
 msgstr ""
+
+msgid "Partie en réseau"
+msgstr ""
+
+msgid "Héberger une partie"
+msgstr ""
+
+msgid "Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."
+msgstr ""
+
+msgid "Rejoindre"
+msgstr ""
+
+msgid "Collez le code de partie reçu de l'hôte, puis Rejoindre."
+msgstr ""
+
+msgid "Code de partie :"
+msgstr ""
+
+msgid "Copier"
+msgstr ""
+
+msgid "Lancer la partie"
+msgstr ""
+
+msgid "Quitter la partie"
+msgstr ""
+
+msgid "Les joueurs sur un autre réseau ont besoin que ce port soit ouvert sur votre box."
+msgstr ""
+
+msgid "Anneau de bornes (ancien mode, réglages à la main)"
+msgstr ""
+
+msgid "Connexion à l'hôte..."
+msgstr ""
+
+msgid "En attente de joueurs : %d/%d"
+msgstr ""
+
+msgid "Dans la partie : %d joueurs. L'hôte lance la course."
+msgstr ""
+
+msgid "Relié : borne %d sur %d"
+msgstr ""
+
+msgid "Borne %d sur %d : liaison en cours..."
+msgstr ""
+
+msgid "Versions du jeu différentes : l'hôte a la %s, vous la %s."
+msgstr ""
+
+msgid "Port déjà utilisé : impossible d'héberger."
+msgstr ""
+
+msgid "Code de partie illisible."
+msgstr ""
+
+msgid "Adresse de l'hôte introuvable."
+msgstr ""
+
+msgid "L'hôte ne répond pas."
+msgstr ""
+
+msgid "Versions du jeu différentes."
+msgstr ""
+
+msgid "La partie est complète (8 bornes)."
+msgstr ""
+
+msgid "La course a déjà commencé."
+msgstr ""
+
+msgid "Version de liaison incompatible : mettez le jeu à jour."
+msgstr ""
+
+msgid "Un joueur a quitté la partie."
+msgstr ""
+
+msgid "L'hôte a quitté la partie."
+msgstr ""
+
+msgid "Un joueur ne suit plus (réseau trop lent)."
+msgstr ""
+
+msgid "Internet : ouverture du port sur la box..."
+msgstr ""
+
+msgid "Internet : port %d ouvert sur la box (adresse publique %s). Le code marche aussi hors de chez vous."
+msgstr ""
+
+msgid "Internet : la box n'a pas répondu (UPnP désactivé ?). Pour des joueurs hors de chez vous, ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr ""
+
+msgid "Internet : la box a refusé d'ouvrir le port. Ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr ""
+
+msgid "Internet : la box n'a pas d'adresse publique (partagée par l'opérateur). Seuls les joueurs de votre réseau peuvent rejoindre."
+msgstr ""
+
+msgid "Relais Internet"
+msgstr ""
+
+msgid "Pour jouer avec des amis hors de chez vous sans régler la box. Tous les joueurs mettent la même adresse."
+msgstr ""
+
+msgid "Relais Internet : connexion..."
+msgstr ""
+
+msgid "Relais Internet : prêt. Les joueurs hors de chez vous passent par lui si besoin."
+msgstr ""
+
+msgid "Partie rejointe par le relais Internet."
+msgstr ""
+
+msgid "Relais Internet : en attente de la box..."
+msgstr ""
+
+msgid "Passage par le relais Internet..."
+msgstr ""
+
+msgid "Relais Internet injoignable."
+msgstr ""
+
+msgid "Le relais Internet a refusé la connexion."
+msgstr ""
+
+msgid "Adresse du relais Internet illisible."
+msgstr ""
+
+msgid "Relais Internet : impossible d'ouvrir le pont local."
+msgstr ""
+
+msgid "Le relais ne trouve pas cette partie (l'hôte n'y est pas)."
+msgstr ""
+
+msgid "Partie pleine sur le relais."
+msgstr ""
+
+msgid "Ce code de partie est déjà utilisé sur le relais."
+msgstr ""
+
+msgid "Liaison avec le relais Internet perdue."
+msgstr ""
+
+msgid "Relais Internet non disponible sur ce système."
+msgstr ""
+
+msgid "Course choisie par l'hôte : %s, %d tours"
+msgstr ""
+
+msgid "Course terminée. En attente des autres joueurs : %d/%d"
+msgstr ""
+
+msgid "Connexion aux autres joueurs..."
+msgstr ""
+
+msgid "Sur la ligne de départ : %d joueurs sur %d"
+msgstr ""
+
+msgid "Pilotes prêts : %d/%d"
+msgstr ""
+
+msgid "Je suis prêt"
+msgstr ""
+
+msgid "Copier le lien d’invitation"
+msgstr ""
+
+msgid "Inviter sur Discord"
+msgstr ""
+
+msgid "Envoi impossible. Réessayez ou copiez le lien."
+msgstr ""
+
+msgid "Envoi sur Discord…"
+msgstr ""
+
+msgid "Invitation publiée sur Discord."
+msgstr ""
+
+msgid "Créer une course et inviter sur Discord"
+msgstr ""
+
+msgid "Annonce Discord indisponible. Partagez le code ou le lien."
+msgstr ""
+
+msgid "Salle d’attente"
+msgstr ""
+
+msgid "Prêt · Annuler"
+msgstr ""
+
+msgid "Joueurs dans la salle"
+msgstr ""
+
+msgid "Hôte"
+msgstr ""
+
+msgid "Vous"
+msgstr ""
+
+msgid "Autre pilote %d"
+msgstr ""

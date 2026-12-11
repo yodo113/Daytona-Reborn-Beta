@@ -95,7 +95,7 @@ public:
     }
     // External 3D with widescreen and the HUD at the edges: how far the
     // condition panel's overlay polygons move (0 = not at all), and which.
-    int gpu_hud_shift() const { return external_3d_ && hud_on_ && hud_edges_ ? margin_ : 0; }
+    int gpu_hud_shift() const { return external_3d_ && hud_on_ ? condition_offset().x : 0; }
     // Desktop hardware renderer, as of the last screen_update: tile RAM words
     // kGpuTileFirst.. (line scroll tables, scroll registers, window masks) and
     // the tilemaps' pens; the widescreen margin and how to fill it; whether the
@@ -349,11 +349,14 @@ private:
     bool hud_edges_ = false;
     bool hud_on_ = false;                      // the rasterizer is moving the HUD overlay polygons
     void set_raster_hud_moves();
+    HudPoint condition_offset() const; // the condition panel's one move (tiles, cars, backing)
+    static int hud_region(int x, int y); // layout item, Count = condition panel, -1 = none
     // Scratch for copy_front_hud_to_edges (kept to avoid per-frame allocation).
     std::vector<uint8_t> hud_mask_, hud_tmp_;
     std::vector<int32_t> hud_label_;
     std::vector<HudPoint> hud_move_;
     std::vector<std::array<int, 4>> hud_box_;
+    std::vector<uint8_t> hud_in_items_; // per blob: every pixel inside a HUD rectangle
     std::vector<uint32_t> hud_stack_;
     void copy_front_hud_to_edges(std::vector<uint32_t> &out); // width() wide
     bool write_tracking_ = false, tile_memory_touched_ = false, character_memory_touched_ = false;

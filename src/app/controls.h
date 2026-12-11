@@ -147,8 +147,12 @@ class BindingCapture {
 public:
     enum Kind { Key, Pad, Joy };
     void start(int action, Kind kind, const Devices &devices, SDL_JoystickID only = 0);
-    void cancel() { action_ = -1, tracking_ = false; }
+    void cancel() { action_ = -1, tracking_ = false, held_ = 0; }
     bool active() const { return action_ >= 0; }
+    // After a button capture, until that button is let go: the press is the
+    // binding's, never Back (a PS4's Circle is the gamepad's East and also a
+    // joystick button: two events for one press, the second after the capture).
+    bool holding() const { return held_ != 0; }
     bool capturing(int action, Kind kind) const { return action_ == action && kind_ == kind; }
     bool tracking() const { return tracking_; } // an axis is being moved
     // Returns true if the event was used. `changed` is set when a binding was made.
@@ -156,6 +160,7 @@ public:
 
 private:
     int action_ = -1;
+    SDL_JoystickID held_ = 0; // the device whose button just made a binding, until it is let go
     Kind kind_ = Key;
     SDL_JoystickID only_ = 0;
     std::vector<std::pair<std::pair<SDL_JoystickID, int>, int>> rest_; // every axis's value at the start
