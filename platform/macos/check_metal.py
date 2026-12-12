@@ -33,7 +33,17 @@ def sources(header):
         yield name, code
 
 
+def check_targets(path):
+    # Revisit the MacFamily1 opt-in before adding any sRGB render targets.
+    token = r"\bSDL_GPU_(?:TEXTUREFORMAT_\w*SRGB\w*|SWAPCHAINCOMPOSITION_SDR_LINEAR)\b"
+    if re.search(token, path.read_text(encoding="utf-8")):
+        raise ValueError(f"Review MacFamily1 sRGB compatibility in {path.name}")
+
+
 def main():
+    for path in (ROOT / "src/app").rglob("*"):
+        if path.suffix in {".cpp", ".h", ".hpp", ".inl", ".mm"}:
+            check_targets(path)
     shaders = dict(sources(HEADER.read_text(encoding="utf-8")))
     print(f"Checked entry points and resource slots for {len(shaders)} Metal shaders.")
     if platform.system() != "Darwin":

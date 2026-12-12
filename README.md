@@ -82,8 +82,9 @@ Gameplay and the rendered image still need a playtest.
 On Windows, Nightona now releases its glow resources before shutting down
 the graphics device to avoid an intermittent crash on exit.
 
-The Mac kit selects Metal. Its launcher offers the original raster and 2x to
-4x supersampling. Nightona, the custom billboard, native D3D12 resolutions
+The Mac kit selects Metal. It requests support for Mac family 1 GPUs because
+the renderer and ImGui use non-sRGB targets. The launcher offers the original
+raster and 2x to 4x supersampling. Nightona, the custom billboard, native D3D12 resolutions
 and the Windows colour and HDR10 controls remain specific to Direct3D 12.
 
 Setup scripts install the toolchain (C++20 compiler, CMake, Ninja, Python 3, Git;

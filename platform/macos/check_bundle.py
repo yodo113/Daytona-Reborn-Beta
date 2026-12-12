@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from check_metal import check_targets
 from prepare import APP, ROOT, run, stage, toolchain, verify
 
 # These symbols only satisfy the linker. Abort on any actual execution.
@@ -46,6 +47,7 @@ def main():
             path.parent.mkdir(parents=True)
             path.write_text(source)
         toolchain(build)
+        check_targets(ROOT / "extern/imgui/backends/imgui_impl_sdlgpu3.cpp")
         run("cmake", "--build", build, "--target", "m2import", "m2recomp", "m2tgprecomp",
             "m2sndrecomp", "daytona", "--parallel", "4")
         invalid = build / "invalid.zip"

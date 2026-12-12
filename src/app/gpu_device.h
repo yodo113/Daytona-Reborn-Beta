@@ -9,6 +9,11 @@ inline SDL_GPUDevice *create_gpu_device() {
     // Same shaders on every platform; no shader clip distances, indirect
     // draws or anisotropic samplers are used by the game or ImGui.
     const bool configured =
+#if defined(SDL_PLATFORM_MACOS) && !defined(M2_MOBILE)
+        // SDL permits older Macs when neither the renderer nor ImGui writes
+        // sRGB textures. We use linear UNORM targets and the SDR swapchain.
+        SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_METAL_ALLOW_MACFAMILY1_BOOLEAN, true) &&
+#endif
         SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true) &&
         SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN, true) &&
         SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true) &&
