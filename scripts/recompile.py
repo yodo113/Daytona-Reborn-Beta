@@ -63,6 +63,8 @@ def main():
     ap.add_argument("--fast_inaccuracy", action="store_true",
                     help="recompiler speed options (i960 block bookkeeping and direct chunk chaining, TGP block counting): faster (PS Vita), "
                          "not interrupt-exact against MAME")
+    ap.add_argument("--game-only", action="store_true",
+                    help="Build just the game after generation, with at most four parallel jobs")
     args = ap.parse_args()
     build = os.path.join(ROOT, args.build_dir)
     cache = os.path.join(build, "rom_cache", args.set)
@@ -104,7 +106,10 @@ def main():
          os.path.join(snd, "snd_gen.cpp")])
 
     run(["cmake", "-S", ".", "-B", build])  # picks up the generated sources
-    run(build_cmd + ["--parallel"])  # the game (daytona, m2run) and the check tools
+    if args.game_only:
+        run(build_cmd + ["--target", "daytona", "--parallel", "4"])
+    else:
+        run(build_cmd + ["--parallel"])  # the game (daytona, m2run) and the check tools
 
 
 if __name__ == "__main__":

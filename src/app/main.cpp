@@ -104,6 +104,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -489,9 +490,41 @@ int main(int argc, char **argv) {
     pc_home &= !autostart;
     if (pc_home && app::Config::profile.empty()) app::Config::profile = "pc-solo";
 #endif
+#if defined(__APPLE__) && !defined(M2_MOBILE)
+    // SDL resolves the bundle's Resources directory even after a Finder move.
+    // Only a privately prepared Mac app contains this marker.
+    const char *base_path = SDL_GetBasePath();
+    const std::filesystem::path resources(base_path ? base_path : "");
+    const bool mac_kit = !resources.empty() && std::filesystem::is_regular_file(resources / "mac-beta.txt");
+    if (mac_kit && app::Config::profile == "pc-solo") app::Config::profile = "mac-beta";
+    if (argc == 2 && !std::strcmp(argv[1], "--check-mac-bundle")) {
+        if (!mac_kit || !pc_home) return 1;
+        for (const char *file : {"lang/en.po", "hud-preview.bmp", "rua-96.bin", "rua.icns"})
+            if (!std::filesystem::is_regular_file(resources / file)) return 1;
+        return 0;
+    }
+    if (mac_kit) {
+        const auto log = app::Config::pref_dir() + "daytona.log";
+        std::ofstream(log, std::ios::trunc).close();
+        if (std::freopen(log.c_str(), "a", stderr)) std::setvbuf(stderr, nullptr, _IONBF, 0);
+        if (std::freopen(log.c_str(), "a", stdout)) std::setvbuf(stdout, nullptr, _IONBF, 0);
+    }
+#endif
     open_log();
     app::Config cfg;
     cfg.load();
+#if defined(__APPLE__) && !defined(M2_MOBILE)
+    if (mac_kit) {
+        cfg.gpu = "metal";
+        if (cfg.first_run) cfg.renderer = "hardware";
+        for (const char *name : {"daytona.zip", "daytona.7z"}) {
+            if (std::filesystem::is_regular_file(resources / name)) {
+                cfg.rom_path = (resources / name).string();
+                break;
+            }
+        }
+    }
+#endif
 #ifdef _WIN32
     // Sandbox advertises the host GPU, then Direct3D 12 hangs (0x887A0006)
     // before the menu. The software path reaches it. Chosen before the device
@@ -1161,6 +1194,10 @@ int main(int argc, char **argv) {
     SDL_GPUTexture *shown = screen; // the last frame's texture, and its scale
     int shown_scale = 1;
 
+#if defined(__APPLE__) && !defined(M2_MOBILE)
+    if (mac_kit) std::printf("Mac beta: 3D renderer %s\n",
+        cfg.uses_hardware_renderer() && gpu.ok() ? "hardware" : "software");
+#endif
     app::Launcher launcher(cfg, window);
 #ifndef M2_MOBILE
     if (pc_home) launcher.set_fonts(home_menu.display_font(), home_menu.body_font()); // the settings in the home's type
