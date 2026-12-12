@@ -2199,7 +2199,7 @@ void Geo::rotate_pose_frame() {
 	}
 	// Keep the finished pair (n-1, n) as the older one before it rotates.
 	if (background_motion_ && previous_stamp_ && current_stamp_) {
-		auto &older = older_pair_.emplace();
+		auto &older = older_pair_.emplace(PosePair{});
 		older.previous_scene = std::move(previous_scene_);
 		older.current_scene = std::move(spare_current);
 		older.current_scene.assign(current_scene_.begin(), current_scene_.end());
