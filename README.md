@@ -74,7 +74,13 @@ Windows (Clang and MSVC), macOS (Apple Silicon and Intel) and Linux
 (GCC and Clang), without a ROM set. The Mac checks verify the native executable,
 the locally signed bundle after a move and the embedded Metal shader bindings.
 When Xcode provides the Metal compiler, they also compile the six base shaders.
-These checks use inert entry points. Gameplay and graphics still need a playtest.
+The moved app also tries to create the race pipelines on a Metal device. A host
+without a Metal device reports a skip. These checks use inert entry points.
+Gameplay and the rendered image still need a playtest.
+
+The Mac kit selects Metal. Its launcher offers the original raster and 2x to
+4x supersampling. Nightona, the custom billboard, native D3D12 resolutions
+and the Windows colour and HDR10 controls remain specific to Direct3D 12.
 
 Setup scripts install the toolchain (C++20 compiler, CMake, Ninja, Python 3, Git;
 Visual Studio 2022 Build Tools on Windows, Homebrew packages on macOS, your

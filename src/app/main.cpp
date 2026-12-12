@@ -497,6 +497,31 @@ int main(int argc, char **argv) {
     const std::filesystem::path resources(base_path ? base_path : "");
     const bool mac_kit = !resources.empty() && std::filesystem::is_regular_file(resources / "mac-beta.txt");
     if (mac_kit && app::Config::profile == "pc-solo") app::Config::profile = "mac-beta";
+    // Exercise the same pipelines used in a race before opening a ROM or a
+    // player profile. Some CI VMs have no Metal device, report that separately.
+    if (argc == 2 && !std::strcmp(argv[1], "--check-mac-metal")) {
+        if (!mac_kit || !pc_home) return 1;
+        SDL_SetHint(SDL_HINT_GPU_DRIVER, "metal");
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            std::fprintf(stderr, "SDL video unavailable: %s\n", SDL_GetError());
+            return 1;
+        }
+        SDL_GPUDevice *device = app::create_gpu_device();
+        if (!device) {
+            std::fprintf(stderr, "Metal device creation failed: %s\n", SDL_GetError());
+            SDL_Quit();
+            return 1;
+        }
+        app::GpuRenderer probe;
+        const char *driver = SDL_GetGPUDeviceDriver(device);
+        const bool ok = driver && std::strcmp(driver, "metal") == 0 &&
+                        probe.init(device, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM);
+        if (!ok) std::fprintf(stderr, "Metal pipeline setup failed: %s\n", probe.error().c_str());
+        probe.shutdown();
+        SDL_DestroyGPUDevice(device);
+        SDL_Quit();
+        return ok ? 0 : 1;
+    }
     if (argc == 2 && !std::strcmp(argv[1], "--check-mac-bundle")) {
         if (!mac_kit || !pc_home) return 1;
         for (const char *file : {"lang/en.po", "hud-preview.bmp", "rua-96.bin", "rua.icns"})
@@ -515,6 +540,7 @@ int main(int argc, char **argv) {
     cfg.load();
 #if defined(__APPLE__) && !defined(M2_MOBILE)
     if (mac_kit) {
+        cfg.mac_bundle = true;
         cfg.gpu = "metal";
         if (cfg.first_run) cfg.renderer = "hardware";
         for (const char *name : {"daytona.zip", "daytona.7z"}) {

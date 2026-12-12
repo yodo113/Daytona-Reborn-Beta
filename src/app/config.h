@@ -21,6 +21,9 @@ struct Config {
     std::string renderer = "software"; // the 3D: software (CPU, exact) or hardware (SDL_GPU)
     // Windows Sandbox, this process only. save() does not write it.
     bool session_software = false;
+#if defined(__APPLE__) && !defined(M2_MOBILE)
+    bool mac_bundle = false; // The local Mac kit selects Metal on every launch.
+#endif
     bool uses_hardware_renderer() const {
         return draws_hardware_renderer(session_software, renderer == "hardware");
     }

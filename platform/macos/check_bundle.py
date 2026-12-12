@@ -1,4 +1,5 @@
 """Link and check a Mac app with inert test entry points. No ROM or gameplay."""
+import ctypes
 import platform
 import subprocess
 import tempfile
@@ -61,7 +62,16 @@ def main():
         moved.mkdir()
         moved_app = app.rename(moved / APP)
         run("/usr/bin/codesign", "--verify", "--strict", moved_app)
-        run(moved_app / "Contents/MacOS/daytona", "--check-mac-bundle")
+        moved_binary = moved_app / "Contents/MacOS/daytona"
+        run(moved_binary, "--check-mac-bundle")
+        # SDL can report an MSL backend even on a VM with no Metal device.
+        metal = ctypes.CDLL("/System/Library/Frameworks/Metal.framework/Metal")
+        metal.MTLCreateSystemDefaultDevice.restype = ctypes.c_void_p
+        if not metal.MTLCreateSystemDefaultDevice():
+            print("::warning::No Metal device. Skipped runtime pipeline creation.")
+        else:
+            subprocess.run([moved_binary, "--check-mac-metal"], check=True, timeout=90)
+            print("Created the hardware renderer pipelines on a Metal device.")
         print("Mac test: linked, packaged, signed and resolved resources after a move. No game data.")
 
 

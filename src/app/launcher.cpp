@@ -155,7 +155,10 @@ const char *page_name(Launcher::Page p) {
 }
 
 bool page_shown(int p) {
-#ifdef M2_MOBILE
+#if defined(__APPLE__) && !defined(M2_MOBILE)
+    // The day/night restart and the night shaders currently require D3D12.
+    return p != Launcher::PageNight;
+#elif defined(M2_MOBILE)
     return p != Launcher::PageWheels;
 #else
     (void)p;
@@ -613,6 +616,7 @@ void Launcher::page_game(bool game_running, bool from_home, float u) {
                 }
                 ImGui::TreePop();
             }
+#if !defined(__APPLE__) || defined(M2_MOBILE)
     heading(i18n::current() == "fr" ? "Panneau de Beginner" : "Beginner billboard");
     {
             const bool fr = i18n::current() == "fr";
@@ -631,6 +635,7 @@ void Launcher::page_game(bool game_running, bool from_home, float u) {
             if (rua::save_failed)
                 ImGui::TextUnformatted(fr ? "Impossible d'enregistrer ce choix." : "Could not save this preference.");
     }
+#endif
     heading(TX("Durée de course"));
     {
             const char *lengths[] = {TX("Normale (8, 4 et 2 tours)"), TX("Grand Prix (20, 10 et 5 tours)"),
@@ -687,15 +692,22 @@ void Launcher::page_display(float u) {
             // the HUD editor (Codex's, validated): drag the counters on the race picture
             draw_hud_editor(cfg_, i18n::current() == "fr", hud_selected_, hud_grab_, hud_preview_);
     heading(TX("Affichage"));
-            const char *apis[] = {TX("Automatique"), "Vulkan", "Direct3D 12", "Metal"};
-            static const char *api_ids[] = {"", "vulkan", "direct3d12", "metal"};
-            int api = 0;
-            for (int i = 0; i < 4; i++)
-                if (cfg_.gpu == api_ids[i]) api = i;
-            ImGui::SetNextItemWidth(200 * u);
-            if (ImGui::Combo(TX("API graphique (redémarrer le jeu)"), &api, apis, 4)) {
-                cfg_.gpu = api_ids[api];
-                cfg_.save();
+#if defined(__APPLE__) && !defined(M2_MOBILE)
+            if (cfg_.mac_bundle) {
+                ImGui::TextDisabled("Metal");
+            } else
+#endif
+            {
+                const char *apis[] = {TX("Automatique"), "Vulkan", "Direct3D 12", "Metal"};
+                static const char *api_ids[] = {"", "vulkan", "direct3d12", "metal"};
+                int api = 0;
+                for (int i = 0; i < 4; i++)
+                    if (cfg_.gpu == api_ids[i]) api = i;
+                ImGui::SetNextItemWidth(200 * u);
+                if (ImGui::Combo(TX("API graphique (redémarrer le jeu)"), &api, apis, 4)) {
+                    cfg_.gpu = api_ids[api];
+                    cfg_.save();
+                }
             }
             const char *renderers[] = {TX("Logiciel (exact)"), TX("Matériel (expérimental)")};
             int rd = cfg_.renderer == "hardware" ? 1 : 0;
@@ -771,6 +783,18 @@ void Launcher::page_display(float u) {
             }
             ImGui::TextDisabled(TX("Double tampon : chaque image est dessinée, comme dans le jeu. Simple tampon : une sur deux ;\n"
                                 "une image sur trois : une sur trois. Plus rapide ; le jeu lui-même n'est pas ralenti."));
+#if defined(__APPLE__) && !defined(M2_MOBILE)
+            // Metal scales the arcade raster. Native modes require DXIL.
+            const char *scales[] = {TX("Désactivé"), "2x", "3x", "4x"};
+            int ss = cfg_.uses_native_resolution() ? 0 : std::clamp(cfg_.supersampling, 1, 4) - 1;
+            ImGui::BeginDisabled(cfg_.renderer != "hardware");
+            ImGui::SetNextItemWidth(200 * u);
+            if (ImGui::Combo(TX("Résolution du rendu"), &ss, scales, IM_ARRAYSIZE(scales))) {
+                cfg_.supersampling = ss + 1;
+                cfg_.save();
+            }
+            ImGui::EndDisabled();
+#else
             const char *supersampling[] = {TX("Natif 2x"), TX("Désactivé"), "2x", "3x", "4x", TX("Natif direct")};
             ImGui::BeginDisabled(cfg_.renderer != "hardware");
             ImGui::SetNextItemWidth(200 * u);
@@ -782,6 +806,7 @@ void Launcher::page_display(float u) {
             ImGui::EndDisabled();
             ImGui::TextDisabled(TX("Les modes natifs suivent la fenêtre sous Direct3D 12.\n"
                                 "2x à 4x agrandissent la résolution d'origine."));
+#endif
 }
 
 void Launcher::page_enhancements(float u) {
@@ -833,6 +858,7 @@ void Launcher::page_enhancements(float u) {
             ImGui::TextDisabled(TX("Images intermédiaires entre celles du jeu. Demande le rendu Matériel et le double\n"
                                 "tampon.\n"
                                 "Pris en compte au prochain lancement du jeu."));
+#if !defined(__APPLE__) || defined(M2_MOBILE)
             ImGui::SetNextItemWidth(200 * u);
             int crt = cfg_.display_gamma >= 2.0f ? int(cfg_.display_gamma * 10.0f + 0.5f) : 20;
             const std::string crt_label = crt <= 20 ? TX("PC (sRGB)") : TXF("Borne %d,%d", crt / 10, crt % 10);
@@ -876,6 +902,7 @@ void Launcher::page_enhancements(float u) {
                                  "%d %%", ImGuiSliderFlags_AlwaysClamp)) cfg_.save();
             ImGui::TextDisabled("%s", TX("En direct. 0 % retrouve les noirs d’origine. Maintenez F8 pour comparer en jeu."));
             ImGui::EndDisabled();
+#endif
             const int scenery_width = 496 + 2 * rt::GameLoop::wide_margin(cfg_.arcade_43() ? 0.0 : cfg_.aspect_ratio());
             const uint32_t automatic_budget = rt::automatic_scenery_budget(scenery_width, cfg_.draw_distance);
             int budget_mode = cfg_.draw_budget ? 1 : 0;
