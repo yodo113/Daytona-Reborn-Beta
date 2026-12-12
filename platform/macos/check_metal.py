@@ -16,14 +16,21 @@ BINDINGS = {
 }
 
 
-def sources(header):
-    for name, counts in BINDINGS.items():
+NIGHT = {
+    "vs_glow": (0, 0, 0), "ps_glow_gather": (1, 1, 1),
+    "ps_glow_emit": (1, 1, 1), "ps_glow_flare": (1, 1, 1),
+    "ps_glow_add": (0, 1, 1), "ps_tiles_back": (3, 0, 0), "ps_poly": (7, 0, 0),
+}
+
+
+def sources(header, bindings=BINDINGS):
+    for name, counts in bindings.items():
         declaration = f"static const char k_{name}_msl[] ="
         if header.count(declaration) != 1:
             raise ValueError(f"Missing or duplicate Metal source for {name}")
         body = header.split(declaration, 1)[1].split('";', 1)[0] + '"'
         code = ast.literal_eval("(" + body + ")")
-        stage = "vertex" if name.startswith("vs_") else "fragment"
+        stage = "vertex" if name.startswith(("vs_", "night_vs_")) else "fragment"
         if not re.search(rf"\b{stage}\s+\w+\s+main0\(", code):
             raise ValueError(f"{name} must export {stage} main0")
         for kind, count in zip(("buffer", "texture", "sampler"), counts):
@@ -45,6 +52,8 @@ def main():
         if path.suffix in {".cpp", ".h", ".hpp", ".inl", ".mm"}:
             check_targets(path)
     shaders = dict(sources(HEADER.read_text(encoding="utf-8")))
+    shaders.update(sources(HEADER.with_name("night_msl.h").read_text(encoding="utf-8"),
+                           {"night_" + key: value for key, value in NIGHT.items()}))
     print(f"Checked entry points and resource slots for {len(shaders)} Metal shaders.")
     if platform.system() != "Darwin":
         print("Metal compilation skipped outside macOS.")

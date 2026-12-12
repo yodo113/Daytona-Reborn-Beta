@@ -1,5 +1,6 @@
 """Link and check a Mac app with inert test entry points. No ROM or gameplay."""
 import ctypes
+import os
 import platform
 import subprocess
 import tempfile
@@ -72,8 +73,10 @@ def main():
         if not metal.MTLCreateSystemDefaultDevice():
             print("::warning::No Metal device. Skipped runtime pipeline creation.")
         else:
-            subprocess.run([moved_binary, "--check-mac-metal"], check=True, timeout=90)
-            print("Created the hardware renderer pipelines on a Metal device.")
+            for night in ("0", "1"):
+                subprocess.run([moved_binary, "--check-mac-metal"], check=True, timeout=180,
+                               env=dict(os.environ, M2_NIGHTONA=night))
+                print(f"Metal pipelines created with M2_NIGHTONA={night}")
         print("Mac test: linked, packaged, signed and resolved resources after a move. No game data.")
 
 

@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 #include "app/gpu/night_glow_gen.h"
+#include "app/gpu/night_msl.h"
+#include <cstring>
 
 namespace app {
 
@@ -28,6 +30,15 @@ public:
         info.entrypoint = "vs_glow";
         info.code = k_vs_glow_dxil;
         info.code_size = sizeof k_vs_glow_dxil;
+#if defined(__APPLE__) && !defined(M2_MOBILE)
+        const bool metal = (SDL_GetGPUShaderFormats(device_) & SDL_GPU_SHADERFORMAT_MSL) != 0;
+        if (metal) {
+            info.format = SDL_GPU_SHADERFORMAT_MSL;
+            info.entrypoint = "main0";
+            info.code = reinterpret_cast<const Uint8 *>(k_night_vs_glow_msl);
+            info.code_size = std::strlen(k_night_vs_glow_msl);
+        }
+#endif
         SDL_GPUShader *vs = SDL_CreateGPUShader(device_, &info);
         if (!vs) return false;
         auto pipeline = [&](const char *entry, const unsigned char *code, size_t size, bool add) {
@@ -39,6 +50,18 @@ public:
             ps.code_size = size;
             ps.num_samplers = 1;
             ps.num_uniform_buffers = 1;
+#if defined(__APPLE__) && !defined(M2_MOBILE)
+            if (metal) {
+                const char *source = add ? k_night_ps_glow_add_msl :
+                    code == k_ps_glow_gather_dxil ? k_night_ps_glow_gather_msl :
+                    code == k_ps_glow_emit_dxil ? k_night_ps_glow_emit_msl : k_night_ps_glow_flare_msl;
+                ps.format = SDL_GPU_SHADERFORMAT_MSL;
+                ps.entrypoint = "main0";
+                ps.code = reinterpret_cast<const Uint8 *>(source);
+                ps.code_size = std::strlen(source);
+                ps.num_uniform_buffers = add ? 0 : 1;
+            }
+#endif
             SDL_GPUShader *shader = SDL_CreateGPUShader(device_, &ps);
             if (!shader) return static_cast<SDL_GPUGraphicsPipeline *>(nullptr);
             SDL_GPUColorTargetDescription color{};

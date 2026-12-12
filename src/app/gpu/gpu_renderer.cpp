@@ -3,6 +3,7 @@
 #include "nightona_canyon.h"
 #include "nightona_expert.h"
 #include "nightona_gen.h"
+#include "night_msl.h"
 #include "app/choix.h"
 #include "colour_chart.h"
 #include "app/gpu/gpu_renderer.h"
@@ -213,15 +214,26 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
     frame_format_ = format;
     auto formats = SDL_GetGPUShaderFormats(dev_);
     const bool use_dxil = (formats & SDL_GPU_SHADERFORMAT_DXIL) && !(formats & SDL_GPU_SHADERFORMAT_SPIRV);
-    const bool night = use_dxil && nightona::requested();
-    if(use_dxil){
+    const char *poly_msl = k_ps_poly_msl;
+    const char *back_msl = k_ps_tiles_back_msl;
+    bool extended = use_dxil;
+#if defined(__APPLE__) && !defined(M2_MOBILE)
+    if ((formats & SDL_GPU_SHADERFORMAT_MSL) && !(formats & SDL_GPU_SHADERFORMAT_SPIRV)
+            && nightona::requested()) {
+        extended = true;
+        poly_msl = k_night_ps_poly_msl;
+        back_msl = k_night_ps_tiles_back_msl;
+    }
+#endif
+    const bool night = extended && nightona::requested();
+    if (extended) {
         SDL_GPUBufferCreateInfo ci{};ci.usage=SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;ci.size=wall_mips::bytes;
         wall_mips::buffer=SDL_CreateGPUBuffer(dev_,&ci);
         if(!wall_mips::buffer)return false;
     }
-    if(use_dxil && rt::cherries::density() && !load_flowers(dev_))
+    if(extended && rt::cherries::density() && !load_flowers(dev_))
         SDL_Log("Cherry branch atlas unavailable; using the course trees.");
-    if (use_dxil && !load_poster(dev_)) {
+    if (extended && !load_poster(dev_)) {
         if (poster_buffer) SDL_ReleaseGPUBuffer(dev_,poster_buffer);
         poster_buffer = nullptr;
         SDL_Log("RUA artwork unavailable; displaying the original billboard.");
@@ -232,13 +244,13 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
     SDL_GPUShader *vs_poly = shader(k_vs_poly_spv, sizeof k_vs_poly_spv, k_vs_poly_dxil, sizeof k_vs_poly_dxil,
                                     k_vs_poly_msl, "vs_poly", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
     SDL_GPUShader *ps_poly = shader(k_ps_poly_spv, sizeof k_ps_poly_spv, night ? night_ps_poly : wall_mips::buffer?cache_shader:filtered_dxil, night ? sizeof night_ps_poly : wall_mips::buffer?sizeof cache_shader:sizeof filtered_dxil,
-                                    k_ps_poly_msl, "ps_poly", SDL_GPU_SHADERSTAGE_FRAGMENT, night ? 1 : 0, 0, wall_mips::buffer ? 6 : 4);
+                                    poly_msl, "ps_poly", SDL_GPU_SHADERSTAGE_FRAGMENT, night ? 1 : 0, 0, wall_mips::buffer ? 6 : 4);
     SDL_GPUShader *vs_quad = shader(k_vs_quad_spv, sizeof k_vs_quad_spv, k_vs_quad_dxil, sizeof k_vs_quad_dxil,
                                     k_vs_quad_msl, "vs_quad", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
     SDL_GPUShader *ps_quad = shader(k_ps_quad_spv, sizeof k_ps_quad_spv, k_ps_quad_dxil, sizeof k_ps_quad_dxil,
                                     k_ps_quad_msl, "ps_quad", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
     SDL_GPUShader *ps_back = shader(k_ps_tiles_back_spv, sizeof k_ps_tiles_back_spv, night ? night_ps_tiles_back : k_ps_tiles_back_dxil,
-                                    night ? sizeof night_ps_tiles_back : sizeof k_ps_tiles_back_dxil, k_ps_tiles_back_msl, "ps_tiles_back",
+                                    night ? sizeof night_ps_tiles_back : sizeof k_ps_tiles_back_dxil, back_msl, "ps_tiles_back",
                                     SDL_GPU_SHADERSTAGE_FRAGMENT, night ? 1 : 0, 0, 2);
     SDL_GPUShader *ps_front = shader(k_ps_tiles_front_spv, sizeof k_ps_tiles_front_spv, k_ps_tiles_front_dxil,
                                      sizeof k_ps_tiles_front_dxil, k_ps_tiles_front_msl, "ps_tiles_front",

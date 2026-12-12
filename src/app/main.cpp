@@ -1089,7 +1089,7 @@ int main(int argc, char **argv) {
     nightona::dim = float(cfg.night_dim) * 0.01f;
     if (nightona::requested() && gpu.ok() && cfg.uses_hardware_renderer()) {
         const char *driver = SDL_GetGPUDeviceDriver(dev);
-        if (driver && std::strcmp(driver, "direct3d12") == 0 && night_glow.init(dev, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM))
+        if (driver && (std::strcmp(driver, "direct3d12") == 0 || std::strcmp(driver, "metal") == 0) && night_glow.init(dev, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM))
             std::printf("daytona: night glow ready (halo %d%%, star %d%%)\n", cfg.night_glow, cfg.night_star);
     }
 #endif
@@ -3311,9 +3311,14 @@ static int check_mac_metal() {
     }
     app::GpuRenderer probe;
     const char *driver = SDL_GetGPUDeviceDriver(device);
-    const bool ok = driver && std::strcmp(driver, "metal") == 0 &&
+    bool ok = driver && std::strcmp(driver, "metal") == 0 &&
                     probe.init(device, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM);
     if (!ok) std::fprintf(stderr, "Metal pipeline setup failed: %s\n", probe.error().c_str());
+    if (ok && nightona::requested()) {
+        app::NightGlow glow;
+        ok = glow.init(device, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM);
+        if (!ok) std::fprintf(stderr, "Night glow setup failed: %s\n", SDL_GetError());
+    }
     probe.shutdown();
     SDL_DestroyGPUDevice(device);
     SDL_Quit();
