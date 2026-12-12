@@ -70,7 +70,11 @@ If setup fails, it says whether your ROM set was rejected (the line above
 names the file) or the build failed (the errors are just above). The
 [guide's troubleshooting](docs/getting-started.md#troubleshooting) covers
 the usual ones. Every change is built and tested by GitHub Actions on
-Windows (Clang and MSVC), macOS and Linux (GCC and Clang), without a ROM set.
+Windows (Clang and MSVC), macOS (Apple Silicon and Intel) and Linux
+(GCC and Clang), without a ROM set. The Mac checks verify the native executable,
+the locally signed bundle after a move and the embedded Metal shader bindings.
+When Xcode provides the Metal compiler, they also compile the six base shaders.
+These checks use inert entry points. Gameplay and graphics still need a playtest.
 
 Setup scripts install the toolchain (C++20 compiler, CMake, Ninja, Python 3, Git;
 Visual Studio 2022 Build Tools on Windows, Homebrew packages on macOS, your

@@ -22,13 +22,20 @@ jobs:
         include:
           - {name: windows-clang, os: windows-2022, compiler: clang}
           - {name: windows-msvc, os: windows-2022, compiler: msvc}
-          - {name: macos, os: macos-15}
+          - {name: macos, os: macos-15, arch: arm64}
+          - {name: macos-intel, os: macos-15-intel, arch: x86_64}
           - {name: linux-gcc, os: ubuntu-24.04}
           - {name: linux-clang, os: ubuntu-24.04, cc: clang, cxx: clang++}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check native architecture and embedded Metal shaders
+        if: runner.os == 'macOS'
+        run: |
+          uname -m
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          python3 platform/macos/check_metal.py
       - name: Setup regression tests
         run: python -m unittest discover -s tests -p test_setup.py -v
       # The runners have no winget, so setup.ps1 cannot run here; check it parses.

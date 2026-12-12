@@ -1,4 +1,5 @@
 """Link and check a Mac app with inert test entry points. No ROM or gameplay."""
+import platform
 import subprocess
 import tempfile
 from pathlib import Path
@@ -53,9 +54,13 @@ def main():
         app = build / APP
         stage(app, build / "daytona", None)
         verify(app)
+        binary = app / "Contents/MacOS/daytona"
+        run("lipo", binary, "-verify_arch", platform.machine())
+        print(f"Verified native executable for {platform.machine()}.")
         moved = build / "Moved app"
         moved.mkdir()
         moved_app = app.rename(moved / APP)
+        run("/usr/bin/codesign", "--verify", "--strict", moved_app)
         run(moved_app / "Contents/MacOS/daytona", "--check-mac-bundle")
         print("Mac test: linked, packaged, signed and resolved resources after a move. No game data.")
 
