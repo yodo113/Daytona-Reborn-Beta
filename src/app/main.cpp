@@ -457,6 +457,10 @@ void open_log() {
 }
 
 #include "app/local_pair.h"
+#if defined(__APPLE__) && !defined(M2_MOBILE)
+static int check_mac_metal();
+#endif
+
 int main(int argc, char **argv) {
     std::string invitation_rom;
     std::string join_code;
@@ -501,26 +505,7 @@ int main(int argc, char **argv) {
     // player profile. Some CI VMs have no Metal device, report that separately.
     if (argc == 2 && !std::strcmp(argv[1], "--check-mac-metal")) {
         if (!mac_kit || !pc_home) return 1;
-        SDL_SetHint(SDL_HINT_GPU_DRIVER, "metal");
-        if (!SDL_Init(SDL_INIT_VIDEO)) {
-            std::fprintf(stderr, "SDL video unavailable: %s\n", SDL_GetError());
-            return 1;
-        }
-        SDL_GPUDevice *device = app::create_gpu_device();
-        if (!device) {
-            std::fprintf(stderr, "Metal device creation failed: %s\n", SDL_GetError());
-            SDL_Quit();
-            return 1;
-        }
-        app::GpuRenderer probe;
-        const char *driver = SDL_GetGPUDeviceDriver(device);
-        const bool ok = driver && std::strcmp(driver, "metal") == 0 &&
-                        probe.init(device, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM);
-        if (!ok) std::fprintf(stderr, "Metal pipeline setup failed: %s\n", probe.error().c_str());
-        probe.shutdown();
-        SDL_DestroyGPUDevice(device);
-        SDL_Quit();
-        return ok ? 0 : 1;
+        return check_mac_metal();
     }
     if (argc == 2 && !std::strcmp(argv[1], "--check-mac-bundle")) {
         if (!mac_kit || !pc_home) return 1;
@@ -3274,6 +3259,7 @@ int main(int argc, char **argv) {
     home_scene.shutdown();
     hdr_present.reset();
     sdr_curve.reset(); // before the device goes
+    night_glow.reset(); // release the night passes before SDL destroys their device
     if (hud_preview) SDL_ReleaseGPUTexture(dev, hud_preview);
     if (home_logo) SDL_ReleaseGPUTexture(dev, home_logo);
     if (mire) SDL_ReleaseGPUTexture(dev, mire);
@@ -3309,3 +3295,28 @@ int main(int argc, char **argv) {
     return 0;
 #endif
 }
+
+#if defined(__APPLE__) && !defined(M2_MOBILE)
+static int check_mac_metal() {
+    SDL_SetHint(SDL_HINT_GPU_DRIVER, "metal");
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        std::fprintf(stderr, "SDL video unavailable: %s\n", SDL_GetError());
+        return 1;
+    }
+    SDL_GPUDevice *device = app::create_gpu_device();
+    if (!device) {
+        std::fprintf(stderr, "Metal device creation failed: %s\n", SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+    app::GpuRenderer probe;
+    const char *driver = SDL_GetGPUDeviceDriver(device);
+    const bool ok = driver && std::strcmp(driver, "metal") == 0 &&
+                    probe.init(device, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM);
+    if (!ok) std::fprintf(stderr, "Metal pipeline setup failed: %s\n", probe.error().c_str());
+    probe.shutdown();
+    SDL_DestroyGPUDevice(device);
+    SDL_Quit();
+    return ok ? 0 : 1;
+}
+#endif
