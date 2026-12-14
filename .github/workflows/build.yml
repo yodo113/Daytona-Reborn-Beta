@@ -22,7 +22,7 @@ jobs:
         include:
           - {name: windows-clang, os: windows-2022, compiler: clang}
           - {name: windows-msvc, os: windows-2022, compiler: msvc}
-          - {name: macos, os: macos-15}
+          - {name: macos, os: macos-15-intel}
           - {name: linux-gcc, os: ubuntu-24.04}
           - {name: linux-clang, os: ubuntu-24.04, cc: clang, cxx: clang++}
     steps:
