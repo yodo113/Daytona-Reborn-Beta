@@ -29,6 +29,7 @@ run again without it to go back.
 
 import argparse
 import os
+from pathlib import Path
 import subprocess
 import sys
 
@@ -71,7 +72,7 @@ def main():
 
     build_cmd = ["cmake", "--build", build, "--config", args.config]
     # the build directory is for one ROM set (CMake's M2_ROMSET)
-    run(["cmake", "-S", ".", "-B", build, "-DM2_ROMSET=" + args.set])
+    run(["cmake", "-S", ".", "-B", build, "-DM2_ROMSET=" + args.set, "-DM2_EXTRA_COURSES="])
     if not all(os.path.exists(os.path.join(cache, f)) for f in ("tgp_program.bin", "sound_program.bin", "pcm1.bin")):
         if not roms:
             sys.exit(f"recompile: put your ROM set at roms/{args.set}.zip (or .7z) first")
@@ -80,12 +81,27 @@ def main():
             sys.exit(ROM_REJECTED_EXIT)  # m2import printed which file is missing or wrong
     run(build_cmd + ["--target", "m2recomp", "m2tgprecomp", "m2sndrecomp"])
 
+    courses = None
+    program = os.path.join(cache, "program.bin")
+    choice = Path(ROOT) / "roms/dreamcast-source.txt"
+    if args.set == "daytona" and choice.is_file():
+        import setup_courses
+        try:
+            disc = Path(choice.read_text(encoding="utf-8-sig").strip())
+            courses = setup_courses.prepare(Path(build), disc)
+            # The Pixie program has the two verified display-list bounds used
+            # by all five layouts. Sound and TGP still use the arcade cache.
+            program = str(courses / "cs5/program.bin")
+        except Exception as exc:
+            print(f"Dreamcast import: {exc}", file=sys.stderr)
+            sys.exit(setup_courses.DISC_ERROR)
+
     gen = os.path.join(build, "gen", args.set)
     if os.path.isdir(gen):
         for f in os.listdir(gen):
             os.remove(os.path.join(gen, f))
     os.makedirs(gen, exist_ok=True)
-    recomp = [tool(build, args.config, "m2recomp"), os.path.join(cache, "program.bin"), gen,
+    recomp = [tool(build, args.config, "m2recomp"), program, gen,
               "--seeds", os.path.join("seeds", args.set + ".txt")]
     hooks = os.path.join("seeds", args.set + "_hooks.txt")
     if os.path.exists(os.path.join(ROOT, hooks)):
@@ -103,8 +119,16 @@ def main():
     run([tool(build, args.config, "m2sndrecomp"), os.path.join(cache, "sound_program.bin"),
          os.path.join(snd, "snd_gen.cpp")])
 
-    run(["cmake", "-S", ".", "-B", build])  # picks up the generated sources
+    run(["cmake", "-S", ".", "-B", build, "-DM2_EXTRA_COURSES=" + (courses.as_posix() if courses else "")])
     run(build_cmd + ["--parallel"])  # the game (daytona, m2run) and the check tools
+    if courses:
+        run(["ctest", "--test-dir", build, "-C", args.config, "-R", "^extra_courses$",
+             "--no-tests=error", "--output-on-failure"])
+        try:
+            setup_courses.install(courses, Path(tool(build, args.config, "daytona")).parent)
+        except (OSError, ValueError) as exc:
+            print(f"Dreamcast installation: {exc}", file=sys.stderr)
+            sys.exit(setup_courses.DISC_ERROR)
 
 
 if __name__ == "__main__":

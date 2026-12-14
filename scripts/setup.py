@@ -40,6 +40,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXTERN = os.path.join(ROOT, "extern")
@@ -48,6 +49,7 @@ WINDOWS = os.name == "nt"
 # Pinned third-party sources (THIRD_PARTY.md).
 SOFTFLOAT = ("https://github.com/ucb-bar/berkeley-softfloat-3.git", "a0c6494cdc11865811dec815d5c0049fba9d82a8")
 SDL3 = ("https://github.com/libsdl-org/SDL.git", "fa2c02bb6e21974a89ea9824bc53c9932abe5f9c")  # release-3.4.16
+DR_LIBS = ("https://github.com/mackron/dr_libs.git", "dfbebc36e7a17a0f9511798c1bd77d96f0e74413")
 IMGUI = ("https://github.com/ocornut/imgui.git", "f1cc2ae15e53a861a874c3034aae6798fde194ab")  # v1.92.9b
 YMFM = ("https://github.com/aaronsgiles/ymfm.git", "81aec25ccbb98f4873a255f7551ac4dadac59b4a")  # YM3438 (sound board FM)
 LZMA_SDK = ("https://github.com/ip7z/7zip.git", "0766b733fe3e06dd2a7f9a3cfbf2108ac73abd17")  # 7-Zip 26.03 (C/: LZMA SDK)
@@ -86,9 +88,28 @@ def check_toolchain():
 
 def fetch(url, commit, dest):
     dest = os.path.join(EXTERN, dest)
+    git = ["git", "-C", dest]
     if not os.path.isdir(os.path.join(dest, ".git")):
-        run(["git", "clone", "--no-checkout", url, dest])
-    run(["git", "-C", dest, "fetch", "--depth", "1", "origin", commit], check=False)
+        if os.path.exists(dest) and os.listdir(dest):
+            sys.exit(f"setup: refusing to overwrite a non-Git directory: {dest}")
+        run(["git", "init", "--quiet", dest])
+        run(git + ["remote", "add", "origin", url])
+    # Do not clone years of SDL history before fetching the pinned revision.
+    # Check before downloading so an interrupted install can resume offline
+    # for every dependency it has already fetched.
+    if subprocess.run(git + ["cat-file", "-e", commit + "^{commit}"],
+                      stderr=subprocess.DEVNULL).returncode:
+        for attempt, delay in enumerate((0, 2, 6), 1):
+            if delay:
+                say(f"Download interrupted. Retrying {os.path.basename(dest)} ({attempt}/3)")
+                time.sleep(delay)
+            result = run(git + ["fetch", "--no-tags", "--depth=1", url, commit], check=False)
+            if result.returncode == 0:
+                break
+        else:
+            print(f"setup: could not download {url} after three attempts. "
+                  "Check your connection and retry setup.", file=sys.stderr)
+            sys.exit(11 if WINDOWS else 1)
     if run(["git", "-C", dest, "checkout", "--detach", commit], check=False).returncode:
         # our patches (patches/) changed files the new commit changes too: start
         # clean at the commit; apply_patches puts them back
@@ -235,6 +256,9 @@ def main():
     say("Fetching Dear ImGui 1.92.9b (launcher interface)")
     fetch(*IMGUI, "imgui")
 
+    say("Fetching dr_libs (desktop music player)")
+    fetch(*DR_LIBS, "dr_libs")
+
     if args.test_extras:
         say("Optional test extras")
         run([sys.executable, "-m", "pip", "install", "--user", "lupa", "pypcode"], check=False)
@@ -269,6 +293,8 @@ def main():
                 check=False)
         if r.returncode == 3:  # recompile.py ROM_REJECTED_EXIT
             sys.exit(ROM_REJECTED.format(set=romset))
+        if r.returncode == 13:
+            sys.exit(13)  # Windows setup can retry just the optional disc or opt out.
         if r.returncode:
             sys.exit(BUILD_FAILED)
         exe = next((p for p in (os.path.join(set_build, "daytona" + EXE), os.path.join(set_build, "Release", "daytona" + EXE))

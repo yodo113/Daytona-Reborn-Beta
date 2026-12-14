@@ -14,6 +14,7 @@
 #define NOMINMAX
 #endif
 #include <d3d12.h>
+#include <dxgi1_4.h>
 #include <wrl/client.h>
 #include "app/gpu/dxr_shaders_gen.h"
 using Microsoft::WRL::ComPtr;
@@ -38,6 +39,36 @@ namespace {
 
 constexpr int kSlots = 3; // frames the queue may hold at once (SDL_GPU keeps up to 3)
 constexpr UINT kCherryInstance = 1; // shaders reserve instance 0 for the frame geometry
+
+// The Microsoft Basic Render Driver can be a display adapter with the
+// software flag clear. See "New info about enumerating adapters for Windows 8"
+// https://learn.microsoft.com/windows/win32/direct3ddxgi/d3d10-graphics-programming-guide-dxgi
+constexpr bool is_software_renderer(UINT flags, UINT vendor, UINT device) {
+    return (flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0 ||
+           (vendor == 0x1414 && device == 0x008c);
+}
+static_assert(is_software_renderer(0, 0x1414, 0x008c));
+static_assert(is_software_renderer(DXGI_ADAPTER_FLAG_SOFTWARE, 0, 0));
+static_assert(!is_software_renderer(0, 0x1414, 0x1234));
+static_assert(!is_software_renderer(0, 0x10de, 0x008c));
+static_assert(!is_software_renderer(0, 0x10de, 0x2d04));
+
+// WARP can report DXR tier 1.1, but compiling and running the shadow path
+// on the CPU can stall the first frame for minutes. Check the adapter
+// SDL actually selected, including on systems with more than one GPU.
+bool software_adapter(ID3D12Device *device) {
+    ComPtr<IDXGIFactory4> factory;
+    ComPtr<IDXGIAdapter1> adapter;
+    DXGI_ADAPTER_DESC1 desc{};
+    if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))) ||
+        FAILED(factory->EnumAdapterByLuid(device->GetAdapterLuid(), IID_PPV_ARGS(&adapter))) ||
+        FAILED(adapter->GetDesc1(&desc)))
+        return false; // unknown adapter: retain the existing DXR capability check
+    const bool software = is_software_renderer(desc.Flags, desc.VendorId, desc.DeviceId);
+    std::printf("daytona: D3D12 adapter %04x:%04x, flags=%x, software=%d\n",
+                desc.VendorId, desc.DeviceId, desc.Flags, int(software));
+    return software;
+}
 
 ComPtr<ID3D12Resource> make_buffer(ID3D12Device *device, UINT64 size, D3D12_HEAP_TYPE heap_type,
                                    D3D12_RESOURCE_STATES state, D3D12_RESOURCE_FLAGS flags) {
@@ -157,6 +188,10 @@ bool DxrScene::init(SDL_GPUDevice *dev) {
         SDL_GetPointerProperty(props, "SDL.gpu.device.d3d12.command_queue", nullptr));
     if (!raw_device || !raw_queue) {
         error_ = "not a Direct3D 12 device with the native handles (patch 0002)";
+        return false;
+    }
+    if (software_adapter(raw_device)) {
+        error_ = "D3D12 software adapter, skipping ray tracing for this session";
         return false;
     }
     auto impl = std::make_unique<Impl>();

@@ -6,6 +6,7 @@
 #include "app/controls.h"
 #include "runtime/hud_layout.h"
 #include "app/music_cue.h"
+#include "app/music_panel.h"
 #include "app/windows_sandbox.h"
 
 #include <string>
@@ -43,6 +44,7 @@ struct Config {
     float music_volume = 1.0f;   // 0..1: the music against the effects (both 1: as the arcade mixes them)
     float effects_volume = 1.0f; // 0..1
     int original_track = 0;
+    MusicPanel player;
     MusicVersion music_version = MusicVersion::Arcade;
     std::string music_directory; // empty: musiques-locales beside the executable
     bool native_audio = false; // applies on reset; reference remains the default

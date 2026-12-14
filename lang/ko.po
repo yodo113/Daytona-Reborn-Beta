@@ -1,0 +1,1549 @@
+# Daytona Arcade Native: ko
+
+msgid "Panneau de Beginner"
+msgstr "Beginner 광고판"
+
+msgid "Yeux d'origine"
+msgstr "원래 눈 모양"
+
+msgid "Logo RUA animé"
+msgstr "RUA 애니메이션 로고"
+
+msgid "Mire de couleurs"
+msgstr "색상 테스트 패턴"
+
+msgid "Sur le panneau avant Sonic, en rendu matériel Direct3D 12."
+msgstr "Direct3D 12 하드웨어 렌더링 시 소닉 앞의 광고판에 표시됩니다."
+
+msgid "Impossible d'enregistrer ce choix."
+msgstr "선택한 설정을 저장할 수 없습니다."
+
+msgid "Lecteur en course"
+msgstr "레이스 중 음악 플레이어"
+
+msgid "Ma liste de lecture"
+msgstr "내 재생 목록"
+
+msgid "Afficher dans le HUD"
+msgstr "HUD에 표시"
+
+msgid "Aléatoire"
+msgstr "무작위 재생"
+
+msgid "Un morceau en boucle"
+msgstr "한 곡 반복"
+
+msgid "Boucle complète"
+msgstr "전체 반복"
+
+msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgstr "전체 반복, 한 곡 반복, 무작위 재생 중에서 선택하세요."
+
+msgid "Choisir un dossier..."
+msgstr "폴더 선택..."
+
+msgid "Actualiser"
+msgstr "새로 고침"
+
+msgid "Dossier par défaut"
+msgstr "기본 폴더"
+
+msgid "Lecture du dossier..."
+msgstr "폴더를 읽는 중..."
+
+msgid "Aucun morceau lisible. Musique habituelle conservée."
+msgstr "재생할 수 있는 곡이 없습니다. 기존 배경 음악을 사용합니다."
+
+msgid "Morceaux disponibles : %d"
+msgstr "재생 가능한 곡: %d곡"
+
+msgid "Précédent"
+msgstr "이전 곡"
+
+msgid "Lecture / Pause"
+msgstr "재생 / 일시정지"
+
+msgid "Suivant"
+msgstr "다음 곡"
+
+msgid "Mode de lecture"
+msgstr "재생 모드"
+
+msgid "Muet"
+msgstr "음소거"
+
+msgid "Déjà utilisée"
+msgstr "사용 중"
+
+msgid "Touche réservée ou déjà attribuée."
+msgstr "시스템 예약 키이거나 이미 지정된 키입니다."
+
+msgid "Appuyez sur une touche. Échap pour annuler."
+msgstr "키를 누르세요. 취소하려면 Esc를 누르세요."
+
+msgid "WAV, MP3 et FLAC. Position et taille dans Image et HUD."
+msgstr "WAV, MP3, FLAC 지원. 화면 및 HUD에서 위치와 크기를 조절하세요."
+
+msgid "Rétablir les touches"
+msgstr "단축키 초기화"
+
+msgid "Bande-son du circuit"
+msgstr "코스 배경 음악"
+
+msgid "Répéter la liste / Répéter le titre / Aléatoire"
+msgstr "전체 반복 / 한 곡 반복 / 무작위 재생"
+
+msgid "Maj G"
+msgstr "왼쪽 Shift"
+
+msgid "Maj D"
+msgstr "오른쪽 Shift"
+
+msgid "Vérifie la touche dans Réglages > Son"
+msgstr "설정 > 사운드에서 키를 확인하세요."
+
+msgid "Liste vide - voir Son"
+msgstr "목록이 비어 있음 - 사운드 확인"
+
+msgid "Choisir le dossier dans Réglages > Son"
+msgstr "설정 > 사운드에서 폴더를 선택하세요."
+
+msgid "Ouvrir le dossier"
+msgstr "폴더 열기"
+
+msgid "Dossier inaccessible. Choisis un dossier dans Réglages > Son."
+msgstr "폴더를 열 수 없습니다. 설정 > 사운드에서 다른 폴더를 선택하세요."
+
+msgid "Temps"
+msgstr "랩 타임"
+
+msgid "Position"
+msgstr "순위"
+
+msgid "Minicarte"
+msgstr "미니맵"
+
+msgid "Glissez un élément dans l’image, ou sélectionnez son nom puis cliquez à l’endroit voulu."
+msgstr "화면에서 항목을 드래그하거나 이름을 선택한 후 원하는 위치를 클릭하세요."
+
+msgid "Lecteur visible en course"
+msgstr "레이스 중 플레이어 표시"
+
+msgid "Musique"
+msgstr "음악"
+
+msgid "Taille"
+msgstr "크기"
+
+msgid "Replacer en bas à gauche"
+msgstr "왼쪽 아래로 되돌리기"
+
+msgid "Style du lecteur"
+msgstr "플레이어 스타일"
+
+msgid "Autoradio vert"
+msgstr "녹색 카오디오"
+
+msgid "Autoradio ambre"
+msgstr "호박색 카오디오"
+
+msgid "Moderne"
+msgstr "모던"
+
+msgid "Cassette audio"
+msgstr "카세트테이프"
+
+msgid "Cassette or"
+msgstr "금색 카세트"
+
+msgid "Cassette argent"
+msgstr "은색 카세트"
+
+msgid "Cassette aléatoire"
+msgstr "무작위 카세트"
+
+msgid "Masquer après 5 s"
+msgstr "5초 후 숨기기"
+
+msgid "Aperçu. Activez la liste de lecture dans Son."
+msgstr "미리보기입니다. 사운드에서 재생 목록을 켜세요."
+
+msgid "Aperçu simulé"
+msgstr "미리보기"
+
+msgid "Rétablir au centre"
+msgstr "중앙으로 되돌리기"
+
+msgid "Rétablir aux bords"
+msgstr "가장자리로 되돌리기"
+
+msgid "Compact"
+msgstr "미니"
+
+msgid "Vol -"
+msgstr "음량 -"
+
+msgid "Vol +"
+msgstr "음량 +"
+
+msgid "Préc."
+msgstr "이전"
+
+msgid "Suiv."
+msgstr "다음"
+
+msgid "Lire"
+msgstr "재생"
+
+msgid "Volume"
+msgstr "음량"
+
+msgid "Tourner à gauche"
+msgstr "왼쪽으로 조향"
+
+msgid "Tourner à droite"
+msgstr "오른쪽으로 조향"
+
+msgid "Accélérer"
+msgstr "가속"
+
+msgid "Freiner"
+msgstr "브레이크"
+
+msgid "Vitesse 1"
+msgstr "1단"
+
+msgid "Vitesse 2"
+msgstr "2단"
+
+msgid "Vitesse 3"
+msgstr "3단"
+
+msgid "Vitesse 4"
+msgstr "4단"
+
+msgid "Monter un rapport"
+msgstr "기어 올리기"
+
+msgid "Descendre un rapport"
+msgstr "기어 내리기"
+
+msgid "Vue 1 (rouge)"
+msgstr "시점 1 (빨강)"
+
+msgid "Vue 2 (bleue)"
+msgstr "시점 2 (파랑)"
+
+msgid "Vue 3 (jaune)"
+msgstr "시점 3 (노랑)"
+
+msgid "Vue 4 (verte)"
+msgstr "시점 4 (초록)"
+
+msgid "Pièce"
+msgstr "동전 투입"
+
+msgid "Start"
+msgstr "시작"
+
+msgid "Test"
+msgstr "테스트"
+
+msgid "Service"
+msgstr "서비스"
+
+msgid "Bouton "
+msgstr "버튼 "
+
+msgid "Gâchette "
+msgstr "트리거 "
+
+msgid "Axe "
+msgstr "축 "
+
+msgid "Croix "
+msgstr "방향 패드 "
+
+msgid "haut"
+msgstr "위"
+
+msgid "bas"
+msgstr "아래"
+
+msgid "gauche"
+msgstr "왼쪽"
+
+msgid "droite"
+msgstr "오른쪽"
+
+msgid " (non connecté)"
+msgstr " (연결 안 됨)"
+
+msgid "volant (retour de force)"
+msgstr "레이싱 휠 (포스 피드백)"
+
+msgid "volant (retour de force non ouvert ; nouvel essai)"
+msgstr "레이싱 휠 (포스 피드백 초기화 실패, 재시도)"
+
+msgid "manette (vibrations)"
+msgstr "게임패드 (진동)"
+
+msgid "aucun"
+msgstr "없음"
+
+msgid "Impulsion courte"
+msgstr "짧은 충격"
+
+msgid "Force constante"
+msgstr "일정한 힘"
+
+msgid "Effet ressort"
+msgstr "스프링 효과"
+
+msgid "Friction"
+msgstr "마찰"
+
+msgid "Vibrations"
+msgstr "진동"
+
+msgid "Aucun périphérique choisi."
+msgstr "선택한 장치가 없습니다."
+
+msgid "Le retour de force n'a pas pu être ouvert : "
+msgstr "포스 피드백을 초기화할 수 없습니다: "
+
+msgid " (un autre logiciel du volant l'utilise peut-être en exclusivité)."
+msgstr " (다른 휠 소프트웨어가 장치를 단독으로 사용 중일 수 있습니다)."
+
+msgid "Ce périphérique ne déclare ni retour de force ni vibrations à SDL : pilote absent, mode de compatibilité, ou effets réservés au logiciel du fabricant."
+msgstr "이 장치는 SDL에 포스 피드백이나 진동 지원을 알리지 않습니다. 드라이버가 없거나 호환 모드이거나 제조사 프로그램에서만 효과를 지원할 수 있습니다."
+
+msgid "M O D E L   2    /    É D I T I O N   P C"
+msgstr "M O D E L   2    /    P C   버 전"
+
+msgid "Joueur 1"
+msgstr "플레이어 1"
+
+msgid "Joueur 2"
+msgstr "플레이어 2"
+
+msgid "Préparation de la course..."
+msgstr "레이스 준비 중..."
+
+msgid "Course solo"
+msgstr "싱글 플레이"
+
+msgid "Préparation de la course à deux…"
+msgstr "2인 레이스 준비 중…"
+
+msgid "Quitter la course à deux"
+msgstr "2인 레이스 종료"
+
+msgid "Retour"
+msgstr "뒤로"
+
+msgid "Reprendre"
+msgstr "계속하기"
+
+msgid "Mode de la prochaine course"
+msgstr "다음 레이스 모드"
+
+msgid "Mode de jeu"
+msgstr "게임 모드"
+
+msgid "Course normale"
+msgstr "일반 레이스"
+
+msgid "Mode de jeu (cliquer à nouveau : durée)"
+msgstr "게임 모드 (다시 클릭하면 길이 설정)"
+
+msgid "Normale"
+msgstr "일반"
+
+msgid "%s · %d tours"
+msgstr "%s · %d바퀴"
+
+msgid "Time Attack"
+msgstr "타임 어택"
+
+msgid "Boîte de la prochaine course"
+msgstr "다음 레이스 변속 방식"
+
+msgid "Boîte de vitesses"
+msgstr "변속 방식"
+
+msgid "Manuelle"
+msgstr "수동"
+
+msgid "Automatique"
+msgstr "자동"
+
+msgid "Ambiance de la course"
+msgstr "레이스 시간대"
+
+msgid "Nuit"
+msgstr "밤"
+
+msgid "Jour"
+msgstr "낮"
+
+msgid "Musique de course"
+msgstr "레이스 음악"
+
+msgid "Musique du circuit"
+msgstr "코스 음악"
+
+msgid "Créations Retro Upgrade Atelier"
+msgstr "Retro Upgrade Atelier 오리지널 곡"
+
+msgid "Jouer"
+msgstr "플레이"
+
+msgid "Réglages"
+msgstr "설정"
+
+msgid "Volants"
+msgstr "레이싱 휠"
+
+msgid "Quitter"
+msgstr "종료"
+
+msgid "Nouvelle course"
+msgstr "새 레이스"
+
+msgid "Rechercher les mises à jour"
+msgstr "업데이트 확인"
+
+msgid "Impossible de lancer la recherche de mises à jour."
+msgstr "업데이트 확인을 시작할 수 없습니다."
+
+msgid "Deux joueurs · deux écrans"
+msgstr "2인 플레이 · 화면 2개"
+
+msgid "Expérimental : Beginner, un écran par joueur. J1 : volant ou clavier. J2 : manette Xbox."
+msgstr "실험 기능: Beginner에서 한 명당 화면 하나를 사용합니다. 1P는 휠 또는 키보드, 2P는 Xbox 게임패드를 사용합니다."
+
+msgid "Ombres"
+msgstr "그림자"
+
+msgid "Lumière du ciel"
+msgstr "하늘빛"
+
+msgid "Lissage 120 i/s"
+msgstr "120 FPS 프레임 보간"
+
+msgid "Pris en compte au prochain lancement du jeu"
+msgstr "다음 게임 실행 시 적용됩니다."
+
+msgid "Demande le rendu Matériel (Réglages > Affichage)"
+msgstr "하드웨어 렌더링 필요 (설정 > 디스플레이)"
+
+msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
+msgstr "2인 플레이   /   화면 2개"
+
+msgid "%s   /   %d × %d"
+msgstr "%s   /   %d × %d"
+
+msgid "SDR (HDR10 : Direct3D 12 requis, redémarrer le jeu)"
+msgstr "SDR (HDR10은 Direct3D 12 필요, 게임 재시작)"
+
+msgid "SDR (HDR désactivé dans Windows pour cet écran)"
+msgstr "SDR (Windows에서 이 화면의 HDR이 꺼져 있음)"
+
+msgid "SDR (HDR10 refusé par l'écran ou le pilote)"
+msgstr "SDR (화면 또는 드라이버에서 HDR10을 거부함)"
+
+msgid "SDR (HDR10 indisponible)"
+msgstr "SDR (HDR10 사용 불가)"
+
+msgid "Choisissez de nouveau le jeu de ROM avec Parcourir."
+msgstr "찾아보기에서 ROM 세트를 다시 선택하세요."
+
+msgid "Choisissez le jeu de ROM %s (.zip ou .7z)."
+msgstr "%s ROM 세트(.zip 또는 .7z)를 선택하세요."
+
+msgid "Les %d fichiers sont vérifiés."
+msgstr "파일 %d개를 모두 확인했습니다."
+
+msgid "%d fichiers sur %d absents ou incorrects : ce n'est pas le jeu %s."
+msgstr "누락되거나 올바르지 않은 파일이 %d개 있습니다(총 %d개). %s용 ROM 세트가 아닙니다."
+
+msgid "Choix de la ROM : "
+msgstr "ROM 선택: "
+
+msgid "Jeu de ROM (zip, 7z)"
+msgstr "ROM 세트 (zip, 7z)"
+
+msgid "Tous les fichiers"
+msgstr "모든 파일"
+
+msgid "Jeu"
+msgstr "게임"
+
+msgid "Image et HUD"
+msgstr "화면 및 HUD"
+
+msgid "Améliorations"
+msgstr "그래픽 효과"
+
+msgid "Commandes"
+msgstr "조작"
+
+msgid "Son"
+msgstr "사운드"
+
+msgid "Multijoueur"
+msgstr "멀티플레이"
+
+msgid "D A Y T O N A   U S A    /    M O D E L   2"
+msgstr "D A Y T O N A   U S A    /    M O D E L   2"
+
+msgid "RÉGLAGES"
+msgstr "설정"
+
+msgid "Échap / B"
+msgstr "Esc / B"
+
+msgid "Réinitialiser"
+msgstr "초기화"
+
+msgid "Démarrer"
+msgstr "시작"
+
+msgid "Onglet : L / R, %s / %s ou les palettes du volant"
+msgstr "탭 전환: L / R, %s / %s 또는 휠의 패들"
+
+msgid "Jeu de ROM"
+msgstr "ROM 세트"
+
+msgid "Parcourir donne accès à votre ZIP/7z. Une copie vérifiée est gardée dans l'application."
+msgstr "찾아보기에서 ZIP 또는 7z 파일을 선택하세요. 검증된 사본이 앱에 저장됩니다."
+
+msgid "Parcourir..."
+msgstr "찾아보기..."
+
+msgid "Vérifier"
+msgstr "확인"
+
+msgid "Fichiers"
+msgstr "파일"
+
+msgid "Démarrage"
+msgstr "시작 옵션"
+
+msgid "Passer le lanceur"
+msgstr "런처 건너뛰기"
+
+msgid "(lance le jeu tout de suite ; Échap ouvre ce lanceur)"
+msgstr "(게임을 바로 시작합니다. Esc를 누르면 런처가 열립니다.)"
+
+msgid "Maintenir le bouton Test"
+msgstr "테스트 버튼 길게 누르기"
+
+msgid "Ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2."
+msgstr "F2 키 없이 테스트 메뉴를 열어 동전 설정과 게임 유형을 변경합니다."
+
+msgid "(ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2)"
+msgstr "(F2 키 없이 테스트 메뉴를 열어 동전 설정과 게임 유형을 변경합니다.)"
+
+msgid "Cochez, puis Démarrer ou Reprendre : une fois le jeu lancé, le bouton Test est maintenu\n3 secondes, ce qui ouvre le menu de test, puis la case se décoche toute seule.\nF2, ou tout bouton affecté à Test, fonctionne toujours."
+msgstr "이 항목을 체크하고 시작 또는 계속하기를 선택하세요. 게임이 실행되면 테스트 버튼을\n3초간 눌러 테스트 메뉴를 연 뒤 자동으로 체크가 해제됩니다.\nF2 키나 테스트에 지정된 버튼도 계속 사용할 수 있습니다."
+
+msgid "Arcade 4:3 (la borne d'origine)"
+msgstr "아케이드 4:3 (원본)"
+
+msgid "21:9 (ultra-large)"
+msgstr "21:9 (울트라와이드)"
+
+msgid "Format de l'image"
+msgstr "화면 비율"
+
+msgid "Arcade 4:3 : le cadrage de la borne, centré, avec des bandes sur les côtés d'un écran large.\nAutomatique : la forme de la fenêtre en rendu natif, sinon le 4:3 d'origine.\n16:10, 16:9, 21:9, 32:9, 48:9 : la scène s'élargit sur les côtés, la voiture garde ses proportions."
+msgstr "아케이드 4:3: 원본 화면을 중앙에 표시하며 와이드 화면 양옆에 검은 여백이 생깁니다.\n자동: 네이티브 렌더링에서는 창 비율을, 그 외에는 원본 4:3 비율을 사용합니다.\n16:10, 16:9, 21:9, 32:9, 48:9: 차량 비율을 유지하며 좌우 시야를 넓힙니다."
+
+msgid "Affichage"
+msgstr "디스플레이"
+
+msgid "API graphique (redémarrer le jeu)"
+msgstr "그래픽 API (게임 재시작)"
+
+msgid "Logiciel (exact)"
+msgstr "소프트웨어 (원본 재현)"
+
+msgid "Matériel (expérimental)"
+msgstr "하드웨어 (실험 기능)"
+
+msgid "Rendu"
+msgstr "렌더링"
+
+msgid "Logiciel : la 3D est calculée par le processeur, comme sur la carte d'arcade. Matériel :\npar la carte graphique ; en développement, très proche mais pas encore exact au pixel près."
+msgstr "소프트웨어: 아케이드 기판처럼 CPU가 3D 화면을 그립니다.\n하드웨어: GPU가 그립니다. 개발 중이므로 원본과 픽셀 단위로는 차이가 있습니다."
+
+msgid "Plein écran"
+msgstr "전체 화면"
+
+msgid "Cacher la souris pendant le jeu"
+msgstr "게임 중 마우스 포인터 숨기기"
+
+msgid "Pas de pointeur de souris pendant la partie. Il revient quand ce lanceur\ns'ouvre (Échap) et disparaît de nouveau avec Reprendre."
+msgstr "플레이 중 마우스 포인터를 숨깁니다. Esc를 눌러 런처를 열면\n다시 나타나고 계속하기를 선택하면 사라집니다."
+
+msgid "Bureau (sans bordure)"
+msgstr "바탕 화면 (테두리 없음)"
+
+msgid "Mode plein écran"
+msgstr "전체 화면 모드"
+
+msgid "Bureau : plein écran à la résolution et à la fréquence du bureau.\nUn mode : plein écran exclusif à cette résolution et cette fréquence, par exemple\nun mode à 57,52 Hz créé dans les réglages du pilote graphique."
+msgstr "바탕 화면: 바탕 화면의 해상도와 주사율로 전체 화면을 표시합니다.\n모드 선택: 지정한 해상도와 주사율로 독점 전체 화면을 사용합니다.\n예를 들어 그래픽 드라이버에서 만든 57.52Hz 모드를 선택할 수 있습니다."
+
+msgid "Cadence d'affichage"
+msgstr "화면 출력 주기"
+
+msgid "(tout décoché : la vitesse de la borne sur tout écran)"
+msgstr "(모두 끄면 어떤 화면에서든 원본 아케이드 속도로 실행)"
+
+msgid "Cadence fluide sur un écran à 57,52 Hz"
+msgstr "57.52Hz 화면에서 부드럽게 표시"
+
+msgid "Sur un écran réglé à 57,52 Hz (ou 115,05 Hz), une image du jeu par rafraîchissement (ou deux) :\naucune image doublée ou sautée. La vitesse reste celle de la borne, à 1 %% près.\nSans effet aux autres fréquences."
+msgstr "57.52Hz(또는 115.05Hz) 화면에서 한 번(또는 두 번) 갱신할 때마다 게임 프레임 하나를 표시합니다.\n프레임 중복이나 누락 없이 원본 속도와의 차이를 1%% 이내로 유지합니다.\n다른 주사율에서는 적용되지 않습니다."
+
+msgid "Caler sur l'écran (change la vitesse du jeu)"
+msgstr "화면 주사율에 동기화 (게임 속도 변경)"
+
+msgid "Fait tourner le jeu à une cadence qui divise exactement celle de l'écran : chaque image\nreste affichée le même temps et le mouvement est parfaitement fluide. Sur un écran à\n60, 120, 180 ou 240 Hz, le jeu tourne à 60 images/s, environ 4 %% plus vite que la borne\n(57,52) ; avec le son de référence, le son est aussi un peu plus rapide. Sans effet\nsur un écran à 144 ou 165 Hz, qui ne peut pas caler une cadence proche de la borne :\nutilisez alors la cadence VRR si l'écran gère G-Sync ou FreeSync.\nDécoché : le jeu tourne toujours à la vitesse de la borne."
+msgstr "화면 주사율을 정수로 나눈 값에 맞춰 게임을 실행합니다. 각 프레임의\n표시 시간이 일정해 움직임이 부드럽습니다. 60, 120, 180, 240Hz 화면에서는\n60 FPS로 실행되며 아케이드 원본(57.52 FPS)보다 약 4%% 빠릅니다.\n기준 사운드를 사용할 경우 소리도 조금 빨라집니다.\n144Hz나 165Hz에서는 원본과 가까운 속도로 동기화할 수 없어 적용되지 않습니다.\nG-Sync나 FreeSync를 지원하는 화면이라면 VRR을 사용하세요.\n끄면 항상 아케이드 원본 속도로 실행됩니다."
+
+msgid "Cadence VRR (G-Sync / FreeSync)"
+msgstr "가변 주사율 VRR (G-Sync / FreeSync)"
+
+msgid "Pour un écran à fréquence variable : chaque image dure exactement 1/57,52 s, l'écran\nse rafraîchit au rythme du jeu et chaque image reste affichée le même temps.\nLe VRR doit être actif dans l'écran et le pilote graphique ; sur un écran à\nfréquence fixe, le résultat ressemble au réglage par défaut."
+msgstr "가변 주사율 화면에서 프레임당 정확히 1/57.52초를 유지합니다.\n화면이 게임 속도에 맞춰 갱신되어 각 프레임의 표시 시간이 일정합니다.\n화면과 그래픽 드라이버 모두에서 VRR을 켜야 합니다.\n고정 주사율 화면에서는 기본 설정과 비슷하게 작동합니다."
+
+msgid "Actuellement : %s."
+msgstr "현재 상태: %s."
+
+msgid "Double tampon"
+msgstr "더블 버퍼링"
+
+msgid "Simple tampon"
+msgstr "싱글 버퍼링"
+
+msgid "Une image sur trois"
+msgstr "세 프레임당 한 번"
+
+msgid "Mode de dessin"
+msgstr "그리기 방식"
+
+msgid "Double tampon : chaque image est dessinée, comme dans le jeu. Simple tampon : une sur deux ;\nune image sur trois : une sur trois. Plus rapide ; le jeu lui-même n'est pas ralenti."
+msgstr "더블 버퍼링은 원본처럼 모든 프레임을 그립니다. 싱글 버퍼링은 두 프레임마다,\n세 프레임당 한 번은 세 프레임마다 그려 처리량을 줄입니다. 게임 속도는 그대로입니다."
+
+msgid "Natif 2x"
+msgstr "네이티브 2배"
+
+msgid "Désactivé"
+msgstr "끄기"
+
+msgid "Natif direct"
+msgstr "네이티브 직접 출력"
+
+msgid "Résolution du rendu"
+msgstr "렌더링 해상도"
+
+msgid "Les modes natifs suivent la fenêtre sous Direct3D 12.\n2x à 4x agrandissent la résolution d'origine."
+msgstr "Direct3D 12에서 네이티브 모드는 창 크기에 맞춰집니다.\n2배~4배는 원본 해상도를 확대합니다."
+
+msgid "Compteurs au bord de l'écran (expérimental)"
+msgstr "계기판을 화면 가장자리에 배치 (실험 기능)"
+
+msgid "Étirer le fond du ciel (expérimental)"
+msgstr "하늘 배경 늘리기 (실험 기능)"
+
+msgid "Montre davantage de la scène sur les côtés. Les compteurs restent en 4:3 au centre, ou bien\nles temps au tour, la position et les cartes passent sur les bords. En course, le ciel\ndes côtés est bleu uni, ou bien l'image du ciel du jeu étirée sur tout l'écran."
+msgstr "좌우 시야를 넓힙니다. 계기판을 중앙 4:3 영역에 유지하거나\n랩 타임, 순위, 지도를 화면 가장자리로 옮길 수 있습니다. 레이스 중 양옆 하늘은\n파란색으로 채우거나 원래 하늘 이미지를 화면 전체로 늘립니다."
+
+msgid "La plus courte"
+msgstr "가장 짧게"
+
+msgid "Plus courte"
+msgstr "짧게"
+
+msgid "Par défaut"
+msgstr "기본값"
+
+msgid "Plus loin"
+msgstr "멀리"
+
+msgid "Le plus loin"
+msgstr "가장 멀리"
+
+msgid "Distance d'affichage"
+msgstr "표시 거리"
+
+msgid "Le décor autour du circuit. L'écran large ajoute aussi le décor sur les côtés.\nPlus court réduit la portée ; plus loin ajoute arbres et bâtiments, pas la route."
+msgstr "코스 주변의 배경 표시 범위입니다. 와이드 화면에서는 양옆의 배경도 보입니다.\n짧게 하면 표시 범위가 줄고, 멀리 하면 나무와 건물이 더 보입니다. 도로는 그대로입니다."
+
+msgid "Décor en volume"
+msgstr "입체 배경"
+
+msgid "Sapins en volume, tribunes pleines, piliers sous le pont de Dinosaur Canyon.\nPris en compte au prochain lancement du jeu."
+msgstr "입체 침엽수, 관중이 가득 찬 관중석, Dinosaur Canyon 다리 아래의 교각을 표시합니다.\n다음 게임 실행 시 적용됩니다."
+
+msgid "Voitures adverses toujours détaillées"
+msgstr "상대 차량에 항상 최고 수준의 세부 묘사 적용"
+
+msgid "Un seul modèle, le plus détaillé, à toutes les distances : plus de voitures\nqui changent d'aspect en approchant. Pris en compte au prochain lancement du jeu."
+msgstr "모든 거리에서 가장 정교한 모델 하나만 사용합니다. 차량이 가까워질 때\n외형이 바뀌지 않습니다. 다음 게임 실행 시 적용됩니다."
+
+msgid "Ombres du soleil (ray tracing, expérimental)"
+msgstr "태양 그림자 (레이 트레이싱, 실험 기능)"
+
+msgid "Ombres projetées par le soleil du jeu (Direct3D 12, carte compatible ray tracing,\nrésolution native). Pris en compte au prochain lancement du jeu."
+msgstr "게임 속 햇빛이 만드는 그림자입니다. Direct3D 12, 레이 트레이싱 지원 그래픽 카드와\n네이티브 해상도가 필요합니다. 다음 게임 실행 시 적용됩니다."
+
+msgid "Lumière du ciel (expérimental)"
+msgstr "하늘빛 (실험 기능)"
+
+msgid "Le ciel éclaire de partout : plus sombre sous les voitures, sous le portique,\nau pied des murs. Pris en compte au prochain lancement du jeu."
+msgstr "하늘에서 사방으로 빛이 들어와 차량과 문형 구조물 아래, 벽 밑이 더 어두워집니다.\n다음 게임 실행 시 적용됩니다."
+
+msgid "%d degrés"
+msgstr "%d도"
+
+msgid "celle du jeu"
+msgstr "게임 기본값"
+
+msgid "Hauteur du soleil"
+msgstr "태양 고도"
+
+msgid "La direction reste celle du soleil du jeu. Plus bas, les ombres s'allongent\n(comme en fin d'après-midi). Pris en compte au prochain lancement du jeu."
+msgstr "햇빛 방향은 게임과 같습니다. 고도를 낮추면 늦은 오후처럼 그림자가 길어집니다.\n다음 게임 실행 시 적용됩니다."
+
+msgid "Lissage 120 images/s (expérimental)"
+msgstr "120 FPS 프레임 보간 (실험 기능)"
+
+msgid "Images intermédiaires entre celles du jeu. Demande le rendu Matériel et le double\ntampon.\nPris en compte au prochain lancement du jeu."
+msgstr "게임 프레임 사이에 중간 프레임을 생성합니다. 하드웨어 렌더링과\n더블 버퍼링이 필요합니다.\n다음 게임 실행 시 적용됩니다."
+
+msgid "PC (sRGB)"
+msgstr "PC (sRGB)"
+
+msgid "Borne %d,%d"
+msgstr "아케이드 %d.%d"
+
+msgid "Couleurs de l'écran (redémarrer le jeu)"
+msgstr "화면 색상 (게임 재시작)"
+
+msgid "Borne 2,2 à 2,6 : les couleurs du jeu comme sur l'écran à tube de la borne,\nplus profondes et moins délavées. Conseillé : 2,4 (réglage par défaut).\nPC : les mêmes couleurs avec la courbe d'un écran de PC, plus claires."
+msgstr "아케이드 2.2~2.6: 아케이드의 브라운관처럼 색상이 더 깊고\n선명해집니다. 권장 설정은 2.4입니다(기본값).\nPC: 같은 색상에 PC 화면의 감마 곡선을 적용해 더 밝게 표시합니다."
+
+msgid "Saturation des couleurs (redémarrer le jeu)"
+msgstr "색 채도 (게임 재시작)"
+
+msgid "100 %% (origine)"
+msgstr "100%% (원본)"
+
+msgid "Plus de 100 %% : des couleurs plus vives. 100 %% : les couleurs du jeu telles quelles."
+msgstr "100%% 초과 시 더 선명하게, 100%%에서는 게임 원래 색상으로 표시합니다."
+
+msgid "Affichage HDR10"
+msgstr "HDR10 출력"
+
+msgid "Sortie actuelle : %s"
+msgstr "현재 출력: %s"
+
+msgid "Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\nS'applique tout de suite ; le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."
+msgstr "Windows에서 HDR을 켠 화면용입니다(하드웨어 렌더링). 그래픽 API가 자동이면 Direct3D 12로 전환합니다.\n즉시 적용되며 게임 메뉴 오른쪽 아래에서 HDR10 또는 SDR 출력 상태를 확인할 수 있습니다."
+
+msgid "Intensité des couleurs RTX"
+msgstr "RTX 색상 강도"
+
+msgid "Profondeur des noirs HDR10"
+msgstr "HDR10 블랙 레벨"
+
+msgid "En direct. 0 % retrouve les noirs d’origine. Maintenez F8 pour comparer en jeu."
+msgstr "실시간으로 적용됩니다. 0%로 설정하면 원래의 검은색으로 돌아갑니다. 게임 중 F8을 길게 눌러 비교하세요."
+
+msgid "Personnalisé"
+msgstr "사용자 지정"
+
+msgid "Budget de polygones"
+msgstr "폴리곤 한도"
+
+msgid "Allocation personnalisée"
+msgstr "할당량 직접 지정"
+
+msgid "Remplace l'allocation automatique. De 1 à 1 000 000.\nTrop bas, du décor peut manquer ; trop haut, le jeu peut ralentir."
+msgstr "자동 할당 대신 1~1,000,000 사이의 값을 지정합니다.\n너무 낮으면 배경 일부가 사라지고 너무 높으면 게임이 느려질 수 있습니다."
+
+msgid "Allocation actuelle : %u. Elle suit l'écran large et la distance d'affichage.\nLa résolution et le suréchantillonnage ne la changent pas."
+msgstr "현재 할당량: %u. 화면 비율과 표시 거리에 따라 달라집니다.\n해상도와 슈퍼샘플링은 영향을 주지 않습니다."
+
+msgid "Course de nuit"
+msgstr "야간 레이스"
+
+msgid "Courir de nuit"
+msgstr "야간 주행"
+
+msgid "Le même interrupteur que « Ambiance » sur l'accueil. Pris en compte à la prochaine course."
+msgstr "홈 화면의 시간대 버튼과 같은 설정입니다. 다음 레이스부터 적용됩니다."
+
+msgid "Ce que la nuit change"
+msgstr "야간 모드 변경 사항"
+
+msgid "La nuit a son propre rendu : Matériel Direct3D 12, résolution Natif direct, double tampon, lissage 120 images/s et décor en volume."
+msgstr "야간에는 Direct3D 12 하드웨어 렌더링, 네이티브 직접 출력, 더블 버퍼링, 120 FPS 프레임 보간, 입체 배경이 적용됩니다."
+
+msgid "Vos réglages de jour restent enregistrés : ils reviennent dès que vous repassez en Jour."
+msgstr "주간 설정은 그대로 저장되며 낮으로 전환하면 다시 적용됩니다."
+
+msgid "Rendu de nuit en cours ; réglages de jour gardés de côté."
+msgstr "야간 렌더링 사용 중. 주간 설정은 따로 보관됩니다."
+
+msgid "Lumière"
+msgstr "조명"
+
+msgid "Les mêmes boutons que sur l'accueil ; ils valent de jour comme de nuit."
+msgstr "홈 화면과 같은 버튼입니다. 낮과 밤에 모두 적용됩니다."
+
+msgid "Ombres et lumière du ciel : version avec tracé de rayons seulement."
+msgstr "그림자와 하늘빛은 레이 트레이싱 버전에서만 사용할 수 있습니다."
+
+msgid "Deux pilotes sur le même ordinateur, chacun sur son écran et avec sa propre manette ou son volant. Il faut deux écrans branchés. Lancez-le avec le bouton « Deux joueurs · deux écrans » de l'accueil."
+msgstr "같은 PC에서 두 명이 각자의 화면과 게임패드 또는 휠로 플레이합니다. 화면 두 대를 연결한 후 홈 화면에서 ‘2인 플레이 · 화면 2개’를 누르세요."
+
+msgid "Trois pilotes : à l'étude, pas encore possible."
+msgstr "3인 플레이는 검토 중이며 아직 사용할 수 없습니다."
+
+msgid "Jeu en réseau (expérimental, réinitialiser)"
+msgstr "네트워크 플레이 (실험 기능, 초기화 필요)"
+
+msgid "Relier à d'autres bornes"
+msgstr "다른 기기와 연결"
+
+msgid "Port de cette borne"
+msgstr "이 기기의 포트"
+
+msgid "Borne suivante (hôte:port)"
+msgstr "다음 기기 (호스트:포트)"
+
+msgid "Synchroniser les images (chaque borne attend la principale)"
+msgstr "프레임 동기화 (각 기기가 주 기기를 기다림)"
+
+msgid "Réseau : %s"
+msgstr "네트워크: %s"
+
+msgid "Les bornes se relient en anneau par le réseau (Wi-Fi ou câble) : chacune écoute sur son\nport et se connecte à la suivante ; à deux, chacune a l'autre pour suivante. Tous les\nordinateurs peuvent prendre le même port, par exemple 15112, et Borne suivante =\nadresse de l'autre ordinateur:15112. En mode test (F2) > GAME SYSTEM, régler LINK ID\n(une MASTER, les autres SLAVE) et un CAR NUMBER différent sur chacune. Le jeu de 1994\n(révision A) permet le jeu en réseau."
+msgstr "각 기기는 Wi-Fi 또는 유선 네트워크에서 고리 형태로 연결됩니다. 각자 지정된 포트에서\n연결을 기다리고 다음 기기에 접속합니다. 2인 플레이에서는 서로를 다음 기기로 지정하세요.\n모든 PC가 같은 포트(예: 15112)를 사용해도 됩니다. 다음 기기에\n상대 PC 주소:15112를 입력하세요. 테스트 모드(F2) > GAME SYSTEM에서 LINK ID를\n한 대는 MASTER, 나머지는 SLAVE로 지정하고 CAR NUMBER는 모두 다르게 설정하세요.\n1994년판(리비전 A)이 네트워크 플레이를 지원합니다."
+
+msgid "Manette : %s"
+msgstr "게임패드: %s"
+
+msgid "aucune connectée"
+msgstr "연결된 게임패드 없음"
+
+msgid "Volants et joysticks : %s"
+msgstr "휠 및 조이스틱: %s"
+
+msgid "aucun connecté"
+msgstr "연결된 장치 없음"
+
+msgid "Direction"
+msgstr "조향"
+
+msgid "Accélérateur"
+msgstr "가속 페달"
+
+msgid "Frein"
+msgstr "브레이크 페달"
+
+msgid "Zone morte"
+msgstr "데드존"
+
+msgid "Inverser la direction"
+msgstr "조향 방향 반전"
+
+msgid "Zone morte du volant (expérimental)"
+msgstr "휠 데드존 (실험 기능)"
+
+msgid "Sensibilité du volant"
+msgstr "휠 감도"
+
+msgid "100 %% : linéaire. Plus bas : plus doux près du centre. Plus haut : plus vif.\nSeulement pour l'axe de direction d'un volant ou joystick ; le braquage complet est conservé."
+msgstr "100%%는 선형입니다. 낮추면 중앙 부근의 반응이 부드러워지고 높이면 더 민감해집니다.\n휠 또는 조이스틱의 조향 축에만 적용됩니다. 최대 조향각은 유지됩니다."
+
+msgid "Sensibilité du stick (manette)"
+msgstr "스틱 감도 (게임패드)"
+
+msgid "Vitesse de braquage (manette)"
+msgstr "조향 속도 (게임패드)"
+
+msgid "Immédiate"
+msgstr "즉시"
+
+msgid "Stick de la manette seulement. Sensibilité : plus bas, plus doux près du centre (braquage complet gardé).\nVitesse : à quelle vitesse le volant du jeu suit le stick, par image (100 %% : aussitôt)."
+msgstr "게임패드 스틱 전용입니다. 감도를 낮추면 중앙 부근에서 더 부드럽게 반응하며 최대 조향각은 유지됩니다.\n속도는 게임 속 휠이 프레임마다 스틱을 따라가는 빠르기입니다(100%%는 즉시 반응)."
+
+msgid "Gâchettes, sticks, volants et pédales sont analogiques. Pour affecter un axe de volant ou de pédale,\ncliquez sur son bouton, puis tournez le volant ou appuyez sur la pédale aussi loin que vous voulez\nle braquage ou la course complète, et relâchez : cela fixe sa plage."
+msgstr "트리거, 스틱, 휠, 페달은 아날로그 방식입니다. 휠 또는 페달 축을 지정하려면\n해당 버튼을 클릭한 다음 최대 입력으로 사용할 지점까지 휠을 돌리거나\n페달을 밟았다가 놓으세요. 이 범위가 입력 범위로 설정됩니다."
+
+msgid "Ancienne prise en charge des volants Logitech (redémarrer le jeu)"
+msgstr "구형 Logitech 휠 지원 (게임 재시작)"
+
+msgid "Volants Logitech par le pilote du système : nécessaire pour un volant listé mais qui ne fait\nrien quand on l'affecte (le Driving Force d'origine). Décoché : le pilote de SDL, qui donne\nle retour de force aux volants récents sous macOS. Après un changement, redémarrez et\naffectez de nouveau les commandes du volant."
+msgstr "시스템 드라이버로 Logitech 휠을 사용합니다. 목록에 있지만 지정해도 반응이 없는\n초기형 Driving Force 등에 필요합니다. 끄면 SDL 드라이버가 사용되며 macOS에서\n최신 휠의 포스 피드백을 지원합니다. 설정을 바꾼 후 게임을 다시 시작하고\n휠 조작을 다시 지정하세요."
+
+msgid "Retour de force (expérimental)"
+msgstr "포스 피드백 (실험 기능)"
+
+msgid "Coupé"
+msgstr "꺼짐"
+
+msgid "Inverser la force"
+msgstr "힘 방향 반전"
+
+msgid "Journal du retour de force"
+msgstr "포스 피드백 로그"
+
+msgid "Centrage calculé par le jeu"
+msgstr "게임에서 휠 복원력 계산"
+
+msgid "Pour un volant qui pousse aux chocs mais ne se recentre pas dans les virages : son pilote\nLinux n'a pas d'effet de ressort (la 1re ligne du journal dit \"spring no\").\nLe recentrage du jeu est alors calculé ici d'après la position du volant et\nenvoyé comme une force constante. Laissez décoché si le volant se recentre déjà."
+msgstr "충돌 시에는 휠에 힘이 전달되지만 코너에서 중앙으로 돌아오지 않는 경우에 사용하세요.\nLinux 드라이버에 스프링 효과가 없으면 로그 첫 줄에 \"spring no\"가 표시됩니다.\n이때 게임이 휠 위치에 따라 복원력을 계산해 일정한 힘으로 전달합니다.\n휠이 이미 중앙으로 돌아온다면 이 옵션을 끄세요."
+
+msgid "Le moteur du volant de la borne (recentrage, résistance, volant qui tire), sur l'appareil\naffecté à la direction ; une manette vibre quand la voiture est poussée. Actuellement : %s.\nVolants et retour de force ne sont pas encore testés sur du vrai matériel : avis bienvenus.\nLe journal va dans daytona.log, à côté de launcher.ini sous Windows, sinon dans le terminal."
+msgstr "조향 장치에 아케이드 휠 모터의 복원력, 저항과 당기는 힘을 전달합니다.\n게임패드는 차량이 밀릴 때 진동합니다. 현재 상태: %s.\n휠과 포스 피드백은 실제 기기에서 아직 검증되지 않았습니다. 사용 후 의견을 보내 주세요.\n로그는 Windows에서 launcher.ini 옆의 daytona.log에, 다른 환경에서는 터미널에 출력됩니다."
+
+msgid "Commande"
+msgstr "동작"
+
+msgid "Clavier"
+msgstr "키보드"
+
+msgid "Manette"
+msgstr "게임패드"
+
+msgid "Volant / joystick (expérimental)"
+msgstr "휠 / 조이스틱 (실험 기능)"
+
+msgid "Appuyez sur une touche..."
+msgstr "키를 누르세요..."
+
+msgid "Appuyez ou bougez..."
+msgstr "버튼을 누르거나 움직이세요..."
+
+msgid "effacer"
+msgstr "지우기"
+
+msgid "Aussi loin que voulu, puis relâchez..."
+msgstr "원하는 위치까지 움직였다가 놓으세요..."
+
+msgid "Appuyez, ou bougez à fond et relâchez..."
+msgstr "버튼을 누르거나 끝까지 움직였다가 놓으세요..."
+
+msgid "Échap annule une affectation ; Retour arrière efface une touche."
+msgstr "Esc로 지정을 취소하고 Backspace로 지정된 키를 지웁니다."
+
+msgid "Remettre les réglages par défaut"
+msgstr "기본 설정 복원"
+
+msgid "Effets"
+msgstr "효과음"
+
+msgid "L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n100 %% et 100 %% : le mélange de la carte son de la borne."
+msgstr "음악과 다른 모든 소리(엔진, 타이어 미끄러짐, 충돌)의 균형입니다.\n음악 100%%, 효과음 100%%는 아케이드 사운드 기판의 원래 배합입니다."
+
+msgid "Arcade"
+msgstr "아케이드"
+
+msgid "La musique de la borne, jouée par sa carte son. Toujours disponible."
+msgstr "아케이드 사운드 기판의 원본 음악입니다. 항상 사용할 수 있습니다."
+
+msgid "Saturn / Windows (CD)"
+msgstr "Saturn / Windows (CD)"
+
+msgid "Les pistes du CD, en fichiers WAV que vous avez extraits de votre disque."
+msgstr "보유한 CD에서 추출한 WAV 음악 파일입니다."
+
+msgid "Dreamcast"
+msgstr "Dreamcast"
+
+msgid "Les pistes de la version Dreamcast, en fichiers WAV extraits de votre disque."
+msgstr "보유한 Dreamcast 디스크에서 추출한 WAV 음악 파일입니다."
+
+msgid "Dans la ROM"
+msgstr "ROM에 포함됨"
+
+msgid "3 pistes sur 3 trouvées"
+msgstr "3곡 모두 찾음"
+
+msgid "%d pistes sur 3 trouvées"
+msgstr "3곡 중 %d곡 찾음"
+
+msgid "Fichiers absents"
+msgstr "파일 없음"
+
+msgid "Choisie"
+msgstr "선택됨"
+
+msgid "Dossier des musiques (vide : musiques-locales, à côté du jeu)"
+msgstr "음악 폴더 (비워 두면 게임 폴더의 musiques-locales 사용)"
+
+msgid "Les fichiers restent sur ce PC : le jeu ne les copie ni ne les envoie. S'il manque une piste, la musique de la borne la remplace."
+msgstr "파일은 이 PC에만 보관됩니다. 게임은 파일을 복사하거나 전송하지 않습니다. 곡이 없으면 아케이드 음악으로 대체됩니다."
+
+msgid "Moteur du son"
+msgstr "사운드 엔진"
+
+msgid "Son natif (expérimental, réinitialiser)"
+msgstr "네이티브 사운드 (실험 기능, 초기화 필요)"
+
+msgid "Séquenceur et mixeur natifs ; le son de référence reste disponible pour comparer."
+msgstr "네이티브 시퀀서와 믹서를 사용합니다. 비교를 위해 기준 사운드도 사용할 수 있습니다."
+
+msgid "Impossible de lancer la course."
+msgstr "레이스를 시작할 수 없습니다."
+
+msgid "SÃ©lectionnez votre ROM et activez deux Ã©crans en bureau Ã©tendu."
+msgstr "ROM을 선택하고 두 화면을 확장 모드로 설정하세요."
+
+msgid " sur un écran à %.2f Hz"
+msgstr " (화면 주사율 %.2fHz)"
+
+msgid "vitesse de la borne, 57,52 images/s%s"
+msgstr "아케이드 원본 속도, 57.52 FPS%s"
+
+msgid "à chaque rafraîchissement"
+msgstr "화면을 갱신할 때마다"
+
+msgid "tous les %d rafraîchissements"
+msgstr "화면을 %d번 갱신할 때마다"
+
+msgid ", vitesse %+.1f %%"
+msgstr ", 속도 %+.1f%%"
+
+msgid "calé, %.2f images/s, une image %s%s%s"
+msgstr "동기화, %.2f FPS, %s 한 프레임%s%s"
+
+msgid "VRR, 57,52 images/s, chacune tenue 17,38 ms%s"
+msgstr "VRR, 57.52 FPS, 프레임당 17.38ms%s"
+
+msgid "Volant générique"
+msgstr "일반 레이싱 휠"
+
+msgid "Pédalier générique"
+msgstr "일반 페달 세트"
+
+msgid "Levier générique (H ou séquentiel)"
+msgstr "일반 변속기 (H 패턴 또는 시퀀셜)"
+
+msgid "Frein à main générique"
+msgstr "일반 핸드브레이크"
+
+msgid "Boîtier de boutons générique"
+msgstr "일반 버튼 박스"
+
+msgid "Périphérique générique"
+msgstr "일반 장치"
+
+msgid "volant (mode compatibilité)"
+msgstr "레이싱 휠 (호환 모드)"
+
+msgid "volant à retour de force"
+msgstr "포스 피드백 휠"
+
+msgid "base libre"
+msgstr "독립형 휠 베이스"
+
+msgid "Volant (base et jante)"
+msgstr "레이싱 휠 (베이스 및 림)"
+
+msgid "Pédalier"
+msgstr "페달 세트"
+
+msgid "Levier de vitesses"
+msgstr "변속기"
+
+msgid "Frein à main"
+msgstr "핸드브레이크"
+
+msgid "Boîtier de boutons"
+msgstr "버튼 박스"
+
+msgid "Périphérique"
+msgstr "장치"
+
+msgid "aucune fonction"
+msgstr "지정된 기능 없음"
+
+msgid "Volant"
+msgstr "레이싱 휠"
+
+msgid "Bouton %d"
+msgstr "버튼 %d"
+
+msgid "Volants, pédaliers et leviers : identifier, tester et affecter. Les affectations sont celles de la course."
+msgstr "휠, 페달, 변속기를 확인하고 테스트한 뒤 기능을 지정하세요. 지정한 설정은 레이스에 적용됩니다."
+
+msgid "Périphériques connectés"
+msgstr "연결된 장치"
+
+msgid "Aucun. Branchez le volant, attendez quelques secondes ; sous Windows, vérifiez qu'il apparaît dans « Configurer les contrôleurs de jeu USB » (joy.cpl)."
+msgstr "연결된 장치가 없습니다. 휠을 연결하고 몇 초 기다리세요. Windows에서는 ‘USB 게임 컨트롤러 설정’(joy.cpl)에 표시되는지 확인하세요."
+
+msgid "Choisissez un périphérique à gauche."
+msgstr "왼쪽에서 장치를 선택하세요."
+
+msgid "USB %04x:%04x, %d boutons, %d axes, %d croix%s"
+msgstr "USB %04x:%04x, 버튼 %d개, 축 %d개, 방향 패드 %d개%s"
+
+msgid ", aussi vu comme manette"
+msgstr ", 게임패드로도 인식됨"
+
+msgid "Modèle non reconnu%s : profil générique. Choisissez le modèle ci-dessous s'il figure dans la liste."
+msgstr "알 수 없는 모델%s입니다. 일반 프로필을 사용합니다. 아래 목록에 해당 모델이 있으면 선택하세요."
+
+msgid "La jante envoie ses boutons par la base : SDL ne dit pas quelle jante est montée."
+msgstr "휠 림의 버튼 신호는 베이스를 통해 전송되므로 SDL에서는 장착된 림을 구분하지 못합니다."
+
+msgid "Automatique : "
+msgstr "자동: "
+
+msgid "Modèle"
+msgstr "모델"
+
+msgid " (conflit)"
+msgstr " (충돌)"
+
+msgid "Axe %d"
+msgstr "축 %d"
+
+msgid "Actuellement : %s"
+msgstr "현재 설정: %s"
+
+msgid "Aucune fonction"
+msgstr "기능 없음"
+
+msgid "Aussi loin que voulu, puis relâchez... (Échap : annuler)"
+msgstr "원하는 위치까지 움직였다가 놓으세요... (Esc로 취소)"
+
+msgid "Bougez l'axe à fond puis relâchez (Échap : annuler)"
+msgstr "축을 끝까지 움직인 다음 놓으세요 (Esc로 취소)"
+
+msgid "Bouton %d%s : %s%s\n"
+msgstr "버튼 %d%s: %s%s\n"
+
+msgid " (appuyé)"
+msgstr " (누름)"
+
+msgid "Hors dessin : boutons %d à %d. Appuyez pour les voir ici."
+msgstr "그림에 없는 버튼: %d~%d. 버튼을 누르면 여기에 표시됩니다."
+
+msgid "Conflit : %s et %s sur la même commande (%s)."
+msgstr "충돌: %s 및 %s에 같은 조작(%s)이 지정되었습니다."
+
+msgid "Braquage"
+msgstr "조향각"
+
+msgid "Levier : %s   Grille en H : %s   Séquentiel : %s%s"
+msgstr "변속기: %s   H 패턴: %s   시퀀셜: %s%s"
+
+msgid "affecté"
+msgstr "지정됨"
+
+msgid "non affecté"
+msgstr "미지정"
+
+msgid " (non affecté)"
+msgstr " (미지정)"
+
+msgid "Retour de force et vibrations"
+msgstr "포스 피드백 및 진동"
+
+msgid "Avant un essai : mains hors du volant, rien autour. L'essai s'arrête seul à la fin."
+msgstr "테스트 전에 휠에서 손을 떼고 주변을 비우세요. 테스트는 끝나면 자동으로 멈춥니다."
+
+msgid "Intensité de l'essai"
+msgstr "테스트 강도"
+
+msgid "Forte intensité : une base directe peut tourner vivement."
+msgstr "강도가 높으면 다이렉트 드라이브 휠이 갑자기 빠르게 회전할 수 있습니다."
+
+msgid "Effet envoyé au périphérique."
+msgstr "장치에 효과를 전송했습니다."
+
+msgid "Effet refusé : %s"
+msgstr "효과가 거부되었습니다: %s"
+
+msgid "Non exposé par ce périphérique ou son pilote."
+msgstr "장치 또는 드라이버가 이 기능을 제공하지 않습니다."
+
+msgid "Tester le retour de force (impulsion vers la droite)"
+msgstr "포스 피드백 테스트 (오른쪽으로 짧게 힘을 가함)"
+
+msgid "Vers la gauche"
+msgstr "왼쪽으로"
+
+msgid "Force constante (1,5 s)"
+msgstr "일정한 힘 (1.5초)"
+
+msgid "Ressort (2 s)"
+msgstr "스프링 (2초)"
+
+msgid "Friction (2 s)"
+msgstr "마찰 (2초)"
+
+msgid "Vibrations (0,5 s)"
+msgstr "진동 (0.5초)"
+
+msgid "ARRÊT"
+msgstr "정지"
+
+msgid "Essai en cours..."
+msgstr "테스트 중..."
+
+msgid "Aucun essai en cours."
+msgstr "진행 중인 테스트가 없습니다."
+
+msgid "Indisponible ici : %s."
+msgstr "여기서는 사용할 수 없습니다: %s."
+
+msgid "Pilote du retour de force : %s"
+msgstr "포스 피드백 드라이버: %s"
+
+msgid "Vibreurs de pédales et pédales actives : pilotés par le logiciel de leur fabricant, pas par SDL ; non pris en charge pour l'instant. Les pédales restent utilisables pour conduire."
+msgstr "페달 진동과 액티브 페달은 SDL이 아닌 제조사 소프트웨어에서 제어하므로 현재 지원하지 않습니다. 주행 시 페달 입력은 사용할 수 있습니다."
+
+msgid "L'avez-vous senti tirer vers la droite ?"
+msgstr "오른쪽으로 당기는 힘이 느껴졌나요?"
+
+msgid "L'avez-vous senti tirer vers la gauche ?"
+msgstr "왼쪽으로 당기는 힘이 느껴졌나요?"
+
+msgid "Oui, dans ce sens"
+msgstr "예, 그 방향입니다"
+
+msgid "Sens correct : rien à changer."
+msgstr "방향이 맞습니다. 변경할 필요가 없습니다."
+
+msgid "Non, dans l'autre sens"
+msgstr "아니요, 반대 방향입니다"
+
+msgid "« Inverser la force » a été changé ; refaites l'essai pour vérifier."
+msgstr "‘힘 방향 반전’ 설정을 변경했습니다. 다시 테스트해 확인하세요."
+
+msgid "Rien senti"
+msgstr "느껴지지 않음"
+
+msgid "Rien senti : augmentez un peu l'intensité, vérifiez le logiciel du fabricant (force globale, mode PC) et que le jeu est autorisé à piloter le volant."
+msgstr "힘이 느껴지지 않으면 강도를 조금 높이세요. 제조사 소프트웨어의 전체 강도와 PC 모드를 확인하고 게임이 휠을 제어할 수 있는지 확인하세요."
+
+msgid "Senti"
+msgstr "느껴짐"
+
+msgid "Effet senti."
+msgstr "효과를 확인했습니다."
+
+msgid "Rien senti : cet effet n'est peut-être pas rendu par ce pilote."
+msgstr "효과가 느껴지지 않으면 이 드라이버가 해당 효과를 지원하지 않을 수 있습니다."
+
+msgid "En course : retour de force %d %%%s."
+msgstr "주행 중 포스 피드백: %d%%%s."
+
+msgid ", force inversée"
+msgstr ", 힘 방향 반전"
+
+msgid "Journal des commandes (diagnostic)"
+msgstr "조작 로그 (진단용)"
+
+msgid "Écrit dans daytona.log chaque appui et relâchement, les affectations relues et les actions reçues en course. Utile pour un signalement."
+msgstr "버튼을 누르고 놓은 기록, 다시 불러온 키 설정, 주행 중 입력을 daytona.log에 기록합니다. 문제를 제보할 때 유용합니다."
+
+msgid "Joueurs sur ce PC"
+msgstr "이 PC의 플레이어 수"
+
+msgid "1 joueur (solo)"
+msgstr "1인 플레이 (싱글)"
+
+msgid "2 joueurs en local"
+msgstr "로컬 2인 플레이"
+
+msgid "3 joueurs en local (expérimental)"
+msgstr "로컬 3인 플레이 (실험 기능)"
+
+msgid "Joueur 3"
+msgstr "플레이어 3"
+
+msgid "Préparation de la course à trois…"
+msgstr "3인 레이스 준비 중…"
+
+msgid "Vérifiez la ROM et les écrans du multijoueur local."
+msgstr "ROM과 로컬 멀티플레이 화면 설정을 확인하세요."
+
+msgid "Sur l'accueil, choisissez deux ou trois joueurs puis Jouer. Course sur Beginner, de jour. J1 utilise le clavier ou un volant. J2 et J3 ont chacun une manette."
+msgstr "홈 화면에서 2인 또는 3인을 선택한 뒤 플레이를 누르세요. Beginner에서 낮에 주행합니다. 1P는 키보드 또는 휠을, 2P와 3P는 각자 게임패드를 사용합니다."
+
+msgid "Multijoueur local"
+msgstr "로컬 멀티플레이"
+
+msgid "TROIS JOUEURS"
+msgstr "3인 플레이"
+
+msgid "Halos des feux"
+msgstr "조명 번짐"
+
+msgid "Halo autour des lumières"
+msgstr "조명 주변 빛 번짐"
+
+msgid "Éclat en étoile"
+msgstr "별 모양 빛 번짐"
+
+msgid "Seuls les feux plus vifs que leurs alentours brillent : lampadaires, projecteurs, feux des voitures. La piste, le ciel et le HUD restent nets. Les deux à 0 : effet coupé, sans aucun coût. Se règle pendant la course."
+msgstr "가로등, 투광등, 차량 등화처럼 주변보다 밝은 광원에만 빛 번짐을 적용합니다. 도로와 하늘, HUD는 선명하게 유지됩니다. 두 값을 모두 0으로 설정하면 효과가 꺼져 성능에 영향을 주지 않습니다. 주행 중에도 조절할 수 있습니다."
+
+msgid "Arrêt"
+msgstr "끄기"
+
+msgid "Pénombre"
+msgstr "어둡게"
+
+msgid "Pénombre sur Beginner"
+msgstr "Beginner 야간 밝기 낮추기"
+
+msgid "Origine"
+msgstr "원본"
+
+msgid "Assombrit le clair de lune et le cumul des projecteurs au départ. 0 : éclairage d'origine."
+msgstr "출발 지점의 달빛과 겹쳐 비치는 투광등의 밝기를 낮춥니다. 0은 원본 조명입니다."
+
+msgid "Durée de course"
+msgstr "레이스 길이"
+
+msgid "Normale (8, 4 et 2 tours)"
+msgstr "일반 (8, 4, 2바퀴)"
+
+msgid "Grand Prix (20, 10 et 5 tours)"
+msgstr "그랑프리 (20, 10, 5바퀴)"
+
+msgid "Endurance (80, 40 et 20 tours)"
+msgstr "내구 레이스 (80, 40, 20바퀴)"
+
+msgid "Partie en réseau"
+msgstr "네트워크 플레이"
+
+msgid "Héberger une partie"
+msgstr "방 만들기"
+
+msgid "Partagez le code de la partie avec les autres joueurs."
+msgstr "다른 플레이어에게 방 코드를 공유하세요."
+
+msgid "Tours sur Beginner, Advanced et Expert. En réseau, l’hôte choisit la durée de la course."
+msgstr "Beginner, Advanced, Expert 순서의 랩 수입니다. 네트워크 플레이에서는 방장이 레이스 길이를 정합니다."
+
+msgid "Course terminée"
+msgstr "레이스 종료"
+
+msgid "Rejoindre"
+msgstr "참가"
+
+msgid "Collez le code de partie reçu de l'hôte, puis Rejoindre."
+msgstr "방장에게 받은 방 코드를 붙여 넣고 참가를 누르세요."
+
+msgid "Code de partie :"
+msgstr "방 코드:"
+
+msgid "Copier"
+msgstr "복사"
+
+msgid "Lancer la partie"
+msgstr "레이스 시작"
+
+msgid "Quitter la partie"
+msgstr "방 나가기"
+
+msgid "Les joueurs sur un autre réseau ont besoin que ce port soit ouvert sur votre box."
+msgstr "다른 네트워크의 플레이어가 참가하려면 공유기에서 이 포트를 열어야 합니다."
+
+msgid "Anneau de bornes (ancien mode, réglages à la main)"
+msgstr "아케이드 기기 연결 (기존 방식, 수동 설정)"
+
+msgid "Connexion à l'hôte..."
+msgstr "방장에게 연결 중..."
+
+msgid "En attente de joueurs : %d/%d"
+msgstr "플레이어 대기 중: %d/%d"
+
+msgid "Dans la partie : %d joueurs. L'hôte lance la course."
+msgstr "참가 인원: %d명. 방장이 레이스를 시작합니다."
+
+msgid "Relié : borne %d sur %d"
+msgstr "연결됨: 기기 %d/%d"
+
+msgid "Borne %d sur %d : liaison en cours..."
+msgstr "기기 %d/%d: 연결 중..."
+
+msgid "Versions du jeu différentes : l'hôte a la %s, vous la %s."
+msgstr "게임 버전이 다릅니다. 방장 버전은 %s, 내 버전은 %s입니다."
+
+msgid "Port déjà utilisé : impossible d'héberger."
+msgstr "포트가 이미 사용 중이어서 방을 만들 수 없습니다."
+
+msgid "Code de partie illisible."
+msgstr "방 코드를 읽을 수 없습니다."
+
+msgid "Adresse de l'hôte introuvable."
+msgstr "방장의 주소를 찾을 수 없습니다."
+
+msgid "L'hôte ne répond pas."
+msgstr "방장이 응답하지 않습니다."
+
+msgid "Versions du jeu différentes."
+msgstr "게임 버전이 다릅니다."
+
+msgid "La partie est complète (8 bornes)."
+msgstr "방이 가득 찼습니다(최대 8대)."
+
+msgid "La course a déjà commencé."
+msgstr "이미 레이스가 시작되었습니다."
+
+msgid "Version de liaison incompatible : mettez le jeu à jour."
+msgstr "연결 버전이 호환되지 않습니다. 게임을 업데이트하세요."
+
+msgid "Un joueur a quitté la partie."
+msgstr "플레이어가 방을 나갔습니다."
+
+msgid "L'hôte a quitté la partie."
+msgstr "방장이 방을 나갔습니다."
+
+msgid "Un joueur ne suit plus (réseau trop lent)."
+msgstr "네트워크가 느려 플레이어 한 명의 동기화가 끊겼습니다."
+
+msgid "Internet : ouverture du port sur la box..."
+msgstr "인터넷: 공유기에서 포트를 여는 중..."
+
+msgid "Internet : port %d ouvert sur la box (adresse publique %s). Le code marche aussi hors de chez vous."
+msgstr "인터넷: 공유기의 %d번 포트가 열렸습니다(공인 주소 %s). 외부에서도 이 코드로 참가할 수 있습니다."
+
+msgid "Internet : la box n'a pas répondu (UPnP désactivé ?). Pour des joueurs hors de chez vous, ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "인터넷: 공유기가 응답하지 않습니다. UPnP가 꺼져 있을 수 있습니다. 외부에서 참가하려면 공유기 설정에서 TCP %d번 포트를 이 PC로 연결하세요."
+
+msgid "Internet : la box a refusé d'ouvrir le port. Ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "인터넷: 공유기가 포트 개방을 거부했습니다. 공유기 설정에서 TCP %d번 포트를 이 PC로 연결하세요."
+
+msgid "Internet : la box n'a pas d'adresse publique (partagée par l'opérateur). Seuls les joueurs de votre réseau peuvent rejoindre."
+msgstr "인터넷: 통신사가 주소를 공유하므로 공유기에 자체 공인 주소가 없습니다. 같은 네트워크의 플레이어만 참가할 수 있습니다."
+
+msgid "Relais Internet"
+msgstr "인터넷 중계 서버"
+
+msgid "Pour jouer avec des amis hors de chez vous sans régler la box. Tous les joueurs mettent la même adresse."
+msgstr "공유기 설정을 바꾸지 않고 외부의 친구들과 플레이할 수 있습니다. 모든 플레이어가 같은 주소를 입력하세요."
+
+msgid "Relais Internet : connexion..."
+msgstr "인터넷 중계 서버에 연결 중..."
+
+msgid "Relais Internet : prêt. Les joueurs hors de chez vous passent par lui si besoin."
+msgstr "인터넷 중계 서버 준비 완료. 필요할 경우 외부 플레이어가 중계 서버를 통해 접속합니다."
+
+msgid "Partie rejointe par le relais Internet."
+msgstr "인터넷 중계 서버를 통해 방에 참가했습니다."
+
+msgid "Relais Internet : en attente de la box..."
+msgstr "인터넷 중계 서버: 공유기 응답 대기 중..."
+
+msgid "Passage par le relais Internet..."
+msgstr "인터넷 중계 서버로 전환 중..."
+
+msgid "Relais Internet injoignable."
+msgstr "인터넷 중계 서버에 연결할 수 없습니다."
+
+msgid "Le relais Internet a refusé la connexion."
+msgstr "인터넷 중계 서버가 연결을 거부했습니다."
+
+msgid "Adresse du relais Internet illisible."
+msgstr "인터넷 중계 서버 주소를 읽을 수 없습니다."
+
+msgid "Relais Internet : impossible d'ouvrir le pont local."
+msgstr "인터넷 중계 서버: 로컬 브리지를 열 수 없습니다."
+
+msgid "Le relais ne trouve pas cette partie (l'hôte n'y est pas)."
+msgstr "중계 서버에서 방을 찾을 수 없습니다. 방장이 접속하지 않았습니다."
+
+msgid "Partie pleine sur le relais."
+msgstr "중계 서버의 방이 가득 찼습니다."
+
+msgid "Ce code de partie est déjà utilisé sur le relais."
+msgstr "중계 서버에서 이미 사용 중인 방 코드입니다."
+
+msgid "Liaison avec le relais Internet perdue."
+msgstr "인터넷 중계 서버와의 연결이 끊겼습니다."
+
+msgid "Relais Internet non disponible sur ce système."
+msgstr "이 시스템에서는 인터넷 중계 서버를 사용할 수 없습니다."
+
+msgid "Course choisie par l'hôte : %s, %d tours"
+msgstr "방장이 선택한 레이스: %s, %d바퀴"
+
+msgid "Course terminée. En attente des autres joueurs : %d/%d"
+msgstr "레이스가 끝났습니다. 다른 플레이어 대기 중: %d/%d"
+
+msgid "Connexion aux autres joueurs..."
+msgstr "다른 플레이어에게 연결 중..."
+
+msgid "Sur la ligne de départ : %d joueurs sur %d"
+msgstr "출발선에 도착한 플레이어: %d/%d명"
+
+msgid "Pilotes prêts : %d/%d"
+msgstr "준비된 드라이버: %d/%d"
+
+msgid "Je suis prêt"
+msgstr "준비 완료"
+
+msgid "Copier le lien d’invitation"
+msgstr "초대 링크 복사"
+
+msgid "Inviter sur Discord"
+msgstr "Discord로 초대"
+
+msgid "Envoi impossible. Réessayez ou copiez le lien."
+msgstr "보내지 못했습니다. 다시 시도하거나 링크를 복사하세요."
+
+msgid "Envoi sur Discord…"
+msgstr "Discord로 보내는 중…"
+
+msgid "Invitation publiée sur Discord."
+msgstr "Discord에 초대가 게시되었습니다."
+
+msgid "Créer une course et inviter sur Discord"
+msgstr "레이스를 만들고 Discord로 초대"
+
+msgid "Annonce Discord indisponible. Partagez le code ou le lien."
+msgstr "Discord에 게시할 수 없습니다. 코드나 링크를 공유하세요."
+
+msgid "Salle d’attente"
+msgstr "대기실"
+
+msgid "Prêt · Annuler"
+msgstr "준비 · 취소"
+
+msgid "Joueurs dans la salle"
+msgstr "대기실의 플레이어"
+
+msgid "Hôte"
+msgstr "방장"
+
+msgid "Vous"
+msgstr "나"
+
+msgid "Autre pilote %d"
+msgstr "다른 드라이버 %d"
+
+msgid "Langue / Language"
+msgstr "언어 / Language"
+
+msgid "Pause"
+msgstr "일시정지"
+
+msgid "VOL"
+msgstr "음량"

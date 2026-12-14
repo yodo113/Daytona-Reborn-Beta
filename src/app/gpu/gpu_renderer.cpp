@@ -3,6 +3,8 @@
 #include "nightona_canyon.h"
 #include "nightona_expert.h"
 #include "nightona_gen.h"
+#include "night_glow_mode.h"
+#include "night_lamps_gen.h"
 #include "app/choix.h"
 #include "colour_chart.h"
 #include "app/gpu/gpu_renderer.h"
@@ -33,6 +35,34 @@
 // d'un cheveu (2e-4 relatif, 1 cm a 45 u), assez pour les touffes posees a
 // 4 cm au-dessus de la route, trop peu pour passer devant la glissiere.
 static constexpr float kTrueNear = 0.05f, kCherryBias = 1.0002f;
+// The cars have overlapping paint, glass and decals authored in draw order.
+// Undo Geo::z_sort_value for the entire face, preserving ties by submission
+// order. A small forward bias keeps wheels from being cut by the road.
+static float actor_depth(const rt::GeoPoly &poly) {
+    const int exponent = poly.z >> 12;
+    const int scale = ((unsigned(poly.object_z_adjust) >> 23) & 255) - 127;
+    const float fraction = float(poly.z & 4095) / 4096.f;
+    const float z = std::ldexp(exponent ? 1.f + fraction : fraction, scale + std::max(0, exponent - 1));
+    return 1.f - 0.25f / std::max(0.27f, 0.8f * z);
+}
+// In a chase view the arcade contact solver can separate two cars a tick
+// after their skins intersect. Keep the nearer car's own painter order
+// as one layer while a rear quarter passes through the driver's glass.
+static bool chase_contact(std::span<const rt::GeoPoly> polys) {
+    const auto driver = std::find_if(polys.begin(), polys.end(), [](const auto &p) {
+        return !p.mobile_key.slot && p.mobile_key.part == 0x7d68;
+    });
+    if (driver == polys.end()) return false;
+    const float *m = driver->object_matrix;
+    if (std::abs(m[9]) > .1f || m[11] < 3.f || m[11] > 9.f || m[8] < .8f) return false;
+    return std::any_of(polys.begin(), polys.end(), [m](const auto &p) {
+        if (!rt::is_opponent_body_part(p.mobile_key.part)) return false;
+        const float *other = p.object_matrix;
+        const float dz = other[11] - m[11];
+        return dz >= -.3f && dz < 3.9f && std::abs(other[9] - m[9]) < 1.85f &&
+               std::abs(other[10] - m[10]) < 1.5f;
+    });
+}
 namespace {
 // The Expert launch pad shares its texture page between the tank and boosters.
 constexpr float tank_x = 523.1115f, tank_z = -959.0224f;
@@ -231,8 +261,20 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
 
     SDL_GPUShader *vs_poly = shader(k_vs_poly_spv, sizeof k_vs_poly_spv, k_vs_poly_dxil, sizeof k_vs_poly_dxil,
                                     k_vs_poly_msl, "vs_poly", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
-    SDL_GPUShader *ps_poly = shader(k_ps_poly_spv, sizeof k_ps_poly_spv, night ? night_ps_poly : wall_mips::buffer?cache_shader:filtered_dxil, night ? sizeof night_ps_poly : wall_mips::buffer?sizeof cache_shader:sizeof filtered_dxil,
-                                    k_ps_poly_msl, "ps_poly", SDL_GPU_SHADERSTAGE_FRAGMENT, night ? 1 : 0, 0, wall_mips::buffer ? 6 : 4);
+    auto polygon_shader = [&](const unsigned char *code, size_t bytes) {
+        return shader(k_ps_poly_spv, sizeof k_ps_poly_spv, code, bytes, k_ps_poly_msl, "ps_poly",
+                      SDL_GPU_SHADERSTAGE_FRAGMENT, night ? 1 : 0, 0, wall_mips::buffer ? 6 : 4);
+    };
+    SDL_GPUShader *ps_poly = nullptr;
+    if (night && app::night_glow_mode() == app::GlowMode::SoftHaloAndLamps) {
+        ps_poly = polygon_shader(k_lamps_ps_poly_dxil, sizeof k_lamps_ps_poly_dxil);
+        std::printf("daytona: soft lamps %s\n", ps_poly ? "active" : "unavailable, using reference");
+    }
+    if (!ps_poly) {
+        if (night) ps_poly = polygon_shader(night_ps_poly, sizeof night_ps_poly);
+        else if (wall_mips::buffer) ps_poly = polygon_shader(cache_shader, sizeof cache_shader);
+        else ps_poly = polygon_shader(filtered_dxil, sizeof filtered_dxil);
+    }
     SDL_GPUShader *vs_quad = shader(k_vs_quad_spv, sizeof k_vs_quad_spv, k_vs_quad_dxil, sizeof k_vs_quad_dxil,
                                     k_vs_quad_msl, "vs_quad", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
     SDL_GPUShader *ps_quad = shader(k_ps_quad_spv, sizeof k_ps_quad_spv, k_ps_quad_dxil, sizeof k_ps_quad_dxil,
@@ -279,7 +321,12 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
     pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS; // earlier in the order wins
     pi.target_info.color_target_descriptions = &color;
     pi.target_info.num_color_targets = 1;
-    pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+#if defined(M2_EXTRA_COURSES)
+    if (SDL_GPUTextureSupportsFormat(dev_, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTURETYPE_2D,
+                                     SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET))
+        main_depth_format_ = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+#endif
+    pi.target_info.depth_stencil_format = main_depth_format_;
     pi.target_info.has_depth_stencil_target = true;
     poly_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &pi);
     if (use_dxil && SDL_GPUTextureSupportsFormat(dev_, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTURETYPE_2D,
@@ -289,7 +336,7 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
         pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
         cherry_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &pi);
         pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
-        pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+        pi.target_info.depth_stencil_format = main_depth_format_;
     }
 
     // Layers: a textured quad; no depth test.
@@ -312,7 +359,7 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
     qi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
     qi.target_info.color_target_descriptions = &color;
     qi.target_info.num_color_targets = 1;
-    qi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+    qi.target_info.depth_stencil_format = main_depth_format_;
     qi.target_info.has_depth_stencil_target = true; // same pass as the polygons
     // De nuit, les couches avant (HUD) laissent alpha 0 sur l'image : les
     // halos (night_glow.h) ne naissent que du decor et des voitures. La passe
@@ -436,7 +483,7 @@ bool GpuRenderer::ensure(int w, int h, int pixel_w, int pixel_h, uint32_t vert_b
         if (depth_) SDL_ReleaseGPUTexture(dev_, depth_), depth_ = nullptr;
         ti.width = Uint32(pixel_w);
         ti.height = Uint32(pixel_h);
-        ti.format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+        ti.format = main_depth_format_;
         ti.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
         depth_ = SDL_CreateGPUTexture(dev_, &ti);
         if (!depth_) return false;
@@ -501,7 +548,16 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     const int lod_bias = int(std::lround(128.0 * std::log2(double(scale))));
 
     // Raster::render: windows from the last down to 0, low z first, newest first within z.
-    std::vector<rt::GeoPoly> fixtures;
+    static const bool pool = [] {
+        const char *v = std::getenv("M2_REUSE_FIXTURES");
+        return v && std::strcmp(v, "1") == 0;
+    }();
+    static const char *mode = std::getenv("M2_PACKED_ORDER");
+    static const bool packed = mode && std::strcmp(mode, "1") == 0;
+    static const bool validate = mode && std::strcmp(mode, "check") == 0;
+    std::vector<rt::GeoPoly> temp;
+    auto &fixtures = pool ? night_fixtures_ : temp;
+    fixtures.clear();
     const bool lit_course = nightona::requested() && rua::beginner;
     const bool lit_canyon = nightona::requested() && rt::Geo::scenery_course()==1;
     const bool lit_expert = nightona::requested() && rt::Geo::scenery_course()==2;
@@ -528,19 +584,48 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         if(index<polys.size()) return polys[index];
         return index<first_blossom ? fixtures[index-polys.size()] : blossoms[index-first_blossom];
     };
-    order_.resize(first_blossom + blossoms.size());
-    std::iota(order_.begin(), order_.end(), size_t(0));
-    std::sort(order_.begin(), order_.end(), [&](size_t a, size_t b) {
-        const auto &left = polygon(a), &right = polygon(b);
-        if (cherry_deferred_) {
-            const bool ca = a >= first_blossom, cb = b >= first_blossom;
-            if (ca != cb) return cb;
+    auto reference = [&] {
+        order_.resize(first_blossom + blossoms.size());
+        std::iota(order_.begin(), order_.end(), size_t(0));
+        std::sort(order_.begin(), order_.end(), [&](size_t a, size_t b) {
+            const auto &left = polygon(a), &right = polygon(b);
+            if (cherry_deferred_) {
+                const bool ca = a >= first_blossom, cb = b >= first_blossom;
+                if (ca != cb) return cb;
+            }
+            if (left.window != right.window) return left.window > right.window;
+            if (left.z != right.z) return left.z < right.z;
+            return a > b;
+        });
+    };
+    const size_t count = first_blossom + blossoms.size();
+    if ((packed || validate) && count <= UINT32_MAX) {
+        // Numeric order matches the painter: deferred group last, window
+        // descending, depth ascending, then newest polygon first.
+        packed_order_.resize(count);
+        for (size_t i = 0; i < count; ++i) {
+            const auto &poly = polygon(i);
+            packed_order_[i] = (uint64_t(cherry_deferred_ && i >= first_blossom) << 56)
+                | (uint64_t(255 - poly.window) << 48) | (uint64_t(poly.z) << 32)
+                | uint32_t(~i);
         }
-        if (left.window != right.window) return left.window > right.window;
-        if (left.z != right.z) return left.z < right.z;
-        return a > b;
-    });
+        std::sort(packed_order_.begin(), packed_order_.end());
+        if (validate) reference();
+        order_.resize(count);
+        for (size_t i = 0; i < count; ++i) {
+            const size_t index = uint32_t(~packed_order_[i]);
+            if (validate && order_[i] != index) {
+                SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Painter order mismatch at %zu", i);
+                std::abort();
+            }
+            order_[i] = index;
+        }
+    } else {
+        reference();
+    }
     const float depth_step = 1.0f / float(order_.size() + 2);
+    const bool imported = rt::Geo::scenery_course() >= 3;
+    const bool protect_driver = imported && chase_contact(polys);
     uint32_t drawn = 0;
     for (size_t i : order_) {
         const rt::GeoPoly &poly = polygon(i);
@@ -672,6 +757,15 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         }
 
         const auto oba = poly.object_oba;
+        // Large imported terrain faces can cross the road in screen space.
+        // Test their depth at the pixel instead of sorting a whole cliff by
+        // its nearest corner. Preserve the arcade order in the HUD layer.
+        const bool overlay = imported && (dx || dy || rt::Geo::hud_overlay_address(oba));
+        const bool actor = imported && !overlay && (poly.mobile_key.part || painted_vehicle_shadow(poly));
+        const bool windshield_glint = poly.texheader[0] == 0x4409 && poly.texheader[2] == 0x1b98;
+        const bool reflection = oba == 4 && windshield_glint;
+        const bool foreground = protect_driver && (reflection || (player_car(poly) && !painted_vehicle_shadow(poly)));
+        const float layer_depth = actor ? actor_depth(poly) : depth;
         const auto tex = poly.texheader[2];
         const bool poster = rua::beginner && poster_buffer && !poly.mobile_key.part &&
             poly.texheader[0]==0x4412 && poly.texheader[1]==0 && poly.texheader[3]==0x0b00 &&
@@ -687,7 +781,12 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             const rt::GeoVertex &g0 = poly.v[k];
             const float z = g0.p[0] + std::numeric_limits<float>::min();
             const float ooz = 1.0f / z; // render_one, textured: p[0] = 1/z, p[1..2] scaled by it / 8
-            v[k] = {float(crtc_x + dx + poly.center[0]) + g0.x / z, float((384 - poly.center[1]) + crtc_y + dy) - g0.y / z, depth,
+            const float scene_depth = !imported || actor ? layer_depth : overlay ? 0.04f * depth
+                : std::clamp(1.f - 0.25f * ooz, 0.05f, 0.99998f);
+            // Below the nearest actor (1 - .25/.27), above the HUD. Preserve
+            // relative depths, including the unkeyed glass reflection.
+            const float screen_depth = foreground ? .041f + .03f * scene_depth : scene_depth;
+            v[k] = {float(crtc_x + dx + poly.center[0]) + g0.x / z, float((384 - poly.center[1]) + crtc_y + dy) - g0.y / z, screen_depth,
                     ooz, g0.p[1] * ooz * (1.0f / 8.0f), g0.p[2] * ooz * (1.0f / 8.0f),
                     r, g, b, texture_slot, {material.info[0], material.info[1], material.info[2], material.info[3]},
                     {material.more[0], material.more[1]}};
@@ -714,7 +813,6 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         // nightona.hlsl leur laisse alpha 0, comme au HUD (night_glow.hlsl).
         // Reflets des pare-brises (polygones en RAM, texture 0x4409/0x1b98 : oba 4
         // pour le joueur, 0x91 et 0x10a pour les adversaires, geo.cpp) : idem.
-        const bool windshield_glint = poly.texheader[0] == 0x4409 && poly.texheader[2] == 0x1b98;
         if ((lit_course || lit_canyon || lit_expert) &&
             ((poly.mobile_key.part && !painted_vehicle_shadow(poly)) || windshield_glint))
             for (int k = 0; k < poly.num_vertices; ++k) v[k].info[0] |= 1u << 26;
@@ -781,7 +879,6 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             const bool cutout = renderer == 3 && !poly.local_texture && !(player_car(poly) && car_glass_on());
             std::vector<float> &xyz = cutout ? cutout_xyz_ : *triangles_;
             const uint32_t tri_first = uint32_t(xyz.size() / 9);
-            const bool reflection = poly.object_oba == 4 && poly.texheader[0] == 0x4409 && poly.texheader[2] == 0x1b98;
             const bool decal = cutout && road_decal(poly);
             for (int k = 1; i < polys.size() && camera_index != ~0u && !reflection && !decal && k + 1 < poly.num_vertices; k++) {
                 if (cutout) {
@@ -1293,7 +1390,8 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
         const bool expert=rt::Geo::scenery_course()==2;
         auto &lighting=night_uniforms;
         lighting = expert ? nightona::expert::layout() : (canyon ? nightona::canyon::layout() : nightona::fixed_lighting());
-        lighting.time = float(SDL_GetTicksNS() % 60000000000ull) * 1e-9f;
+        lighting.time = replay_light_time_ >= 0.f ? replay_light_time_
+            : float(SDL_GetTicksNS() % 60000000000ull) * 1e-9f;
         lighting.pad[0] = std::clamp(nightona::dim, 0.0f, 1.0f); // penombre (nightona.hlsl nightDim)
         if (rua::beginner || canyon || expert) {
             if (const auto *cam = expert ? nightona::expert::camera(original) :
@@ -1585,7 +1683,7 @@ bool GpuRenderer::enable_shadows() {
     pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_EQUAL; // only the polygon that won the pixel
     pi.target_info.color_target_descriptions = &z_color;
     pi.target_info.num_color_targets = 1;
-    pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+    pi.target_info.depth_stencil_format = main_depth_format_;
     pi.target_info.has_depth_stencil_target = true;
     if (shaders) z_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &pi);
     if (shaders && ps_z2) { // optional: without it the car simply gets no shadow
@@ -1625,7 +1723,7 @@ bool GpuRenderer::enable_shadows() {
     qi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
     qi.target_info.color_target_descriptions = &z_color;
     qi.target_info.num_color_targets = 1;
-    qi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+    qi.target_info.depth_stencil_format = main_depth_format_;
     qi.target_info.has_depth_stencil_target = true; // same pass as the z of the polygons
     if (shaders) {
         qi.fragment_shader = ps_front;

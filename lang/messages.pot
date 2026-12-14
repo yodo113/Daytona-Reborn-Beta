@@ -235,9 +235,6 @@ msgstr ""
 msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
 msgstr ""
 
-msgid "SOLO   /   JEU LIBRE"
-msgstr ""
-
 msgid "%s   /   %d × %d"
 msgstr ""
 
@@ -1188,7 +1185,13 @@ msgstr ""
 msgid "Héberger une partie"
 msgstr ""
 
-msgid "Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."
+msgid "Partagez le code de la partie avec les autres joueurs."
+msgstr ""
+
+msgid "Tours sur Beginner, Advanced et Expert. En réseau, l’hôte choisit la durée de la course."
+msgstr ""
+
+msgid "Course terminée"
 msgstr ""
 
 msgid "Rejoindre"
@@ -1384,4 +1387,253 @@ msgid "Vous"
 msgstr ""
 
 msgid "Autre pilote %d"
+msgstr ""
+
+msgid "Panneau de Beginner"
+msgstr ""
+
+msgid "Yeux d'origine"
+msgstr ""
+
+msgid "Logo RUA animé"
+msgstr ""
+
+msgid "Mire de couleurs"
+msgstr ""
+
+msgid "Sur le panneau avant Sonic, en rendu matériel Direct3D 12."
+msgstr ""
+
+msgid "Impossible d'enregistrer ce choix."
+msgstr ""
+
+msgid "Lecteur en course"
+msgstr ""
+
+msgid "Ma liste de lecture"
+msgstr ""
+
+msgid "Afficher dans le HUD"
+msgstr ""
+
+msgid "Aléatoire"
+msgstr ""
+
+msgid "Un morceau en boucle"
+msgstr ""
+
+msgid "Boucle complète"
+msgstr ""
+
+msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgstr ""
+
+msgid "Choisir un dossier..."
+msgstr ""
+
+msgid "Actualiser"
+msgstr ""
+
+msgid "Dossier par défaut"
+msgstr ""
+
+msgid "Lecture du dossier..."
+msgstr ""
+
+msgid "Aucun morceau lisible. Musique habituelle conservée."
+msgstr ""
+
+msgid "Morceaux disponibles : %d"
+msgstr ""
+
+msgid "Précédent"
+msgstr ""
+
+msgid "Lecture / Pause"
+msgstr ""
+
+msgid "Suivant"
+msgstr ""
+
+msgid "Mode de lecture"
+msgstr ""
+
+msgid "Déjà utilisée"
+msgstr ""
+
+msgid "Touche réservée ou déjà attribuée."
+msgstr ""
+
+msgid "Appuyez sur une touche. Échap pour annuler."
+msgstr ""
+
+msgid "WAV, MP3 et FLAC. Position et taille dans Image et HUD."
+msgstr ""
+
+msgid "Rétablir les touches"
+msgstr ""
+
+msgid "Bande-son du circuit"
+msgstr ""
+
+msgid "Répéter la liste / Répéter le titre / Aléatoire"
+msgstr ""
+
+msgid "Maj G"
+msgstr ""
+
+msgid "Maj D"
+msgstr ""
+
+msgid "Vérifie la touche dans Réglages > Son"
+msgstr ""
+
+msgid "Liste vide - voir Son"
+msgstr ""
+
+msgid "Choisir le dossier dans Réglages > Son"
+msgstr ""
+
+msgid "Ouvrir le dossier"
+msgstr ""
+
+msgid "Dossier inaccessible. Choisis un dossier dans Réglages > Son."
+msgstr ""
+
+msgid "Temps"
+msgstr ""
+
+msgid "Position"
+msgstr ""
+
+msgid "Minicarte"
+msgstr ""
+
+msgid "Glissez un élément dans l’image, ou sélectionnez son nom puis cliquez à l’endroit voulu."
+msgstr ""
+
+msgid "Lecteur visible en course"
+msgstr ""
+
+msgid "Taille"
+msgstr ""
+
+msgid "Replacer en bas à gauche"
+msgstr ""
+
+msgid "Style du lecteur"
+msgstr ""
+
+msgid "Autoradio vert"
+msgstr ""
+
+msgid "Autoradio ambre"
+msgstr ""
+
+msgid "Moderne"
+msgstr ""
+
+msgid "Cassette audio"
+msgstr ""
+
+msgid "Cassette or"
+msgstr ""
+
+msgid "Cassette argent"
+msgstr ""
+
+msgid "Cassette aléatoire"
+msgstr ""
+
+msgid "Masquer après 5 s"
+msgstr ""
+
+msgid "Aperçu. Activez la liste de lecture dans Son."
+msgstr ""
+
+msgid "Aperçu simulé"
+msgstr ""
+
+msgid "Rétablir au centre"
+msgstr ""
+
+msgid "Rétablir aux bords"
+msgstr ""
+
+msgid "Compact"
+msgstr ""
+
+msgid "Vol -"
+msgstr ""
+
+msgid "Vol +"
+msgstr ""
+
+msgid "Préc."
+msgstr ""
+
+msgid "Suiv."
+msgstr ""
+
+msgid "Lire"
+msgstr ""
+
+msgid "Mode de jeu (cliquer à nouveau : durée)"
+msgstr ""
+
+msgid "Normale"
+msgstr ""
+
+msgid "%s · %d tours"
+msgstr ""
+
+msgid "Halos des feux"
+msgstr ""
+
+msgid "Halo autour des lumières"
+msgstr ""
+
+msgid "Éclat en étoile"
+msgstr ""
+
+msgid "Seuls les feux plus vifs que leurs alentours brillent : lampadaires, projecteurs, feux des voitures. La piste, le ciel et le HUD restent nets. Les deux à 0 : effet coupé, sans aucun coût. Se règle pendant la course."
+msgstr ""
+
+msgid "Arrêt"
+msgstr ""
+
+msgid "Pénombre"
+msgstr ""
+
+msgid "Pénombre sur Beginner"
+msgstr ""
+
+msgid "Origine"
+msgstr ""
+
+msgid "Assombrit le clair de lune et le cumul des projecteurs au départ. 0 : éclairage d'origine."
+msgstr ""
+
+msgid "Durée de course"
+msgstr ""
+
+msgid "Normale (8, 4 et 2 tours)"
+msgstr ""
+
+msgid "Grand Prix (20, 10 et 5 tours)"
+msgstr ""
+
+msgid "Endurance"
+msgstr ""
+
+msgid "Endurance (80, 40 et 20 tours)"
+msgstr ""
+
+msgid "Langue / Language"
+msgstr ""
+
+msgid "Pause"
+msgstr ""
+
+msgid "VOL"
 msgstr ""

@@ -43,7 +43,13 @@ struct LocalPair {
   int seat = 0, seats = 2;
   SDL_JoystickID selected_pad = 0;
   bool test = false;
-  bool raced = false;
+  bool raced = false, finished = false;
+  void after_frame(rt::M2Board &board) {
+    if (seat && raced && rt::PcSolo::back_to_menu(board)) {
+      raced = false;
+      finished = true;
+    }
+  }
   SDL_Window *window = nullptr;
   bool keyboard_focused = false;
   unsigned raceTicks = 0;
@@ -138,7 +144,7 @@ struct LocalPair {
     auto begin = SDL_GetTicksNS();
     auto cb = b.comm_board();
     const int mode = b.read_byte(0x5010a0), step = b.read_byte(0x5010f8);
-    if (mode == 22) {
+    if (mode == 22 && !finished) {
       raced = true;
       ++raceTicks;
       if (!test && seat == 1 && !keyboard_focused && window) {
@@ -199,7 +205,10 @@ struct LocalPair {
     }
     auto result = c.sample(
         seat == 1 && !test ? SDL_GetKeyboardState(nullptr) : nullptr, own);
-    if (!raced && cb && cb->link() == rt::CommBoard::Link::Up) {
+    // Local PC players share the cabinet transport, not its maintenance menu.
+    app::filter_pc_controls(result);
+    if (!raced) result = {};
+    if (!raced && !finished && cb && cb->link() == rt::CommBoard::Link::Up) {
       result = menu.input(b);
       // Linked cabinets first join the shared entry countdown.
       if (mode != 18 && tick % 32 < 5)

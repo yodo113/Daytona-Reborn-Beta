@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
 
 namespace nightona {
@@ -169,6 +170,26 @@ inline void fixtures(std::vector<rt::GeoPoly> &out, const rt::GeoPoly &cam) {
         quad(out,cam,{at(-.22f,-4,0),at(.22f,-4,0),at(.16f,top,0),at(-.16f,top,0)},0x39cc);
         quad(out,cam,{at(0,-4,-.22f),at(0,-4,.22f),at(0,top,.16f),at(0,top,-.16f)},0x39cc);
         quad(out,cam,{at(-2.8f,top,0),at(2.8f,top,0),at(2.8f,top+1.8f,.5f),at(-2.8f,top+1.8f,.5f)},0x318b);
+        // Experimental shallow housing behind the three existing lamps.
+        // Keep the original luminous face, mast, aim and lighting footprint.
+        static const bool housings = [] {
+            const char *v = std::getenv("M2_LIGHT_HOUSINGS");
+            return v && std::strcmp(v, "1") == 0;
+        }();
+        if (housings) {
+            auto housing = [&](float x, float h, float depth) {
+                return at(x, top+h, h*(.5f/1.8f)-depth);
+            };
+            const auto a=housing(-2.8f,0,0), b=housing(2.8f,0,0);
+            const auto c=housing(2.8f,1.8f,0), d=housing(-2.8f,1.8f,0);
+            const auto e=housing(-2.8f,0,.65f), f=housing(2.8f,0,.65f);
+            const auto g=housing(2.8f,1.8f,.65f), h=housing(-2.8f,1.8f,.65f);
+            quad(out,cam,{a,e,f,b},0x2108);
+            quad(out,cam,{b,f,g,c},0x294a);
+            quad(out,cam,{c,g,h,d},0x39cc);
+            quad(out,cam,{d,h,e,a},0x294a);
+            quad(out,cam,{e,h,g,f},0x2108);
+        }
         for (int k=0;k<3;++k) {
             const float x=-2.55f+1.78f*k;
             quad(out,cam,{at(x,top+.26f,.18f),at(x+1.52f,top+.26f,.18f),

@@ -317,8 +317,9 @@ bool BindingCapture::handle_event(const SDL_Event &e, Controls &controls, bool &
     return e.type == SDL_EVENT_KEY_UP || e.type == SDL_EVENT_GAMEPAD_BUTTON_UP || e.type == SDL_EVENT_JOYSTICK_BUTTON_UP;
 }
 
-void Controls::set_defaults() {
+void Controls::set_defaults(bool pc_only) {
     auto b = [&](Action a, SDL_Scancode k, PadInput::Kind kind, int index, int dir = 1) {
+        if (pc_only && cabinet_only(a)) return;
         bind[a].key = k;
         bind[a].pad.kind = kind;
         bind[a].pad.index = index;

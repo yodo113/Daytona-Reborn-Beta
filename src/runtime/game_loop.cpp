@@ -1,4 +1,5 @@
 #include "runtime/game_loop.h"
+#include "runtime/course_camera.h"
 #include "runtime/rom_import.h"
 
 #include <cstdio>
@@ -84,10 +85,10 @@ void GameLoop::run_frame(const Inputs &inputs) {
     complete_deferred_sound(execute_deferred_sound());
 }
 
-RaceStartResult GameLoop::request_race(StartRaceRequest request) {
+RaceStartResult GameLoop::request_race(StartRaceRequest request, SoloStartup path) {
     if (std::strcmp(rom_set_name(), "daytona")) return RaceStartResult::UnsupportedRevision;
     if (board_->comm_board()) return RaceStartResult::NetworkConfigured;
-    return race_.request(request, *board_, frames_ == 0 && !in_vblank_ && !sound_frame_pending_);
+    return race_.request(request, *board_, frames_ == 0 && !in_vblank_ && !sound_frame_pending_, path);
 }
 
 GameLoop::SoundPacket GameLoop::run_frame_sound_packet(const Inputs &inputs) {
@@ -113,6 +114,7 @@ void GameLoop::run_frame_deferred_sound(const Inputs &inputs) {
     board_->scenery()->measured = {};
     profiler_.reset();
     auto frame_sample = profiler_.measure(profiler_.frame.total);
+    if (imported_course()) course_camera_tick(*board_);
     inputs_ = race_.input(*board_, inputs);
     frame_done_ = false;
 #ifdef M2_FAST_GEN

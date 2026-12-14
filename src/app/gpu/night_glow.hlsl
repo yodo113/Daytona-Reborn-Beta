@@ -103,6 +103,19 @@ float4 ps_glow_flare(Quad i) : SV_Target {
     return float4(halo * halo_gain + star * star_gain, 1);
 }
 
+// Optional roll-off on the combined halo and rays, before upscaling.
+// Leave faint signals alone. The shoulder has unit slope at the knee and
+// approaches a finite ceiling even when several bright lamps overlap.
+// A common RGB factor preserves the hue of red and amber signals.
+float4 ps_glow_relief(Quad i) : SV_Target {
+    const float3 glow = ps_glow_flare(i).rgb;
+    const float y = luma(glow);
+    const float knee = 0.018;
+    const float over = max(y - knee, 0.0);
+    const float gain = 1.0 - (over / max(y, knee)) * (over / (0.10 + over));
+    return float4(glow * gain, 1);
+}
+
 float4 ps_glow_add(Quad i) : SV_Target {
     const float3 light = source.SampleLevel(linear_clamp, i.uv, 0).rgb;
     // Compression douce puis retour aux niveaux de l'image (gamma 2,2).

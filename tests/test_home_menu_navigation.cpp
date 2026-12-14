@@ -1,4 +1,6 @@
 #include "app/home_menu.h"
+#include "app/config.h"
+#include "app/i18n.h"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "backends/imgui_impl_sdl3.h"
@@ -14,6 +16,7 @@ void require(bool ok, const char *message) {
 
 struct Screen {
     app::HomeMenu menu;
+    app::Config config;
     SDL_Window *window;
     SDL_Gamepad *pad;
     bool has_race = false;
@@ -42,7 +45,7 @@ struct Screen {
         ImGui_ImplSDL3_NewFrame();
         ImGui::GetIO().DeltaTime = 1.f / 60.f;
         ImGui::NewFrame();
-        const auto result = shown ? menu.draw(has_race, loading, false, nullptr, 1.f, {}, 0, original_track) : app::HomeMenu::Stay;
+        const auto result = shown ? menu.draw(has_race, loading, false, nullptr, 1.f, {}, 0, original_track, 2, &config) : app::HomeMenu::Stay;
         ImGui::Render();
         return result;
     }
@@ -72,8 +75,8 @@ struct Screen {
     }
     const char *focus() const {
         auto *home = ImGui::FindWindowByName("Daytona accueil");
-        if (home) for (auto label : {"Jouer", "Reprendre", "Retour", "##gearbox", "01", "02", "03",
-                                     "Réglages", "Quitter", "Nouvelle course", "##local-players"})
+        if (home) for (auto label : {"Jouer", "Reprendre", "Retour", "##gearbox", "##daynight", "01", "02", "03", "##solo-course",
+                                     "Réglages", "Quitter", "Nouvelle course", "##local-players", "##playlist-mode", "##music-folder", "##race-music"})
             if (home->GetID(label) == ImGui::GetCurrentContext()->NavId) return label;
         return "(none)";
     }
@@ -103,6 +106,19 @@ int main() try {
         };
         auto confirm = [&]() { return screen.press(SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_SOUTH); };
         require(std::string_view(screen.focus()) == "Jouer", "home default action is not Play");
+#ifdef _WIN32
+        expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        require(std::string_view(screen.focus())=="##playlist-mode","cannot focus the cassette mode switch");
+        for (auto expected : {app::MusicMode::One,app::MusicMode::Shuffle,app::MusicMode::All}) {
+            require(confirm()==app::HomeMenu::MusicChanged && screen.config.player.mode==expected,
+                    "cassette mode did not advance once");
+            require(!screen.config.player.enabled && !screen.original_track,"mode changed music source");
+        }
+        expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        if (std::string_view(screen.focus())=="##music-folder")
+            expect_move(SDL_SCANCODE_LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+        require(std::string_view(screen.focus())=="##race-music", "cannot focus the music selector");
+#endif
         // the gearbox is one switch now: focus it, a press turns Automatic into Manual
         for (int i = 0; i < 4 && std::string_view(screen.focus()) != "##gearbox"; ++i)
             expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
@@ -113,11 +129,31 @@ int main() try {
             expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
         require(std::string_view(screen.focus()) == "Jouer", "cannot return to Play");
         expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+#ifdef M2_EXTRA_COURSES
+        auto pick = [&](unsigned index) {
+            require(std::string_view(screen.focus()) == "##solo-course", "cannot focus course list");
+            const auto from = screen.menu.layout();
+            require(confirm() == app::HomeMenu::Stay, "opening list started a game");
+            for (auto n = from; n < index; ++n) expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+            for (auto n = from; n > index; --n) expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+            require(confirm() == app::HomeMenu::Stay && screen.menu.layout() == index, "course selection failed");
+            require(unsigned(screen.menu.request().course) == (index < 3 ? index : 0), "invalid arcade slot");
+            require(screen.menu.request().transmission == rt::RaceTransmission::Manual, "lost gearbox");
+        };
+        for (unsigned i = 1; i < app::courses::count; ++i) {
+            pick(i);
+            expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+            require(confirm() == app::HomeMenu::Play && screen.menu.layout() == i, "wrong Play layout");
+            expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        }
+        pick(2);
+#else
         for (int i = 0; i < 2 && std::string_view(screen.focus()) != "03"; ++i)
             expect_move(SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
         require(std::string_view(screen.focus()) == "03", "cannot focus Expert");
         require(confirm() == app::HomeMenu::Stay && screen.menu.request().course == rt::RaceCourse::Expert,
                 "Expert choice not applied");
+#endif
         expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
         require(confirm() == app::HomeMenu::Play, "Expert Manual did not request Play");
 #ifdef _WIN32
@@ -149,12 +185,25 @@ int main() try {
         require(confirm() == app::HomeMenu::Play, "play did not recover after cancelling load");
         screen.shown = false;
         for (int i = 0; i < 8; ++i) screen.frame();
+        // A direct launch or a mouse selection can leave the nav cursor hidden.
+        ImGui::SetNavCursorVisible(false);
         screen.has_race = true;
         screen.shown = true;
         for (int i = 0; i < 3; ++i) screen.frame();
         require(confirm() == app::HomeMenu::Resume, "default paused action did not resume");
         std::printf("%s: Expert Manual, cancel, play and resume passed\n", input ? "gamepad" : "keyboard");
 
+    }
+    {
+        Screen screen(window, nullptr);
+        screen.config.player.enabled = true;
+        screen.config.player.mode = app::MusicMode::Shuffle;
+        for (const auto &language : app::i18n::languages()) {
+            app::i18n::set(language.code);
+            require(screen.frame() == app::HomeMenu::Stay, "language change triggered an action");
+            require(screen.config.player.enabled && screen.config.player.mode == app::MusicMode::Shuffle,
+                    "language change reset the playlist");
+        }
     }
     SDL_CloseGamepad(pad);
     SDL_DetachVirtualJoystick(id);

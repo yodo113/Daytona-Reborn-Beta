@@ -9,9 +9,10 @@
 
 namespace rt {
 
-// Desktop adapter for the validated Revision A ROM set. It uses the cabinet's
-// free-play setting and normal Start and pedal signals at the board boundary.
-// No host key events, guest instruction patches or writes to live gameplay RAM.
+enum class SoloStartup { Compatibility, Direct };
+
+// Revision A desktop. Compatibility drives the original menu via board signals.
+// Direct hands the choices to the race initializer at a frame boundary.
 class PcSolo {
 public:
     using Course = RaceCourse;
@@ -36,7 +37,8 @@ public:
         store(board, settings);
     }
 
-    template <class Board> static void configure(Board &board, unsigned local_seat = 0) {
+    template <class Board> static void configure(Board &board, unsigned local_seat = 0,
+                                                SoloStartup path = SoloStartup::Compatibility) {
         auto &settings = board.io().eeprom;
         constexpr uint32_t factory = 0x239d60;
         bool valid = true;
@@ -46,8 +48,10 @@ public:
             for (unsigned i = 0; i < settings.size(); ++i) settings[i] = board.read_byte(factory + i);
         settings[0x0b] = uint8_t(std::min(local_seat, 2u));  // SINGLE, MASTER or SLAVE
         if (local_seat) settings[0x0c] = uint8_t(local_seat - 1);
-        settings[0x10] = 26; // coin assignment 27, FREE PLAY (zero-based)
-        settings[0x14] = 1;  // free-play flag consumed by the guest's credit gate
+        if (path == SoloStartup::Compatibility) {
+            settings[0x10] = 26; // coin assignment 27, FREE PLAY (zero-based)
+            settings[0x14] = 1;
+        }
         store(board, settings);
     }
 
@@ -90,9 +94,45 @@ public:
         return input;
     }
 
+    // Only for a fresh, unlinked Revision A solo session. The first attract tick
+    // installs the demo task. Wait for its slot and verify the entire signature
+    // before writing anything. A mismatched boot times out without injecting input.
+    template <class Board> Inputs direct_input(Board &board) {
+        ++age_;
+        if (queued_) return {};
+        const int mode = board.read_byte(mode_address);
+        const bool ready = last_mode_ == attract && mode == attract;
+        last_mode_ = mode;
+        if (!ready || board.read_byte(next_mode) != attract) return {};
+
+        // The guest disables the attract task at 0x2fac. Skipping this step
+        // leaves the demonstration driver in control of the player's car.
+        constexpr uint32_t task_slot = 0x501258, demo_task = 0x50de00;
+        constexpr uint32_t demo_handler = 0x226f88, active = 0x80000000u;
+        if (board.read_dword(task_slot) != demo_task ||
+            board.read_dword(demo_task + 12) != demo_handler) return {};
+        const uint32_t flags = board.read_dword(demo_task);
+        if (!(flags & active)) return {};
+
+        board.write_dword(demo_task, flags & ~active);
+        board.write_byte(0x5fe5cc, 1); // session bookkeeping normally started at 0x2c70
+        // Revision A hands off at logical tick 611 for all twelve solo choices.
+        // Restore the animation and opponent clock before grid setup, keeping
+        // the real host ticks, player input and actual race countdown untouched.
+        board.write_dword(0x5010b0, 611);
+        board.write_byte(course_address, guest_course[unsigned(course_)]);
+        board.write_byte(transmission_address, transmission_ == RaceTransmission::Manual ? 1 : 0);
+        board.write_dword(time_attack_address, mode_ == RaceMode::TimeAttack ? 1u : 0u);
+        board.write_byte(selection_step, 0);
+        // Publish last. The dispatch at 0x1960 runs the original grid, timer,
+        // camera and race setup (19 -> 20 -> 21). Never force Racing (22).
+        board.write_byte(next_mode, prepare_grid);
+        queued_ = true;
+        return {};
+    }
+
     template <class Board> Status status(Board &board) const {
         if (board.read_byte(mode_address) == race) {
-            constexpr uint8_t guest_course[] = {0, 2, 1}; // arcade table order: short, long, medium
             if (board.read_byte(course_address) != guest_course[unsigned(course_)]) return Status::WrongCourse;
             const auto expected_mode = mode_ == RaceMode::TimeAttack ? 1u : 0u;
             if (board.read_dword(time_attack_address) != expected_mode) return Status::WrongMode;
@@ -103,6 +143,9 @@ public:
         return age_ >= 1500 ? Status::TimedOut : Status::Starting;
     }
 
+    // Only meaningful after a confirmed start. Leave the finish and results
+    // visible, but never reveal a subsequent cabinet entry/selection screen.
+    template <class Board> static bool back_to_menu(Board &board) { return board.read_byte(mode_address) < race; }
     template <class Board> static bool in_attract(Board &board) { return board.read_byte(mode_address) == attract; }
     template <class Board> static bool in_race(Board &board) { return board.read_byte(mode_address) == race; }
 
@@ -121,7 +164,10 @@ private:
     static constexpr uint32_t mode_address = 0x5010a0, selection_step = 0x5010f8, course_address = 0x501460;
     static constexpr uint32_t time_attack_address = 0x501a80; // committed mode used by race dispatch
     static constexpr uint32_t transmission_address = 0x501464; // committed gearbox selection
-    static constexpr int attract = 3, selection = 18, race = 22;
+    static constexpr uint8_t guest_course[] = {0, 2, 1}; // short, long, medium
+    static constexpr uint32_t next_mode = 0x5010a4;
+    static constexpr int attract = 3, selection = 18, prepare_grid = 19, race = 22;
+    bool queued_ = false;
     static constexpr int course_input = 1, gearbox_input = 7;
     Course course_;
     RaceTransmission transmission_;

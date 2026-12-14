@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daytona Reborn · Atlas des circuits</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--bg:#091216;--panel:#101c21;--dim:#a4b8bd;--line:#293c40;--mint:#98f4cc;--hot:#ff9d5c;--ink:#f0f5ed}
+body{color:var(--ink);font:15px 'Segoe UI',Arial,sans-serif;background:var(--bg);margin:0}
+body,button{font-variant-numeric:tabular-nums}button,input{font:inherit}button{border:0;background:none;color:inherit;cursor:pointer;padding:0}button:hover{color:white;background:#24383a}button:focus-visible,canvas:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+header,.row,.group,.brand,.tools,.legend,.modes,.bar,footer{display:flex;align-items:center}header,.row,.bar,footer{justify-content:space-between}
+header{height:70px;border-bottom:1px solid var(--line);padding:0 3vw}
+.brand{font-size:22px;text-transform:uppercase;font-weight:900;letter-spacing:-.9px;font-style:italic;gap:7px}
+.brand span{color:var(--mint)}.brand i{margin-right:10px;transform:skewX(-23deg);width:6px;height:17px;background:var(--mint);box-shadow:-9px 0 #69be9f,-18px 0 #3b705d;margin-left:19px}
+.label,.k,.chip,footer,.counter,.code,.legend{font:12px Consolas,monospace;letter-spacing:.065em;color:var(--dim)}
+.label,.k,.chip,.legend{text-transform:uppercase}.chip{padding:7px 10px;border:1px solid #526367;border-radius:4px}
+main{display:grid;grid-template-columns:clamp(275px,24vw,350px) 1fr;max-width:1820px;margin:auto;min-height:calc(100vh - 70px)}
+aside{border-right:1px solid var(--line);padding:23px clamp(14px,1.8vw,30px)}
+.k{font-weight:bold;letter-spacing:.12em;color:var(--mint);margin:5px 0 10px}.k.secondary{margin-top:26px;color:var(--dim)}
+aside button{width:100%;display:grid;grid-template-columns:65px 1fr;align-items:center;gap:12px;border-radius:7px;text-align:left;min-height:clamp(52px,8.2vh,86px);padding:7px 10px;margin-bottom:3px}
+aside button[aria-pressed=true]{background:#17322f;box-shadow:inset 3px 0 var(--mint);color:var(--mint)}.code{display:block;margin-top:4px;letter-spacing:0;font-size:11px}
+svg{width:100%;height:42px;overflow:visible}aside b{font-weight:600;font-size:15px}
+article{min-width:0;display:flex;flex-direction:column;padding:clamp(18px,2.4vw,40px) 3vw 20px;gap:18px}
+h1{font-size:clamp(30px,3.2vw,58px);letter-spacing:-.05em;line-height:1.07;margin:5px 0 3px;font-weight:650}
+.row{gap:16px;flex-wrap:wrap}.group,.modes{border-radius:7px;background:var(--panel);padding:4px;gap:2px;border:1px solid var(--line);max-width:100%}
+.group button,.modes button,.tools>button,#play{border-radius:4px;padding:8px 12px;color:#c6d5d5;font-size:14px;white-space:nowrap}
+button[aria-pressed=true]:not(.track){color:#0b221f;background:var(--mint);font-weight:600}
+.chart{flex:1;position:relative;min-height:310px;height:46vh;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:radial-gradient(ellipse at 45% 45%,#173238,#0b191e 75%)}
+#map{display:block;position:absolute;inset:0;cursor:grab;width:100%;height:100%;touch-action:none}#map:active{cursor:grabbing}
+.bar{position:absolute;left:14px;top:13px;right:14px;gap:8px;flex-wrap:wrap;pointer-events:none}.tools,.legend{gap:6px;pointer-events:auto;flex-wrap:wrap}.tools>button{font:16px Consolas,monospace;background:#192b30;min-width:33px;padding:7px 9px}
+.legend{position:absolute;bottom:13px;left:18px;right:18px;gap:14px;font-size:11px;pointer-events:none;letter-spacing:0}.legend span:first-child{color:var(--hot)}.hint{margin-left:auto;text-transform:none}
+#mesh{accent-color:var(--mint)}label{display:flex;align-items:center;gap:4px;cursor:pointer;font-size:14px;opacity:.93;background:var(--panel);padding:7px;border-radius:5px}
+#profile{width:100%;height:68px;display:block;cursor:crosshair;touch-action:none}.counter{color:var(--hot);min-width:52px}.metrics{display:flex;align-items:baseline;gap:19px;flex-wrap:wrap}.metrics b{color:#e7f4ed;font-size:19px;font-weight:500}
+.metrics span{font-size:13px;color:var(--dim)}#play{background:#233a3d;min-width:109px;font-weight:600;color:var(--ink)}
+footer{gap:8px;flex-wrap:wrap;line-height:1.5;border-top:1px solid var(--line);padding-top:12px;font-size:12px;letter-spacing:0}
+@media(max-width:1050px){article{gap:13px}.hint{display:none}.chart{min-height:350px}.metrics{gap:10px}}
+@media(max-width:800px){main{display:flex;flex-direction:column}header{height:54px}.brand{font-size:17px}.chip{font-size:10px}aside{display:flex;overflow-x:auto;gap:7px;padding:10px 3vw;border-bottom:1px solid var(--line)}aside .k{display:none}aside button{min-width:170px;padding:6px;grid-template-columns:45px 1fr;gap:6px}aside b{font-size:13px}article{padding:12px 3vw}.group button,.modes button{font-size:13px;padding:7px}.legend{font-size:10px}.bar{left:9px;right:9px}.tools{gap:4px}.tools>button{min-width:27px;padding:5px}.chart{height:45vh;min-height:330px;flex:none}.metrics span{font-size:12px}.metrics b{font-size:16px}}
+</style>
+<header><div class="brand"><i></i>Daytona <span>Reborn</span></div><div class="chip">Atlas · Dreamcast US</div></header>
+<main>
+<aside id="list" aria-label="Circuits"></aside>
+<article>
+<div class="row"><div><div class="label" id="source"></div><h1 id="title"></h1></div>
+<div class="modes" aria-label="Variante"><button>Normal</button><button>Miroir</button><button>Inverse</button><button>Miroir inversé</button></div></div>
+<div class="chart">
+<canvas id="map" tabindex="0" aria-label="Piste en relief. Déplacer pour tourner, majuscule pour déplacer la vue, molette pour zoomer. Flèches de direction pour orienter."></canvas>
+<div class="bar"><div class="tools"><div class="group"><button id="oblique">Relief</button><button id="top">Plan</button></div>
+<label><input type="checkbox" id="mesh"> Surfaces</label><label><input type="checkbox" id="paths"> 8 tracés</label></div>
+<div class="tools"><button id="less" title="Réduire">−</button><button id="more" title="Agrandir">+</button><button id="reset" title="Recentrer">↺</button></div></div>
+<div class="legend"><span>● Repère</span><span id="layer"></span><span class="hint">Glisser pour tourner · Molette pour zoomer · Maj + glisser pour déplacer</span></div>
+</div>
+<div class="row"><div class="metrics"><span><b id="sections"></b> sections</span><span><b id="faces"></b> surfaces</span><span><b id="relief"></b> amplitude verticale</span></div><div class="tools"><span class="counter" id="progress"></span><button id="play">▶ Parcourir</button></div></div>
+<section><div class="row"><span class="label">Profil du tracé 01</span><span class="code" id="height"></span></div><canvas id="profile" tabindex="0" aria-label="Déplacer le repère avec la souris ou les flèches gauche et droite"></canvas></section>
+<footer><span>Aperçu géométrique · Unités du jeu · Circuits non jouables dans cet outil</span><span>MK-51037 / V1.004</span></footer>
+</article>
+</main>
+<script>
+'use strict';
+const all=/*RECORDS*/[];
+const $=id=>document.getElementById(id), PI=Math.PI;
+const map=$('map'), profile=$('profile'), modes=[...document.querySelectorAll('.modes button')];
+let id=7,mode=0,rec,pts,edge,mesh,mid,low,high,center,dist,L,angle,tilt,zoom,dx,dy,t=0,playing=false,drag,dirty=true;
+function unpack(r){
+  const binary=atob(r.raw), f=new Float32Array(Uint8Array.from(binary,s=>s.charCodeAt(0)).buffer);
+  const p=[];for(let j=0;j<f.length;j+=3)p.push([f[j],f[j+1],f[j+2]]);
+  return p;
+}
+function bounds(pts,k){let a=Infinity,b=-Infinity;for(const p of pts){a=Math.min(a,p[k]);b=Math.max(b,p[k])}return [a,b]}
+const mean=([a,b])=>(a+b)/2;
+function thumb(i){
+ const r=all[4*i],p=unpack(r).slice(2*r.n,3*r.n),[x,X]=bounds(p,0),[z,Z]=bounds(p,2);
+ return '<svg viewBox="'+[x,z,X-x,Z-z].join(' ')+'" aria-hidden="true"><path d="M'+p.map(v=>v[0].toFixed(1)+' '+v[2].toFixed(1)).join(' ')+'Z" stroke="currentColor" stroke-width="1.7" vector-effect="non-scaling-stroke" fill="none"/></svg>';
+}
+for(const i of [7,6,5,3,4,0,2,1]){
+ if(i===7||i===0)$('list').insertAdjacentHTML('beforeend',i===7?'<div class="k">05 · Circuits supplémentaires</div>':'<div class="k secondary">03 · Circuits de la borne</div>');
+ const b=document.createElement('button');b.id='cs'+i;b.className='track';
+ b.innerHTML=thumb(i)+'<div><b>'+all[4*i].title+'</b><span class="code">CS'+i+' · '+(i<3?'Arcade':i<5?'Saturn / DC':'Dreamcast')+'</span></div>';
+ b.onclick=()=>{id=i;load()};$('list').append(b);
+}
+function pressed(el,yes){el.setAttribute('aria-pressed',String(yes))}
+function load(){
+ rec=all[id*4+mode];const data=unpack(rec),n=rec.n;
+ edge=data.slice(0,n*2);pts=Array.from({length:8},(_,j)=>data.slice((2+j)*n,(3+j)*n));
+ mesh=data.slice(n*10);mid=pts[0];[low,high]=bounds(mid,1);
+ center=[0,1,2].map(k=>mean(bounds(edge,k)));
+ dist=[0];mid.forEach((v,i)=>{const q=mid[(i+1)%n];dist.push(dist[i]+Math.hypot(...q.map((a,k)=>a-v[k])))});
+ L=dist[n];
+ $('title').textContent=rec.title;$('source').textContent='Piste '+String(id).padStart(2,'0')+'   /   '+rec.source;
+ $('sections').textContent=n;$('faces').textContent=rec.faces.toLocaleString('fr');$('relief').textContent=rec.relief.toLocaleString('fr',{maximumFractionDigits:1});
+ modes.forEach((b,i)=>pressed(b,mode===i));for(let i=0;i<8;i++)pressed($('cs'+i),id===i);
+ t=0;reset();
+}
+function reset(){angle= id===2||id===3 ? PI*.47 : -.17;tilt=.94;zoom=1;dx=dy=0;dirty=true}
+function canvas(el){
+ const w=el.clientWidth,h=el.clientHeight,ratio=Math.min(2,devicePixelRatio||1);
+ if(el.width!==Math.round(w*ratio)||el.height!==Math.round(h*ratio)){el.width=Math.round(w*ratio);el.height=Math.round(h*ratio)}
+ const c=el.getContext('2d');c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,w,h);return {c,w,h};
+}
+function point(){
+ const target=t*L;let i=0;while(i<rec.n-1&&dist[i+1]<target)i++;
+ const a=(target-dist[i])/(dist[i+1]-dist[i]);
+ return mid[i].map((v,k)=>v+(mid[(i+1)%rec.n][k]-v)*a);
+}
+function path(c,points,color,stroke,width=1,close=true){
+ c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));if(close)c.closePath();
+ if(color){c.fillStyle=color;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}
+}
+function dot(c,x,y,r){
+ c.beginPath();c.arc(x,y,r,0,2*PI);c.fillStyle='#ff9351';c.fill();c.strokeStyle='#fff5e5';c.lineWidth=2;c.stroke();
+}
+function draw(){
+ const {c,w,h}=canvas(map), cs=Math.cos(angle),sn=Math.sin(angle),a=Math.sin(tilt),b=Math.cos(tilt);
+ const transform=([x,y,z])=>{
+   x-=center[0];y-=center[1];z-=center[2];
+   const depth=sn*x+cs*z;
+   return [cs*x-sn*z,a*depth-b*y,b*depth+a*y];
+ };
+ const p=edge.map(transform),[x,X]=bounds(p,0),[y,Y]=bounds(p,1);
+ const top=w<520?106:67,scale=Math.min((w-60)/(X-x),(h-top-54)/(Y-y))*zoom;
+ const ox=w/2+dx-scale*(X+x)/2,oy=(h+top-43)/2+dy-scale*(Y+y)/2;
+ const screen=([x,y,z])=>[x*scale+ox,y*scale+oy,z], project=v=>screen(transform(v));
+ const visible=$('mesh').checked, lines=$('paths').checked;
+ $('layer').textContent=visible?'Surfaces brutes':'Enveloppe des sections';
+ pressed($('top'),tilt===PI/2);pressed($('oblique'),tilt!==PI/2);
+ c.lineJoin='round';c.lineCap='round';
+ for(let i=0;i<w;i+=36)path(c,[[i,0],[i,h]],null,'#5a898f21',.8,false);
+ for(let i=0;i<h;i+=36)path(c,[[0,i],[w,i]],null,'#5a898f21',.8,false);
+ const plane=low-10;
+ if(tilt<PI/2){
+   const shadows=mid.map(([x,_,z])=>project([x,plane,z]));
+   path(c,shadows,null,'#040b0e69',Math.max(3,scale*17));
+   for(let i=0;i<mid.length;i+=Math.ceil(mid.length/54))
+     path(c,[shadows[i],project(mid[i])],null,'#b4dbe452',.85,false);
+ }
+ const faces=[];
+ function add(vertices,height,section=false){
+   const f=vertices.map(screen),u=Math.min(1,Math.max(0,(height-low)/(high-low||1)));
+   const col='hsl('+(196-43*u)+' 68% '+(47+27*u)+'%)';
+   faces.push({f,depth:f.reduce((s,v)=>s+v[2],0)/4,col,section});
+ }
+ if(visible){
+   for(let i=0;i<mesh.length;i+=4){
+     const v=mesh.slice(i,i+4);add(v.map(transform),v.reduce((s,v)=>s+v[1],0)/4);
+   }
+ }else{
+   for(let j=0;j<p.length;j+=2){
+     const k=(j+2)%p.length;
+     add([p[j],p[j+1],p[k+1],p[k]],(edge[j][1]+edge[j+1][1])/2,true);
+   }
+ }
+ faces.sort((a,b)=>a.depth-b.depth);
+ for(const {f,col,section} of faces){
+   path(c,f,col,visible&&zoom>2?'#132c37':col,visible&&zoom>2?.5:1);
+   if(section){
+     path(c,[f[0],f[3]],null,'#e1fff5',1.05,false);path(c,[f[1],f[2]],null,'#e1fff5',1.05,false);
+     if(scale>1.6)path(c,[f[0],f[1]],null,'#00292350',.6,false);
+   }
+ }
+ if(lines){
+   pts.forEach((l,i)=>path(c,l.map(project),null,i===0?'#ff8f42':'#12373ca6',i===0?1.8:1));
+ }
+ const v=point(),[mx,my]=project(v);
+ c.beginPath();c.arc(mx,my,13,0,2*PI);c.fillStyle='#ffac523d';c.fill();dot(c,mx,my,6);
+ $('progress').textContent=(t*100).toFixed(1).replace('.',',')+' %';
+ $('height').textContent='Y  '+v[1].toFixed(1).replace('.',',')+'   /   distance '+Math.round(t*L)+' u';
+ graph(v);
+}
+function graph(v){
+ const {c,w,h}=canvas(profile),toY=y=>h-9-(h-20)*(y-low)/(high-low||1);
+ const plot=mid.map((p,i)=>[6+dist[i]/L*(w-12),toY(p[1])]);plot.push([w-6,toY(mid[0][1])]);
+ const gradient=c.createLinearGradient(0,0,0,h);gradient.addColorStop(0,'#8dffd157');gradient.addColorStop(1,'#8dffd108');
+ path(c,[[6,h],...plot,[w-6,h]],gradient);path(c,plot,null,'#91f3cd',1.8,false);
+ for(let i=0;i<=4;i++)path(c,[[6+(w-12)*i/4,0],[6+(w-12)*i/4,h]],null,'#74969548',1,false);
+ const x=6+t*(w-12);path(c,[[x,0],[x,h]],null,'#ffa562',1,false);dot(c,x,toY(v[1]),4);
+}
+function stop(){playing=false;$('play').textContent='▶ Parcourir'}
+$('play').onclick=()=>{if(playing)stop();else{playing=true;$('play').textContent='Ⅱ Pause'}};
+$('mesh').onchange=$('paths').onchange=()=>dirty=true;
+$('reset').onclick=reset;$('oblique').onclick=reset;
+$('top').onclick=()=>{reset();tilt=PI/2;angle=id===2||id===3?PI/2:0};
+function zoomAt(k,x=0,y=0){
+ const z=Math.min(15,Math.max(.4,zoom*k)),ratio=z/zoom;dx=x-(x-dx)*ratio;dy=y-(y-dy)*ratio;
+ zoom=z;dirty=true;
+}
+$('more').onclick=()=>zoomAt(1.4);$('less').onclick=()=>zoomAt(1/1.4);
+modes.forEach((b,i)=>b.onclick=()=>{mode=i;load()});
+map.onwheel=e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.0012),e.offsetX-map.clientWidth/2,e.offsetY-map.clientHeight/2)};
+const limit=a=>Math.max(.12,Math.min(PI/2,a));
+map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,angle,tilt,dx,dy,pan:e.shiftKey||e.button===1}};
+map.onlostpointercapture=()=>drag=null;
+map.onpointermove=e=>{
+ if(!drag)return;
+ const u=e.clientX-drag.x,v=e.clientY-drag.y;
+ if(drag.pan){dx=drag.dx+u;dy=drag.dy+v}else{angle=drag.angle+u*.006;tilt=limit(drag.tilt+v*.006)}
+ dirty=true;
+};
+map.onkeydown=e=>{
+ if(!e.key.startsWith('Arrow'))return;
+ e.preventDefault();angle+=e.key==='ArrowRight'?.08:e.key==='ArrowLeft'?-.08:0;
+ tilt=limit(tilt+(e.key==='ArrowUp'?.08:e.key==='ArrowDown'?-.08:0));dirty=true;
+};
+function seek(e){stop();t=Math.min(1,Math.max(0,(e.clientX-profile.getBoundingClientRect().left-6)/(profile.clientWidth-12)));dirty=true}
+profile.onpointerdown=e=>{profile.setPointerCapture(e.pointerId);seek(e)};
+profile.onpointermove=e=>{if(profile.hasPointerCapture(e.pointerId))seek(e)};
+profile.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){stop();e.preventDefault();t=Math.max(0,Math.min(1,t+(e.key==='ArrowLeft'?-.01:.01)));dirty=true}};
+new ResizeObserver(()=>dirty=true).observe(map);
+load();
+let last=0;
+function frame(now){
+ if(playing){t=(t+Math.min(100,now-last)/20000)%1;dirty=true}
+ if(dirty){draw();dirty=false}last=now;requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame);
+</script>
+</html>

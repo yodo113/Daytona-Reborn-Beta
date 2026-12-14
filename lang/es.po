@@ -172,22 +172,22 @@ msgid "Automatique"
 msgstr "Automática"
 
 msgid "Ambiance de la course"
-msgstr ""
+msgstr "Iluminación de carrera"
 
 msgid "Nuit"
-msgstr ""
+msgstr "Noche"
 
 msgid "Jour"
-msgstr ""
+msgstr "Día"
 
 msgid "Musique de course"
-msgstr ""
+msgstr "Música de carrera"
 
 msgid "Musique du circuit"
-msgstr ""
+msgstr "Música del circuito"
 
 msgid "Créations Retro Upgrade Atelier"
-msgstr ""
+msgstr "Originales de Retro Upgrade Atelier"
 
 msgid "Jouer"
 msgstr "Jugar"
@@ -234,9 +234,6 @@ msgstr ""
 msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
 msgstr ""
 
-msgid "SOLO   /   JEU LIBRE"
-msgstr "SOLO   /   JUEGO LIBRE"
-
 msgid "%s   /   %d × %d"
 msgstr "%s   /   %d × %d"
 
@@ -277,7 +274,7 @@ msgid "Jeu"
 msgstr "Juego"
 
 msgid "Image et HUD"
-msgstr ""
+msgstr "Imagen y HUD"
 
 msgid "Améliorations"
 msgstr "Mejoras"
@@ -289,16 +286,16 @@ msgid "Son"
 msgstr "Sonido"
 
 msgid "Multijoueur"
-msgstr ""
+msgstr "Multijugador"
 
 msgid "D A Y T O N A   U S A    /    M O D E L   2"
 msgstr ""
 
 msgid "RÉGLAGES"
-msgstr ""
+msgstr "AJUSTES"
 
 msgid "Échap / B"
-msgstr ""
+msgstr "Esc / B"
 
 msgid "Réinitialiser"
 msgstr "Reiniciar"
@@ -933,43 +930,43 @@ msgid "Arcade"
 msgstr "Arcade"
 
 msgid "La musique de la borne, jouée par sa carte son. Toujours disponible."
-msgstr ""
+msgstr "Música original de la máquina recreativa. Siempre disponible."
 
 msgid "Saturn / Windows (CD)"
 msgstr "Saturn / Windows (CD)"
 
 msgid "Les pistes du CD, en fichiers WAV que vous avez extraits de votre disque."
-msgstr ""
+msgstr "Pistas del CD extraídas de tu disco en WAV."
 
 msgid "Dreamcast"
 msgstr "Dreamcast"
 
 msgid "Les pistes de la version Dreamcast, en fichiers WAV extraits de votre disque."
-msgstr ""
+msgstr "Pistas de Dreamcast extraídas de tu disco en WAV."
 
 msgid "Dans la ROM"
-msgstr ""
+msgstr "En la ROM"
 
 msgid "3 pistes sur 3 trouvées"
-msgstr ""
+msgstr "3 de 3 pistas"
 
 msgid "%d pistes sur 3 trouvées"
-msgstr ""
+msgstr "%d de 3 pistas"
 
 msgid "Fichiers absents"
-msgstr ""
+msgstr "Faltan archivos"
 
 msgid "Choisie"
-msgstr ""
+msgstr "Elegida"
 
 msgid "Dossier des musiques (vide : musiques-locales, à côté du jeu)"
-msgstr ""
+msgstr "Carpeta de música (en blanco usa musiques-locales junto al juego)"
 
 msgid "Les fichiers restent sur ce PC : le jeu ne les copie ni ne les envoie. S'il manque une piste, la musique de la borne la remplace."
-msgstr ""
+msgstr "Los archivos se quedan en este PC. El juego no los copia ni envía. Si falta una pista, sonará la de la recreativa."
 
 msgid "Moteur du son"
-msgstr ""
+msgstr "Motor de sonido"
 
 msgid "Son natif (expérimental, réinitialiser)"
 msgstr "Sonido nativo (experimental, reinicia)"
@@ -1245,8 +1242,14 @@ msgstr "Partida en red"
 msgid "Héberger une partie"
 msgstr "Crear una partida"
 
-msgid "Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."
-msgstr "Eres la cabina 1. Da el código de partida a los demás jugadores (Discord, mensaje...)."
+msgid "Partagez le code de la partie avec les autres joueurs."
+msgstr "Comparte el código de la partida con los demás jugadores."
+
+msgid "Tours sur Beginner, Advanced et Expert. En réseau, l’hôte choisit la durée de la course."
+msgstr "Vueltas en Beginner, Advanced y Expert. En red, el anfitrión elige la duración de la carrera."
+
+msgid "Course terminée"
+msgstr "Carrera terminada"
 
 msgid "Rejoindre"
 msgstr "Unirse"
@@ -1442,3 +1445,201 @@ msgstr "Tú"
 
 msgid "Autre pilote %d"
 msgstr "Otro piloto %d"
+
+msgid "Panneau de Beginner"
+msgstr "Cartel de Beginner"
+
+msgid "Yeux d'origine"
+msgstr "Ojos originales"
+
+msgid "Logo RUA animé"
+msgstr "Logo animado de RUA"
+
+msgid "Mire de couleurs"
+msgstr "Barras de color"
+
+msgid "Sur le panneau avant Sonic, en rendu matériel Direct3D 12."
+msgstr "En el cartel antes de Sonic, con renderizado por hardware Direct3D 12."
+
+msgid "Impossible d'enregistrer ce choix."
+msgstr "No se pudo guardar la selección."
+
+msgid "Lecteur en course"
+msgstr "Reproductor en carrera"
+
+msgid "Ma liste de lecture"
+msgstr "Mi lista de reproducción"
+
+msgid "Afficher dans le HUD"
+msgstr "Mostrar en el HUD"
+
+msgid "Aléatoire"
+msgstr "Aleatorio"
+
+msgid "Un morceau en boucle"
+msgstr "Repetir pista"
+
+msgid "Boucle complète"
+msgstr "Repetir todo"
+
+msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgstr "Repite la lista, una pista o reproduce en orden aleatorio."
+
+msgid "Choisir un dossier..."
+msgstr "Elegir carpeta..."
+
+msgid "Actualiser"
+msgstr "Actualizar"
+
+msgid "Dossier par défaut"
+msgstr "Carpeta predeterminada"
+
+msgid "Lecture du dossier..."
+msgstr "Leyendo la carpeta..."
+
+msgid "Aucun morceau lisible. Musique habituelle conservée."
+msgstr "No hay pistas reproducibles. Se mantiene la música habitual."
+
+msgid "Morceaux disponibles : %d"
+msgstr "Pistas disponibles: %d"
+
+msgid "Précédent"
+msgstr "Anterior"
+
+msgid "Lecture / Pause"
+msgstr "Reproducir / Pausa"
+
+msgid "Suivant"
+msgstr "Siguiente"
+
+msgid "Mode de lecture"
+msgstr "Modo de reproducción"
+
+msgid "Déjà utilisée"
+msgstr "En uso"
+
+msgid "Touche réservée ou déjà attribuée."
+msgstr "Tecla reservada o ya asignada."
+
+msgid "Appuyez sur une touche. Échap pour annuler."
+msgstr "Pulsa una tecla. Esc para cancelar."
+
+msgid "WAV, MP3 et FLAC. Position et taille dans Image et HUD."
+msgstr "WAV, MP3 y FLAC. Ajusta la posición y el tamaño en Imagen y HUD."
+
+msgid "Rétablir les touches"
+msgstr "Restablecer atajos"
+
+msgid "Bande-son du circuit"
+msgstr "Música del circuito"
+
+msgid "Répéter la liste / Répéter le titre / Aléatoire"
+msgstr "Repetir todo / Repetir pista / Aleatorio"
+
+msgid "Maj G"
+msgstr "Mayús I"
+
+msgid "Maj D"
+msgstr "Mayús D"
+
+msgid "Vérifie la touche dans Réglages > Son"
+msgstr "Revisa la tecla en Ajustes > Sonido"
+
+msgid "Liste vide - voir Son"
+msgstr "Lista vacía - ver Sonido"
+
+msgid "Choisir le dossier dans Réglages > Son"
+msgstr "Elige la carpeta en Ajustes > Sonido"
+
+msgid "Ouvrir le dossier"
+msgstr "Abrir carpeta"
+
+msgid "Dossier inaccessible. Choisis un dossier dans Réglages > Son."
+msgstr "No se pudo abrir la carpeta. Elige una en Ajustes > Sonido."
+
+msgid "Temps"
+msgstr "Tiempos"
+
+msgid "Position"
+msgstr "Posición"
+
+msgid "Minicarte"
+msgstr "Minimapa"
+
+msgid "Glissez un élément dans l’image, ou sélectionnez son nom puis cliquez à l’endroit voulu."
+msgstr "Arrastra un elemento en la imagen o selecciona su nombre y pulsa donde quieras colocarlo."
+
+msgid "Lecteur visible en course"
+msgstr "Mostrar reproductor en carrera"
+
+msgid "Taille"
+msgstr "Tamaño"
+
+msgid "Replacer en bas à gauche"
+msgstr "Volver a la esquina inferior izquierda"
+
+msgid "Style du lecteur"
+msgstr "Estilo del reproductor"
+
+msgid "Autoradio vert"
+msgstr "Radio verde"
+
+msgid "Autoradio ambre"
+msgstr "Radio ámbar"
+
+msgid "Moderne"
+msgstr "Moderno"
+
+msgid "Cassette audio"
+msgstr "Casete"
+
+msgid "Cassette or"
+msgstr "Casete dorado"
+
+msgid "Cassette argent"
+msgstr "Casete plateado"
+
+msgid "Cassette aléatoire"
+msgstr "Casete aleatorio"
+
+msgid "Masquer après 5 s"
+msgstr "Ocultar tras 5 s"
+
+msgid "Aperçu. Activez la liste de lecture dans Son."
+msgstr "Vista previa. Activa la lista en Sonido."
+
+msgid "Aperçu simulé"
+msgstr "Vista simulada"
+
+msgid "Rétablir au centre"
+msgstr "Volver al centro"
+
+msgid "Rétablir aux bords"
+msgstr "Volver a los bordes"
+
+msgid "Compact"
+msgstr "Compacto"
+
+msgid "Vol -"
+msgstr "Vol -"
+
+msgid "Vol +"
+msgstr "Vol +"
+
+msgid "Préc."
+msgstr "Ant."
+
+msgid "Suiv."
+msgstr "Sig."
+
+msgid "Lire"
+msgstr "Repr."
+
+msgid "Langue / Language"
+msgstr "Idioma / Language"
+
+msgid "Pause"
+msgstr "Pausa"
+
+msgid "VOL"
+msgstr "VOL"

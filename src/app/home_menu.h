@@ -1,6 +1,7 @@
 #pragma once
 
 #include "runtime/race_request.h"
+#include "app/course_catalog.h"
 
 #include "imgui.h"
 
@@ -11,17 +12,19 @@ struct ImFont;
 
 namespace app {
 
+struct Config;
+
 class HomeMenu {
 public:
     enum Action { Stay, Play, Resume, Settings, Wheels, Quit, Cancel, DualScreen, Day, Night, MusicChanged };
     void init();
-    void select(rt::StartRaceRequest request) {
-        course_ = request.course;
+    void select(rt::StartRaceRequest request, unsigned layout = 0) {
+        selected_ = courses::extra(layout) ? layout : unsigned(request.course);
         transmission_ = request.transmission;
         mode_ = request.mode;
     }
     Action draw(bool has_race, bool loading, bool night, const char *message, float opacity,
-                const std::function<bool()> &preview, int local_seat, int &original_track, int local_players = 2);
+                const std::function<bool()> &preview, int local_seat, int &original_track, int local_players = 2, Config *config = nullptr);
     // The output actually in use, shown at the bottom right (HDR10 or SDR,
     // with why when HDR10 was asked for).
     // The loading screen's line (a network race: who is awaited); empty: a solo race's.
@@ -31,7 +34,8 @@ public:
         hdr_requested_ = requested;
         hdr_reason_ = reason;
     }
-    rt::RaceCourse course() const { return course_; }
+    unsigned layout() const { return players_ > 1 ? 0 : selected_; }
+    rt::RaceCourse course() const { return rt::RaceCourse(courses::slot(layout())); }
     // The quick switches at the bottom right: sun shadows, sky light, 120 fps
     // smoothing (the settings' own; null: not offered). `ready`: the rendering
     // they need (hardware, double buffering); else they are shown off.
@@ -44,23 +48,25 @@ public:
     bool quick_changed() { const bool c = quick_changed_; quick_changed_ = false; return c; } // save the settings
     ImFont *display_font() const { return display_; } // the headline and body typefaces, for the settings
     ImFont *body_font() const { return body_; }
-    rt::StartRaceRequest request() const { return {course_, transmission_, mode_}; }
+    rt::StartRaceRequest request() const { return {course(), transmission_, mode_}; }
 
     int local_players() const { return players_; }
 
     // Race length (Config::game_length, the cabinet's GAME MODE): 0 Normal,
     // 1 Grand Prix, 2 Endurance. A press on the selected race button cycles it.
+    void set_song_count(int count) { song_count_ = count; }
     void set_game_length(int length) { game_length_ = length; }
     int game_length() const { return game_length_; }
     bool game_length_changed() { const bool c = length_changed_; length_changed_ = false; return c; } // save it
 
 private:
+    int song_count_ = -1;
     int game_length_ = 0;
     bool length_changed_ = false;
     int players_ = 1;
     enum class Screen { Ready, Loading, Paused };
     Screen screen_ = Screen::Ready;
-    rt::RaceCourse course_ = rt::RaceCourse::Beginner;
+    unsigned selected_ = 0;
     rt::RaceTransmission transmission_ = rt::RaceTransmission::Automatic;
     rt::RaceMode mode_ = rt::RaceMode::Normal;
     ImFont *display_ = nullptr, *body_ = nullptr;

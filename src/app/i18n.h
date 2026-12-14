@@ -1,6 +1,5 @@
-// Interface languages (23/11: English, French, Portuguese, Spanish,
-// Chinese, Japanese, Arabic). The French text is the key: T("Plein écran")
-// gives the current language's text from lang/<code>.po next to the game,
+// Interface languages are listed in languages(). The French text is the
+// key: TX("Plein écran") reads lang/<code>.po next to the game,
 // else English's, else the French itself. A "##id" suffix (ImGui) is kept
 // as is. Arabic is shaped (joined letter forms) and laid out right to left
 // when the string is displayed, after formatting dynamic values.
@@ -33,8 +32,8 @@ const char *logical(const char *french);
 // Format the logical translation first, then shape the result for display.
 std::string format(const char *french, ...);
 
-// The fonts the languages need, merged into the default font: CJK and
-// Arabic glyphs (Windows: the system's own fonts). Call once, before the
+// The fonts the languages need, merged into the default font: CJK,
+// Cyrillic and Arabic glyphs (Windows: the system's own fonts). Call once, before the
 // font atlas is built.
 void add_fonts();
 
@@ -48,3 +47,6 @@ std::vector<std::pair<std::string, std::string>> parse_po(const std::string &tex
 #define TX(text) ::app::i18n::tr(text)
 #define TXF(...) ::app::i18n::format(__VA_ARGS__)
 #define TXL(text) ::app::i18n::logical(text)
+// Mark a key for extraction when the UI will translate it later, e.g. a
+// network thread reporting an error. Never load a catalog on that thread.
+#define TX_KEY(text) text

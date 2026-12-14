@@ -2,6 +2,7 @@
 #include "app/choix.h"
 #include "app/launcher.h"
 #include "app/hud_editor.h"
+#include "app/music_labels.h"
 #include "app/hdr_shadow.h"
 #include "app/i18n.h"
 #include "app/rom_file.h"
@@ -163,11 +164,6 @@ bool page_shown(int p) {
 #endif
 }
 
-// The name of the key at a physical place, in the keyboard's own layout.
-std::string key_label(SDL_Scancode sc) {
-    const char *n = SDL_GetKeyName(SDL_GetKeyFromScancode(sc, SDL_KMOD_NONE, false));
-    return n && *n ? n : SDL_GetScancodeName(sc);
-}
 
 } // namespace
 
@@ -179,6 +175,8 @@ void Launcher::open(Page page) {
         if (page_ == PageWheels) wheels_.close();
 #endif
         capture_.cancel();
+        music_key_ = -1;
+        key_conflict_ = false;
         page_ = page;
         page_changed_ = true;
     }
@@ -191,6 +189,7 @@ void Launcher::open_invitation_lobby() {
 
 void Launcher::leave() {
     invitation_lobby_ = false;
+    music_key_ = -1;
     capture_.cancel();
 #ifndef M2_MOBILE
     wheels_.close();
@@ -225,6 +224,17 @@ bool Launcher::handle_event(const SDL_Event &e) {
     if (invitation_lobby_) return false;
     bool changed = false;
 #ifndef M2_MOBILE
+    if (page_ == PageSound && music_key_ >= 0 && e.type == SDL_EVENT_KEY_DOWN) {
+        if (e.key.repeat) return true;
+        const auto key = e.key.scancode;
+        key_conflict_ = key != SDL_SCANCODE_ESCAPE && cfg_.player.conflict(music_key_, key, cfg_.controls);
+        if (!key_conflict_ && key != SDL_SCANCODE_ESCAPE) {
+            cfg_.player.keys[music_key_] = key;
+            cfg_.save();
+        }
+        music_key_ = -1;
+        return true;
+    }
     if (page_ == PageWheels && devices_ && wheels_.handle_event(e, cfg_, *devices_)) return true;
 #endif
     const bool used = capture_.handle_event(e, cfg_.controls, changed);
@@ -253,7 +263,7 @@ bool Launcher::handle_event(const SDL_Event &e) {
 }
 
 bool Launcher::keeps_back(const SDL_Event &e) const {
-    if (capture_.active() || capture_.holding()) return true;
+    if (music_key_ >= 0 || capture_.active() || capture_.holding()) return true;
 #ifndef M2_MOBILE
     (void)e;
     // The Wheels page: Escape cancels its capture, else leaves; East is a
@@ -289,6 +299,16 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             std::snprintf(path_buf_, sizeof path_buf_, "%s", cfg_.rom_path.c_str());
             cfg_.save();
             check_rom();
+        }
+    }
+    {
+        std::lock_guard guard(picker_->lock);
+        if (!picker_->result.empty()) {
+            cfg_.player.directory = std::move(picker_->result);
+            refresh_music_ = true;
+            picker_->result.clear();
+            cfg_.player.enabled = true;
+            cfg_.save();
         }
     }
     if (!page_shown(page_)) page_ = PageGame;
@@ -369,7 +389,7 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
         const float width = 230 * s;
         ImGui::SetCursorScreenPos(at(size.x - margin - width, top + 30 * s));
         ImGui::SetNextItemWidth(width);
-        if (ImGui::BeginCombo("##language", langs[sel].name)) {
+        if (ImGui::BeginCombo("##language", langs[sel].name, ImGuiComboFlags_HeightLarge)) {
             for (size_t i = 0; i < langs.size(); ++i)
                 if (i18n::available(langs[i].code) && ImGui::Selectable(langs[i].name, i == sel) && i != sel) {
                     cfg_.language = langs[i].code;
@@ -379,8 +399,8 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
                 }
             ImGui::EndCombo();
         }
-        ImGui::SetItemTooltip("Langue / Language");
-        dl->AddText(at(size.x - margin - width, top + 6 * s), ice, "Langue / Language");
+        ImGui::SetItemTooltip("%s", TX("Langue / Language"));
+        dl->AddText(at(size.x - margin - width, top + 6 * s), ice, TX("Langue / Language"));
         ImGui::PopStyleColor(3);
         ImGui::PopStyleVar(2);
         ImGui::PopFont();
@@ -545,13 +565,13 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
     case PageGame: page_game(game_running, from_home, u); break;
     case PageDisplay: page_display(u); break;
     case PageEnhancements: page_enhancements(u); break;
-    case PageControls: page_controls(devices, u); break;
+    case PageControls: page_controls(devices, from_home, u); break;
 #ifndef M2_MOBILE
-    case PageWheels: wheels_.draw(cfg_, devices, true); break;
+    case PageWheels: wheels_.draw(cfg_, devices, true, from_home); break;
 #endif
     case PageSound: page_sound(u); break;
     case PageNight: page_night(u); break;
-    case PageNetwork: page_network(u); break;
+    case PageNetwork: page_network(from_home, u); break;
     default: break;
     }
     if (!error_.empty()) {
@@ -613,23 +633,22 @@ void Launcher::page_game(bool game_running, bool from_home, float u) {
                 }
                 ImGui::TreePop();
             }
-    heading(i18n::current() == "fr" ? "Panneau de Beginner" : "Beginner billboard");
+    heading(TX("Panneau de Beginner"));
     {
-            const bool fr = i18n::current() == "fr";
+
             using rua::Pattern;
             auto choice = [&](const char* label, Pattern next) {
                 if (ImGui::RadioButton(label, rua::pattern == next) && rua::pattern != next)
                     rua::save_choice(std::filesystem::u8path(Config::pref_dir()), next);
             };
-            choice(fr ? "Yeux d'origine" : "Original eyes", Pattern::Original);
+            choice(TX("Yeux d'origine"), Pattern::Original);
             ImGui::SameLine();
-            choice(fr ? "Logo RUA animé" : "Animated RUA logo", Pattern::Rua);
+            choice(TX("Logo RUA animé"), Pattern::Rua);
             ImGui::SameLine();
-            choice(fr ? "Mire de couleurs" : "Colour chart", Pattern::Chart);
-            ImGui::TextDisabled("%s", fr ? "Sur le panneau avant Sonic, en rendu matériel Direct3D 12." :
-                                          "On the billboard before Sonic, with Direct3D 12 hardware rendering.");
+            choice(TX("Mire de couleurs"), Pattern::Chart);
+            ImGui::TextDisabled("%s", TX("Sur le panneau avant Sonic, en rendu matériel Direct3D 12."));
             if (rua::save_failed)
-                ImGui::TextUnformatted(fr ? "Impossible d'enregistrer ce choix." : "Could not save this preference.");
+                ImGui::TextUnformatted(TX("Impossible d'enregistrer ce choix."));
     }
     heading(TX("Durée de course"));
     {
@@ -643,26 +662,23 @@ void Launcher::page_game(bool game_running, bool from_home, float u) {
                     cfg_.save();
                 }
             }
-            ImGui::TextDisabled(TX("Le réglage « Game Mode » de la borne : tours à Beginner, Advanced et Expert.\n"
-                                "En partie liée, tous les joueurs prennent celui de la borne principale.\n"
-                                "Pris en compte à la prochaine course."));
+            ImGui::TextWrapped("%s", TX("Tours sur Beginner, Advanced et Expert. En réseau, l’hôte choisit la durée de la course."));
     }
+    if (from_home) return; // PC races always begin from our own home or an invitation
     heading(TX("Démarrage"));
-            if (ImGui::Checkbox(TX("Passer le lanceur"), &cfg_.skip_launcher)) cfg_.save();
-            ImGui::SameLine();
-            ImGui::TextDisabled(TX("(lance le jeu tout de suite ; Échap ouvre ce lanceur)"));
-    if (!from_home) {
-                ImGui::Checkbox(TX("Maintenir le bouton Test"), &cfg_.hold_test); // not saved: one press, then it clears
+    if (ImGui::Checkbox(TX("Passer le lanceur"), &cfg_.skip_launcher)) cfg_.save();
+    ImGui::SameLine();
+    ImGui::TextDisabled(TX("(lance le jeu tout de suite ; Échap ouvre ce lanceur)"));
+    ImGui::Checkbox(TX("Maintenir le bouton Test"), &cfg_.hold_test); // not saved: one press, then it clears
 #ifdef M2_MOBILE
-                ImGui::TextWrapped(TX("Ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2."));
+    ImGui::TextWrapped(TX("Ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2."));
 #else
-                ImGui::SameLine();
-                ImGui::TextDisabled(TX("(ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2)"));
+    ImGui::SameLine();
+    ImGui::TextDisabled(TX("(ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2)"));
 #endif
-                ImGui::SetItemTooltip(TX("Cochez, puis Démarrer ou Reprendre : une fois le jeu lancé, le bouton Test est maintenu\n"
-                                      "3 secondes, ce qui ouvre le menu de test, puis la case se décoche toute seule.\n"
-                                      "F2, ou tout bouton affecté à Test, fonctionne toujours."));
-    }
+    ImGui::SetItemTooltip(TX("Cochez, puis Démarrer ou Reprendre : une fois le jeu lancé, le bouton Test est maintenu\n"
+                          "3 secondes, ce qui ouvre le menu de test, puis la case se décoche toute seule.\n"
+                          "F2, ou tout bouton affecté à Test, fonctionne toujours."));
 }
 
 void Launcher::page_display(float u) {
@@ -685,7 +701,7 @@ void Launcher::page_display(float u) {
                                                "16:10, 16:9, 21:9, 32:9, 48:9 : la scène s'élargit sur les côtés, la voiture garde ses proportions."));
             }
             // the HUD editor (Codex's, validated): drag the counters on the race picture
-            draw_hud_editor(cfg_, i18n::current() == "fr", hud_selected_, hud_grab_, hud_preview_);
+            draw_hud_editor(cfg_, hud_selected_, hud_grab_, hud_preview_);
     heading(TX("Affichage"));
             const char *apis[] = {TX("Automatique"), "Vulkan", "Direct3D 12", "Metal"};
             static const char *api_ids[] = {"", "vulkan", "direct3d12", "metal"};
@@ -998,14 +1014,14 @@ void Launcher::draw_invitation_lobby(float s) {
     ImGui::PopStyleColor();
 }
 
-void Launcher::page_network(float u) {
+void Launcher::page_network(bool from_home, float u) {
     heading(TX("Partie en réseau"));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 760 * u);
     if (party_.mode == Party::None) {
         if (ImGui::Button(TX("Héberger une partie"))) party_request_ = PartyRequest::Host;
         if (!cfg_.relay_url.empty() && ImGui::Button(TX("Créer une course et inviter sur Discord")))
             party_request_ = PartyRequest::HostAndInvite;
-        ImGui::TextDisabled("%s", TX("Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."));
+        ImGui::TextDisabled("%s", TX("Partagez le code de la partie avec les autres joueurs."));
         ImGui::Spacing();
         ImGui::SetNextItemWidth(320 * u);
         const bool enter = ImGui::InputTextWithHint("##join", "DR-XXXXX-XXXXX", join_buf_, sizeof join_buf_,
@@ -1039,7 +1055,7 @@ void Launcher::page_network(float u) {
         if (party_.failed) ImGui::TextColored(ImVec4(1.f, .45f, .4f, 1.f), "%s", party_.status.c_str());
         else ImGui::TextWrapped("%s", party_.status.c_str());
         if (party_.lobby) { // what will be raced: the host's choice, everyone's own gearbox
-            const char *lengths[] = {TX("Normale"), "Grand Prix", "Endurance"};
+            const char *lengths[] = {TX("Normale"), "Grand Prix", TX("Endurance")};
             const int shown = std::clamp(party_.mode == Party::Host ? party_course_ : party_.course, 0, 2);
             const int length = std::clamp(party_.mode == Party::Host ? party_length_ : party_.length, 0, 2);
             ImGui::Spacing();
@@ -1092,35 +1108,36 @@ void Launcher::page_network(float u) {
     ImGui::TextWrapped("%s", TX("Sur l'accueil, choisissez deux ou trois joueurs puis Jouer. Course sur Beginner, de jour. J1 utilise le clavier ou un volant. J2 et J3 ont chacun une manette."));
     ImGui::PopTextWrapPos();
 #endif
+    if (from_home) return; // manual cabinet wiring belongs to --arcade
     heading(TX("Anneau de bornes (ancien mode, réglages à la main)"));
-            if (ImGui::Checkbox(TX("Relier à d'autres bornes"), &cfg_.link)) cfg_.save();
-            ImGui::BeginDisabled(!cfg_.link);
-            ImGui::SetNextItemWidth(200 * u);
-            if (ImGui::InputInt(TX("Port de cette borne"), &cfg_.link_port, 0, 0)) {
-                cfg_.link_port = std::clamp(cfg_.link_port, 1, 65535);
-                cfg_.save();
-            }
-            ImGui::SetNextItemWidth(200 * u);
-            if (ImGui::InputText(TX("Borne suivante (hôte:port)"), link_next_buf_, sizeof link_next_buf_)) {
-                cfg_.link_next = link_next_buf_;
-                cfg_.save();
-            }
-            if (ImGui::Checkbox(TX("Synchroniser les images (chaque borne attend la principale)"), &cfg_.link_framesync)) cfg_.save();
-            ImGui::EndDisabled();
-            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 640 * u);
-            ImGui::TextWrapped("%s", TXF("Réseau : %s", link_status_.c_str()).c_str());
-            ImGui::PopTextWrapPos();
-            ImGui::PopStyleColor();
-            ImGui::TextDisabled(TX("Les bornes se relient en anneau par le réseau (Wi-Fi ou câble) : chacune écoute sur son\n"
-                                "port et se connecte à la suivante ; à deux, chacune a l'autre pour suivante. Tous les\n"
-                                "ordinateurs peuvent prendre le même port, par exemple 15112, et Borne suivante =\n"
-                                "adresse de l'autre ordinateur:15112. En mode test (F2) > GAME SYSTEM, régler LINK ID\n"
-                                "(une MASTER, les autres SLAVE) et un CAR NUMBER différent sur chacune. Le jeu de 1994\n"
-                                "(révision A) permet le jeu en réseau."));
+    if (ImGui::Checkbox(TX("Relier à d'autres bornes"), &cfg_.link)) cfg_.save();
+    ImGui::BeginDisabled(!cfg_.link);
+    ImGui::SetNextItemWidth(200 * u);
+    if (ImGui::InputInt(TX("Port de cette borne"), &cfg_.link_port, 0, 0)) {
+        cfg_.link_port = std::clamp(cfg_.link_port, 1, 65535);
+        cfg_.save();
+    }
+    ImGui::SetNextItemWidth(200 * u);
+    if (ImGui::InputText(TX("Borne suivante (hôte:port)"), link_next_buf_, sizeof link_next_buf_)) {
+        cfg_.link_next = link_next_buf_;
+        cfg_.save();
+    }
+    if (ImGui::Checkbox(TX("Synchroniser les images (chaque borne attend la principale)"), &cfg_.link_framesync)) cfg_.save();
+    ImGui::EndDisabled();
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 640 * u);
+    ImGui::TextWrapped("%s", TXF("Réseau : %s", link_status_.c_str()).c_str());
+    ImGui::PopTextWrapPos();
+    ImGui::PopStyleColor();
+    ImGui::TextDisabled(TX("Les bornes se relient en anneau par le réseau (Wi-Fi ou câble) : chacune écoute sur son\n"
+                        "port et se connecte à la suivante ; à deux, chacune a l'autre pour suivante. Tous les\n"
+                        "ordinateurs peuvent prendre le même port, par exemple 15112, et Borne suivante =\n"
+                        "adresse de l'autre ordinateur:15112. En mode test (F2) > GAME SYSTEM, régler LINK ID\n"
+                        "(une MASTER, les autres SLAVE) et un CAR NUMBER différent sur chacune. Le jeu de 1994\n"
+                        "(révision A) permet le jeu en réseau."));
 }
 
-void Launcher::page_controls(const Devices &devices, float u) {
+void Launcher::page_controls(const Devices &devices, bool from_home, float u) {
     SDL_Gamepad *pad = devices.pad;
     heading(TX("Commandes"));
             Controls &c = cfg_.controls;
@@ -1215,6 +1232,7 @@ void Launcher::page_controls(const Devices &devices, float u) {
                 ImGui::TableSetupColumn(TX("Volant / joystick (expérimental)"));
                 ImGui::TableHeadersRow();
                 for (int a = 0; a < kNumActions; a++) {
+                    if (from_home && cabinet_only(a)) continue;
                     ImGui::PushID(a);
                     ImGui::TableNextRow();
                     ImGui::TableNextColumn();
@@ -1249,7 +1267,7 @@ void Launcher::page_controls(const Devices &devices, float u) {
             }
             ImGui::TextDisabled(TX("Échap annule une affectation ; Retour arrière efface une touche."));
             if (ImGui::Button(TX("Remettre les réglages par défaut"))) {
-                c.set_defaults();
+                c.set_defaults(from_home);
                 cfg_.save();
             }
 }
@@ -1272,7 +1290,98 @@ void Launcher::page_sound(float u) {
     ImGui::TextDisabled(TX("L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n"
                         "100 %% et 100 %% : le mélange de la carte son de la borne."));
 #ifndef M2_MOBILE
-    heading(TX("Musique"));
+    heading(TX("Lecteur en course"));
+    auto &player = cfg_.player;
+    const auto &music_folder = player.folder(cfg_.music_directory);
+    if (ImGui::Checkbox(TX("Ma liste de lecture"), &player.enabled)) cfg_.save();
+    ImGui::SameLine();
+    if (ImGui::Checkbox(TX("Afficher dans le HUD"), &player.visible)) cfg_.save();
+    const char *mode_text = player.mode == MusicMode::Shuffle ? TX("Aléatoire") :
+                            player.mode == MusicMode::One ? TX("Un morceau en boucle") : TX("Boucle complète");
+    const float em=ImGui::GetFontSize(), mode_width=std::max(em*14.f,ImGui::CalcTextSize(mode_text).x+4*em);
+    if (ImGui::GetItemRectMax().x+em+mode_width<=ImGui::GetCursorScreenPos().x+ImGui::GetContentRegionAvail().x)
+        ImGui::SameLine(0,em);
+    const auto mode_button=std::string(mode_text)+"###playlist-mode";
+    const bool change_mode=ImGui::Button(mode_button.c_str(),ImVec2(mode_width,0));
+    const music_display::Face mode_face{ImGui::GetWindowDrawList(),ImGui::GetItemRectMin(),1.f};
+    mode_face.play_mode(.55f*em,(ImGui::GetItemRectSize().y-em)*.5f,1.2f*em,
+                        ImGui::GetColorU32(ImGuiCol_Text),player.mode);
+    if (change_mode) {
+        player.mode=next_mode(player.mode);
+        cfg_.save();
+    }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s",TX("Boucle complète, un morceau en boucle ou lecture aléatoire."));
+    if (ImGui::Button(TX("Choisir un dossier..."))) {
+        bool open;
+        {
+            std::lock_guard guard(picker_->lock);
+            open = !picker_->pending;
+            picker_->pending = true;
+        }
+        if (open) {
+            // The dialog can outlive this launcher. Hand off only the result.
+            using Ticket = std::shared_ptr<FolderPicker>;
+            SDL_ShowOpenFolderDialog([](void *ctx, const char *const *paths, int) {
+                std::unique_ptr<Ticket> ticket(static_cast<Ticket *>(ctx));
+                auto picker = *ticket;
+                std::lock_guard guard(picker->lock);
+                picker->pending = false;
+                if (paths && *paths) picker->result = *paths;
+            }, new Ticket(picker_), window_, music_folder.empty() ? nullptr : music_folder.c_str(), false);
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(TX("Actualiser"))) refresh_music_ = true;
+    if (!player.directory.empty()) {
+        ImGui::SameLine();
+        if (ImGui::Button(TX("Dossier par défaut"))) {
+            player.directory.clear();
+            cfg_.save();
+        }
+    }
+    const auto &path = player.folder(cfg_.music_directory);
+    const char *shown = path.empty() ? "musiques-locales" : path.c_str();
+    if (ImGui::CalcTextSize(shown).x < ImGui::GetContentRegionAvail().x-510*u) ImGui::SameLine();
+    ImGui::TextWrapped("%s",shown);
+    if (player.enabled) {
+        if (song_count_ < 0) ImGui::TextDisabled("%s", TX("Lecture du dossier..."));
+        else if (song_count_ == 0) ImGui::TextColored(kAmber,"%s",TX("Aucun morceau lisible. Musique habituelle conservée."));
+        else ImGui::TextColored(kMint,"%s",TXF("Morceaux disponibles : %d",song_count_).c_str());
+    }
+    const char *names[] = {TX("Précédent"), TX("Lecture / Pause"),
+                           TX("Suivant"), TX("Vol -"), TX("Vol +"),TX("Mode de lecture"),
+                           TX("Muet")};
+    static_assert(IM_ARRAYSIZE(names)==MusicPanel::Count);
+    if (ImGui::BeginTable("##songkeys", MusicPanel::Count, ImGuiTableFlags_SizingStretchSame)) {
+        for (int i=0; i<MusicPanel::Count; ++i) {
+            ImGui::TableNextColumn();
+            ImGui::PushID(i);
+            ImGui::TextWrapped("%s", names[i]);
+            const auto key=music_key_label(player.keys[i]);
+            const float button_width = ImGui::GetContentRegionAvail().x;
+            if (ImGui::Button(music_key_==i ? "..." : key.c_str(), ImVec2(-1,0))) {
+                music_key_=i;
+                key_conflict_=false;
+            }
+            if (music_key_ != i && ImGui::CalcTextSize(key.c_str()).x + 2 * ImGui::GetStyle().FramePadding.x > button_width)
+                ImGui::SetItemTooltip("%s",key.c_str());
+            if (player.keys[i]!=SDL_SCANCODE_UNKNOWN && player.conflict(i,player.keys[i],cfg_.controls))
+                ImGui::TextColored(kAmber,"%s",TX("Déjà utilisée"));
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    if (key_conflict_) ImGui::TextColored(kAmber,"%s",TX("Touche réservée ou déjà attribuée."));
+    if (music_key_>=0) ImGui::TextDisabled("%s",TX("Appuyez sur une touche. Échap pour annuler."));
+    ImGui::TextWrapped("%s", TX("WAV, MP3 et FLAC. Position et taille dans Image et HUD."));
+    if (ImGui::Button(TX("Rétablir les touches"))) {
+        player.keys = MusicPanel{}.keys;
+        player.default_mute_key();
+        music_key_ = -1;
+        key_conflict_ = false;
+        cfg_.save();
+    }
+    heading(TX("Bande-son du circuit"));
     {   // the music selector: one card per version, with what is found on this PC
         std::string root = cfg_.music_directory;
         if (root.empty()) {
@@ -1340,7 +1449,9 @@ void Launcher::page_sound(float u) {
             cfg_.music_directory = dir;
             cfg_.save();
         }
+        ImGui::PushTextWrapPos();
         ImGui::TextDisabled("%s", TX("Les fichiers restent sur ce PC : le jeu ne les copie ni ne les envoie. S'il manque une piste, la musique de la borne la remplace."));
+        ImGui::PopTextWrapPos();
     }
 #endif
     heading(TX("Moteur du son"));

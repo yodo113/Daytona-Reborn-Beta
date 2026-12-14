@@ -1,11 +1,11 @@
-param([Parameter(Mandatory=$true)][string]$OutputFile, [switch]$Update)
+param([Parameter(Mandatory=$true)][string]$OutputFile, [switch]$Update, [string]$SourceTree = 'HEAD')
 $ErrorActionPreference='Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $output = [IO.Path]::GetFullPath($OutputFile)
 $stage = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
 try {
     $source = Join-Path $stage 'source.zip'
-    & git -c core.autocrlf=false -C $repo archive --format=zip "--output=$source" HEAD
+    & git -c core.autocrlf=false -C $repo archive --format=zip "--output=$source" $SourceTree
     if ($LASTEXITCODE) {throw 'git archive failed'}
     $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     Add-Type -AssemblyName System.IO.Compression.FileSystem

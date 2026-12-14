@@ -265,6 +265,7 @@ const std::vector<Language> &languages() {
     static const std::vector<Language> list = {
         {"fr", "Français"}, {"en", "English"}, {"pt", "Português"}, {"es", "Español"},
         {"zh", "中文"},      {"ja", "日本語"},   {"ar", arabic.c_str()},
+        {"it", "Italiano"}, {"ru", "Русский"}, {"ko", "한국어"}, {"de", "Deutsch"},
     };
     return list;
 }
@@ -369,10 +370,14 @@ void add_fonts() {
     if (!windows) return;
     const std::string folder = std::string(windows) + "/Fonts/";
     // Japanese first when chosen (its own forms of the shared ideographs),
-    // then Chinese, then Arabic (Presentation Forms-B)
+    // then Chinese, then Arabic (Presentation Forms-B) and Cyrillic.
     std::vector<std::string> files;
     if (g_current == "ja") files = {"YuGothM.ttc", "meiryo.ttc", "msyh.ttc", "arial.ttf"};
     else files = {"msyh.ttc", "YuGothM.ttc", "meiryo.ttc", "arial.ttf"};
+    if (!std::ifstream(folder + "arial.ttf")) files.emplace_back("segoeui.ttf");
+    // The selector shows 한국어 even before switching to Korean. Load the
+    // Hangul fallback on startup so changing languages never needs a restart.
+    files.emplace_back(std::ifstream(folder + "malgun.ttf") ? "malgun.ttf" : "gulim.ttc");
     for (const auto &name : files) {
         const std::string path = folder + name;
         if (!std::ifstream(path, std::ios::binary)) continue;

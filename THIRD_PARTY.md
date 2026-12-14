@@ -66,3 +66,21 @@ Vita GPU display buffering builds MIT libvita2d at
 `a8f15ab09d5233f0a4e4ad0e8f6ade0da888cbed` from
 https://github.com/xerpi/libvita2d. The source hash, small display-ring adapter
 and shipped license are documented in [the Vita dependency record](platform/vita/THIRD_PARTY.md).
+
+## dr_libs
+
+The desktop folder player uses unmodified dr_wav, dr_mp3 and dr_flac from
+[dr_libs](https://github.com/mackron/dr_libs/tree/dfbebc36e7a17a0f9511798c1bd77d96f0e74413)
+at dfbebc36e7a17a0f9511798c1bd77d96f0e74413 under MIT No Attribution
+(copyright 2020 David Reid, alternative 2 in the upstream LICENSE).
+The pinned sources and licence stay in extern/dr_libs.
+
+### Optional local course import
+
+Only if a US Dreamcast disc is selected, the Windows setup downloads
+[daytona-usa-extended](https://github.com/ppeltriaux/daytona-usa-extended/tree/c81296097ad3ae24840a27b9318955024ffd8c57)
+(MIT, copyright 2026 Pascal Peltriaux) into extern/daytona-extended and
+NumPy 2.5.5 into the build directory. The converter licence is also copied
+beside the converted courses. NumPy and its dependencies retain their
+licences in the installed wheel. These tools run during installation.
+The installer contains no disc images, converted course files or ROMs.

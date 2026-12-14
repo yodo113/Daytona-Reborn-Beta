@@ -243,9 +243,6 @@ msgstr "Needs Hardware rendering (Settings > Display)"
 msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
 msgstr "TWO PLAYERS   /   TWO SCREENS"
 
-msgid "SOLO   /   JEU LIBRE"
-msgstr "SOLO   /   FREE PLAY"
-
 msgid "%s   /   %d × %d"
 msgstr "%s   /   %d × %d"
 
@@ -1317,23 +1314,20 @@ msgstr "Grand Prix (20, 10 and 5 laps)"
 msgid "Endurance (80, 40 et 20 tours)"
 msgstr "Endurance (80, 40 and 20 laps)"
 
-msgid ""
-"Le réglage « Game Mode » de la borne : tours à Beginner, Advanced et Expert.\n"
-"En partie liée, tous les joueurs prennent celui de la borne principale.\n"
-"Pris en compte à la prochaine course."
-msgstr ""
-"The cabinet's \"Game Mode\" setting: laps on Beginner, Advanced and Expert.\n"
-"In a linked race, every player uses the main cabinet's setting.\n"
-"Takes effect at the next race."
-
 msgid "Partie en réseau"
 msgstr "Network game"
 
 msgid "Héberger une partie"
 msgstr "Host a game"
 
-msgid "Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."
-msgstr "You are cabinet 1. Give the party code to the other players (Discord, message...)."
+msgid "Partagez le code de la partie avec les autres joueurs."
+msgstr "Share the race code with the other players."
+
+msgid "Tours sur Beginner, Advanced et Expert. En réseau, l’hôte choisit la durée de la course."
+msgstr "Laps on Beginner, Advanced and Expert. Online, the host chooses the race length."
+
+msgid "Course terminée"
+msgstr "Race complete"
 
 msgid "Rejoindre"
 msgstr "Join"
@@ -1529,3 +1523,201 @@ msgstr "You"
 
 msgid "Autre pilote %d"
 msgstr "Other driver %d"
+
+msgid "Panneau de Beginner"
+msgstr "Beginner billboard"
+
+msgid "Yeux d'origine"
+msgstr "Original eyes"
+
+msgid "Logo RUA animé"
+msgstr "Animated RUA logo"
+
+msgid "Mire de couleurs"
+msgstr "Colour chart"
+
+msgid "Sur le panneau avant Sonic, en rendu matériel Direct3D 12."
+msgstr "On the billboard before Sonic, with Direct3D 12 hardware rendering."
+
+msgid "Impossible d'enregistrer ce choix."
+msgstr "Could not save this preference."
+
+msgid "Lecteur en course"
+msgstr "In-race player"
+
+msgid "Ma liste de lecture"
+msgstr "My playlist"
+
+msgid "Afficher dans le HUD"
+msgstr "Show in HUD"
+
+msgid "Aléatoire"
+msgstr "Shuffle"
+
+msgid "Un morceau en boucle"
+msgstr "Repeat one"
+
+msgid "Boucle complète"
+msgstr "Repeat all"
+
+msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgstr "Repeat all, repeat one or shuffle."
+
+msgid "Choisir un dossier..."
+msgstr "Choose folder..."
+
+msgid "Actualiser"
+msgstr "Refresh"
+
+msgid "Dossier par défaut"
+msgstr "Default folder"
+
+msgid "Lecture du dossier..."
+msgstr "Scanning folder..."
+
+msgid "Aucun morceau lisible. Musique habituelle conservée."
+msgstr "No playable tracks. Using your usual soundtrack."
+
+msgid "Morceaux disponibles : %d"
+msgstr "Available tracks: %d"
+
+msgid "Précédent"
+msgstr "Previous"
+
+msgid "Lecture / Pause"
+msgstr "Play / Pause"
+
+msgid "Suivant"
+msgstr "Next"
+
+msgid "Mode de lecture"
+msgstr "Playback mode"
+
+msgid "Déjà utilisée"
+msgstr "In use"
+
+msgid "Touche réservée ou déjà attribuée."
+msgstr "Reserved or already bound."
+
+msgid "Appuyez sur une touche. Échap pour annuler."
+msgstr "Press a key. Esc cancels."
+
+msgid "WAV, MP3 et FLAC. Position et taille dans Image et HUD."
+msgstr "WAV, MP3 and FLAC. Move and resize in Picture and HUD."
+
+msgid "Rétablir les touches"
+msgstr "Reset shortcuts"
+
+msgid "Bande-son du circuit"
+msgstr "Circuit soundtrack"
+
+msgid "Répéter la liste / Répéter le titre / Aléatoire"
+msgstr "Repeat all / Repeat one / Shuffle"
+
+msgid "Maj G"
+msgstr "LShift"
+
+msgid "Maj D"
+msgstr "RShift"
+
+msgid "Vérifie la touche dans Réglages > Son"
+msgstr "Check key in Settings > Sound"
+
+msgid "Liste vide - voir Son"
+msgstr "Empty - see Sound"
+
+msgid "Choisir le dossier dans Réglages > Son"
+msgstr "Choose the folder in Settings > Sound"
+
+msgid "Ouvrir le dossier"
+msgstr "Open folder"
+
+msgid "Dossier inaccessible. Choisis un dossier dans Réglages > Son."
+msgstr "Cannot open this folder. Choose a folder in Settings > Sound."
+
+msgid "Temps"
+msgstr "Lap times"
+
+msgid "Position"
+msgstr "Position"
+
+msgid "Minicarte"
+msgstr "Minimap"
+
+msgid "Glissez un élément dans l’image, ou sélectionnez son nom puis cliquez à l’endroit voulu."
+msgstr "Drag an item in the picture, or select its name and click where you want it."
+
+msgid "Lecteur visible en course"
+msgstr "Show player in race"
+
+msgid "Taille"
+msgstr "Size"
+
+msgid "Replacer en bas à gauche"
+msgstr "Reset to bottom left"
+
+msgid "Style du lecteur"
+msgstr "Player style"
+
+msgid "Autoradio vert"
+msgstr "Green stereo"
+
+msgid "Autoradio ambre"
+msgstr "Amber stereo"
+
+msgid "Moderne"
+msgstr "Modern"
+
+msgid "Cassette audio"
+msgstr "Cassette tape"
+
+msgid "Cassette or"
+msgstr "Gold cassette"
+
+msgid "Cassette argent"
+msgstr "Silver cassette"
+
+msgid "Cassette aléatoire"
+msgstr "Random cassette"
+
+msgid "Masquer après 5 s"
+msgstr "Hide after 5 s"
+
+msgid "Aperçu. Activez la liste de lecture dans Son."
+msgstr "Preview. Enable the playlist under Sound."
+
+msgid "Aperçu simulé"
+msgstr "Simulated preview"
+
+msgid "Rétablir au centre"
+msgstr "Reset to centre"
+
+msgid "Rétablir aux bords"
+msgstr "Reset to edges"
+
+msgid "Compact"
+msgstr "Compact"
+
+msgid "Vol -"
+msgstr "Vol -"
+
+msgid "Vol +"
+msgstr "Vol +"
+
+msgid "Préc."
+msgstr "Prev"
+
+msgid "Suiv."
+msgstr "Next"
+
+msgid "Lire"
+msgstr "Play"
+
+msgid "Langue / Language"
+msgstr "Language"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "VOL"
+msgstr "VOL"

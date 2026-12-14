@@ -114,9 +114,100 @@ bool windshield_reflection_follows_unique_glass(rt::Geo &geo) {
     }
     return true;
 }
+bool course_contact() {
+    rt::GeoPoly road{};
+    road.object_oba = 0xbe0010u;
+    road.num_vertices = 3;
+    road.object_focus_x = 200;
+    road.object_focus_y = 300;
+    // Partial bank y = x/4. One corner has no road, so only fit the pivot.
+    road.v[0].x = -600; road.v[0].y = -225; road.v[0].p[0] = 8;
+    road.v[1].x =  600; road.v[1].y =  225; road.v[1].p[0] = 8;
+    road.v[2].x =    0; road.v[2].y =    0; road.v[2].p[0] = 14;
+    auto body = road;
+    body.object_oba = 0x880004;
+    body.mobile_key = {0x8808, 0x505480, 7};
+    body.object_matrix[0] = body.object_matrix[4] = body.object_matrix[8] = 1;
+    body.object_matrix[9] = 1;
+    body.object_matrix[10] = .75f;
+    body.object_matrix[11] = 10;
+    std::array scene{body, road, body, body, body, body, body, body, body, body};
+    scene[2].mobile_key.part = 0x882c;
+    scene[3].mobile_key.part = 0x898c;
+    scene[4].mobile_key.generation = 6;
+    scene[5].mobile_key.slot = 0;
+    scene[6].mobile_key.slot += 0x300;
+    scene[6].object_matrix[10] = 2.f;
+    scene[7].mobile_key.slot += 0x600;
+    scene[7].object_matrix[4] = 0.f;
+    scene[8].mobile_key.slot += 0x900;
+    scene[8].object_matrix[9] = 16;
+    scene[9].object_oba = rt::Geo::course_outline;
+    scene[9].mobile_key = {};
+    std::array casters{body};
+    rt::Geo::set_scenery_course(2);
+    rt::finish_course_scene(scene, casters);
+    if (scene[0].object_matrix[10] != .75f || scene[9].local_solid_palette) return false;
+    rt::Geo::set_scenery_course(4);
+    rt::finish_course_scene(scene, casters);
+    rt::Geo::set_scenery_course(-1);
+    for (auto p : {&scene[0], &scene[2], &scene[3], &casters[0]}) {
+        if (std::abs(p->object_matrix[10] - .268f) > .0001f ||
+            std::abs(p->v[2].y + 144.6f) > .001f || p->v[2].p[0] != 14) return false;
+    }
+    for (int i : {1,4,5,6,7,8,9}) if (scene[i].v[2].y != 0) return false;
+    if (!scene[9].local_solid_palette) return false;
+
+    // A continuous bank y = .1*x around both axles. The model must
+    // rotate rigidly while its pivot, wheels and caster share one pose.
+    road.v[0].x = -2400; road.v[0].y = -360;
+    road.v[1].x =  2400; road.v[1].y =  360;
+    body.object_matrix[10] = .3f;
+    body.v[0].x = 60;  body.v[0].y = 90; body.v[0].p[0] = 10.f;
+    body.v[1].x = 340; body.v[1].y = 90; body.v[1].p[0] = 10.f;
+    std::array bank{body, road, body};
+    bank[2].mobile_key.part = 0x882c;
+    casters[0] = body;
+    rt::Geo::set_scenery_course(4);
+    rt::finish_course_scene(bank, casters);
+    rt::Geo::set_scenery_course(-1);
+    for (auto p : {&bank[0], &bank[2], &casters[0]}) {
+        const auto m = p->object_matrix;
+        if (std::abs(m[10]-.103f) > .0001f || std::abs(m[1]/m[0]-.1f) > .0001f) return false;
+        const auto &a = p->v[0], &b = p->v[1];
+        if (std::abs(std::hypot((a.x-b.x)/200, (a.y-b.y)/300)-1.4f) > .0001f) return false;
+        for (auto v : {a,b})
+            if (std::abs(v.y/300 - .1f*v.x/200 - .003f) > .0001f) return false;
+    }
+    // A narrow elevated strip crosses the middle of the car. Only the
+    // lower road covers the full footprint. Reordering faces must not pop
+    // the chassis up onto the strip. A car above both layers stays airborne.
+    for (auto &v : road.v) v.y = 0;
+    auto strip = road;
+    strip.v[0].x = 150; strip.v[1].x = 250; strip.v[2].x = 200;
+    for (auto &v : strip.v) v.y = 150;
+    for (bool reverse : {false,true}) {
+        body.object_matrix[10] = .56f;
+        auto high = body;
+        high.mobile_key.slot += 0x300;
+        high.object_matrix[10] = 1.6f;
+        std::array layered{body, road, strip, high};
+        if (reverse) std::swap(layered[1],layered[2]);
+        rt::Geo::set_scenery_course(4);
+        rt::finish_course_scene(layered, {});
+        rt::Geo::set_scenery_course(-1);
+        if (std::abs(layered[0].object_matrix[10]-.003f) > .0001f ||
+            layered[3].object_matrix[10] != 1.6f) return false;
+    }
+    return true;
+}
 } // namespace
 
 int main() {
+    if (!course_contact()) {
+        std::fprintf(stderr, "imported traffic lost its road or affected another vehicle\n");
+        return 1;
+    }
     std::vector<uint8_t> polygons(128), textures(128);
     for (unsigned i = 0; i < textures.size(); ++i) textures[i] = uint8_t(i * 7);
     std::array<uint32_t, 0x8000> buffer{};
@@ -155,6 +246,23 @@ int main() {
         std::fprintf(stderr, "camera-space overlay leaked into world motion or mobile matching\n");
         return 1;
     }
+
+    // The extra layout reuses the marker meshes but supplies its own outline.
+    auto &outline = batch->current_scene_[0];
+    outline.geometry.geometry[0] = 0xb8f0d9u;
+    outline.key = {};
+    outline.geometry.model_view[11] = 0.00009;
+    for (int layout = 3; layout <= 7; ++layout) {
+        rt::Geo::set_scenery_course(layout);
+        if (rt::Geo::hud_object(0xb8f0d9u) != rt::Geo::HudObject::Map ||
+            !batch->present_pose_scene(150, 0) || batch->sampled_matrices_[0][9] != 0.0f) {
+            std::fprintf(stderr, "imported outline followed the camera on layout %d\n", layout);
+            return 1;
+        }
+    }
+    rt::Geo::set_scenery_course(-1);
+    if (rt::Geo::hud_overlay_address(0xb8f0d9u)) return 1;
+    outline = hud;
 
     // A reused full mobile key does not establish that the mesh is unchanged.
     batch->current_scene_[2].geometry.geometry[0] ^= 1;

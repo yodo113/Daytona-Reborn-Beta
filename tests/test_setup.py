@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -10,6 +11,47 @@ from unittest.mock import patch
 SPEC = importlib.util.spec_from_file_location("setup", Path(__file__).resolve().parents[1] / "scripts/setup.py")
 SETUP = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SETUP)
+
+
+class PinnedDependencyTests(unittest.TestCase):
+    def test_shallow_retry_and_cached_restart(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(SETUP, "EXTERN", tmp):
+            origin = Path(tmp) / "upstream"
+            subprocess.run(["git", "init", "-q", str(origin)], check=True)
+            git = ["git", "-C", str(origin)]
+            for name in ("one", "two"):
+                subprocess.run(git + ["-c", "user.name=test", "-c", "user.email=test@example.invalid",
+                                      "commit", "-q", "--allow-empty", "-m", name], check=True)
+            pin = subprocess.check_output(git + ["rev-parse", "HEAD"], text=True).strip()
+            real_run = SETUP.run
+            attempts = []
+
+            def interrupt_once(cmd, **kwargs):
+                if "fetch" in cmd:
+                    attempts.append(cmd)
+                    if len(attempts) == 1:
+                        return subprocess.CompletedProcess(cmd, 128)
+                return real_run(cmd, **kwargs)
+
+            with patch.object(SETUP, "run", side_effect=interrupt_once), patch.object(SETUP.time, "sleep"):
+                SETUP.fetch(origin.as_uri(), pin, "local")
+                SETUP.fetch("unused-if-already-cached", pin, "local")
+            self.assertEqual(len(attempts), 2)
+            local = ["git", "-C", str(Path(tmp) / "local")]
+            self.assertEqual(subprocess.check_output(local + ["rev-parse", "HEAD"], text=True).strip(), pin)
+            self.assertEqual(subprocess.check_output(local + ["rev-list", "--count", "HEAD"], text=True).strip(), "1")
+
+    def test_three_failures_report_download_error_without_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(SETUP, "EXTERN", tmp), \
+             patch.object(SETUP, "WINDOWS", True), patch.object(SETUP.time, "sleep"), \
+             patch.object(SETUP, "run") as run:
+            run.return_value.returncode = 128
+            with self.assertRaises(SystemExit) as err:
+                SETUP.fetch("unreachable", "a" * 40, "local")
+            self.assertEqual(11, err.exception.code)
+            commands = [args.args[0] for args in run.call_args_list]
+            self.assertEqual(3, sum("fetch" in cmd for cmd in commands))
+            self.assertFalse(any("checkout" in cmd for cmd in commands))
 
 
 class VisualStudioSelectionTests(unittest.TestCase):

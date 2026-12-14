@@ -71,6 +71,7 @@ bool Config::display_preset_is_performance() const {
 
 void Config::read(std::istream &f) {
     hud_layout = {};
+    player = {};
     vibrance::enabled=false;
     vibrance::intensity=25;
     hdr_shadow::depth = 0;
@@ -151,6 +152,27 @@ void Config::read(std::istream &f) {
         else if (k == "original_track") original_track = original_track_index(v);
         else if (k == "music_version") music_version = music_version_from(v);
         else if (k == "music_directory") music_directory = v;
+        else if (k == "player_enabled") player.enabled = v == "1";
+        else if (k == "player_directory") player.directory = v;
+        else if (k == "player_hide_cassette") player.hide_cassette = v == "1";
+        else if (k == "player_mode") player.mode = music_mode(v);
+        else if (k == "player_skin") player.select_skin(v);
+        else if (k == "player_visible") player.visible = v == "1";
+        else if (k == "player_rect") {
+            int x, y, size;
+            if (std::sscanf(v.c_str(), "%d,%d,%d", &x, &y, &size) == 3) {
+                player.x = std::clamp(x, 0, 1000);
+                player.y = std::clamp(y, 0, 1000);
+                player.size = std::clamp(size, 75, 160);
+            }
+        } else if (k.size() == 11 && k.starts_with("player_key")) {
+            int i = k.back() - '0';
+            auto key = SDL_GetScancodeFromName(v.c_str());
+            if (i >= 0 && i < MusicPanel::Count && key != SDL_SCANCODE_UNKNOWN) {
+                player.keys[i] = key;
+                if (i == MusicPanel::Mute) player.mute_key_loaded = true;
+            }
+        }
         else if (k == "native_audio") native_audio = v == "1";
         else if (k == "deadzone") controls.deadzone = std::strtof(v.c_str(), nullptr);
         else if (k == "joy_deadzone") controls.joy_deadzone = std::clamp(std::strtof(v.c_str(), nullptr), 0.0f, 0.4f);
@@ -188,6 +210,10 @@ void Config::read(std::istream &f) {
                 else if (k == base + ".joy") controls.bind[a].joy = JoyInput::parse(v);
             }
     }
+    // New defaults R and M must yield to shortcuts saved by older players.
+    for (int added : {MusicPanel::CycleMode, MusicPanel::Mute})
+        for (int i=0; i<added; ++i)
+            if (player.keys[i]==player.keys[added]) player.keys[added]=SDL_SCANCODE_UNKNOWN;
     // Profiles made by the Performance preset before it set the draw distance
     // (0.16.3 and older) kept the cabinet's short range without the player
     // choosing it: the tower and bridge arches of Expert came in late. Once,
@@ -269,6 +295,15 @@ void Config::write(std::ostream &f) const {
     f << "pace_smooth=" << (pace_smooth ? 1 : 0) << "\n";
     f << "pace_sync_display=" << (pace_sync_display ? 1 : 0) << "\n";
     f << "pace_vrr=" << (pace_vrr ? 1 : 0) << "\n";
+    if (!player.directory.empty()) f << "player_directory=" << player.directory << "\n";
+    f << "player_enabled=" << int(player.enabled) << "\n";
+    f << "player_hide_cassette=" << int(player.hide_cassette) << "\n";
+    f << "player_mode=" << mode_id(player.mode) << "\n";
+    f << "player_skin=" << MusicPanel::skin_ids[size_t(player.skin)] << "\n";
+    f << "player_visible=" << int(player.visible) << "\n";
+    f << "player_rect=" << player.x << "," << player.y << "," << player.size << "\n";
+    for (int i = 0; i < MusicPanel::Count; ++i)
+        f << "player_key" << i << "=" << SDL_GetScancodeName(player.keys[i]) << "\n";
     f << "music_volume=" << music_volume << "\n";
     f << "music_version=" << music_version_name(music_version) << "\n";
     if (original_track > 0) f << "original_track=" << original_tracks[original_track-1].file << "\n";

@@ -172,22 +172,22 @@ msgid "Automatique"
 msgstr "تلقائي"
 
 msgid "Ambiance de la course"
-msgstr ""
+msgstr "إضاءة السباق"
 
 msgid "Nuit"
-msgstr ""
+msgstr "ليل"
 
 msgid "Jour"
-msgstr ""
+msgstr "نهار"
 
 msgid "Musique de course"
-msgstr ""
+msgstr "موسيقى السباق"
 
 msgid "Musique du circuit"
-msgstr ""
+msgstr "موسيقى الحلبة"
 
 msgid "Créations Retro Upgrade Atelier"
-msgstr ""
+msgstr "مقطوعات Retro Upgrade Atelier الأصلية"
 
 msgid "Jouer"
 msgstr "العب"
@@ -234,9 +234,6 @@ msgstr ""
 msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
 msgstr ""
 
-msgid "SOLO   /   JEU LIBRE"
-msgstr "فردي   /   لعب مجاني"
-
 msgid "%s   /   %d × %d"
 msgstr "%s   /   %d × %d"
 
@@ -277,7 +274,7 @@ msgid "Jeu"
 msgstr "اللعبة"
 
 msgid "Image et HUD"
-msgstr ""
+msgstr "الصورة وواجهة HUD"
 
 msgid "Améliorations"
 msgstr "التحسينات"
@@ -289,16 +286,16 @@ msgid "Son"
 msgstr "الصوت"
 
 msgid "Multijoueur"
-msgstr ""
+msgstr "اللعب الجماعي"
 
 msgid "D A Y T O N A   U S A    /    M O D E L   2"
 msgstr ""
 
 msgid "RÉGLAGES"
-msgstr ""
+msgstr "الإعدادات"
 
 msgid "Échap / B"
-msgstr ""
+msgstr "Esc / B"
 
 msgid "Réinitialiser"
 msgstr "إعادة ضبط"
@@ -933,43 +930,43 @@ msgid "Arcade"
 msgstr "الأركيد"
 
 msgid "La musique de la borne, jouée par sa carte son. Toujours disponible."
-msgstr ""
+msgstr "موسيقى جهاز الأركيد الأصلي. متاحة دائما."
 
 msgid "Saturn / Windows (CD)"
 msgstr "ساتورن / ويندوز (قرص CD)"
 
 msgid "Les pistes du CD, en fichiers WAV que vous avez extraits de votre disque."
-msgstr ""
+msgstr "مسارات القرص التي استخرجتها بصيغة WAV."
 
 msgid "Dreamcast"
 msgstr "دريم كاست"
 
 msgid "Les pistes de la version Dreamcast, en fichiers WAV extraits de votre disque."
-msgstr ""
+msgstr "مسارات نسخة Dreamcast المستخرجة من قرصك بصيغة WAV."
 
 msgid "Dans la ROM"
-msgstr ""
+msgstr "ضمن ROM"
 
 msgid "3 pistes sur 3 trouvées"
-msgstr ""
+msgstr "تم العثور على 3 من 3"
 
 msgid "%d pistes sur 3 trouvées"
-msgstr ""
+msgstr "تم العثور على %d من 3"
 
 msgid "Fichiers absents"
-msgstr ""
+msgstr "الملفات مفقودة"
 
 msgid "Choisie"
-msgstr ""
+msgstr "مختارة"
 
 msgid "Dossier des musiques (vide : musiques-locales, à côté du jeu)"
-msgstr ""
+msgstr "مجلد الموسيقى (عند تركه فارغا يستخدم مجلد musiques-locales بجانب اللعبة)"
 
 msgid "Les fichiers restent sur ce PC : le jeu ne les copie ni ne les envoie. S'il manque une piste, la musique de la borne la remplace."
-msgstr ""
+msgstr "تبقى الملفات على هذا الكمبيوتر ولا تنسخها اللعبة أو ترسلها. إذا غاب مقطع تحل محله موسيقى الأركيد."
 
 msgid "Moteur du son"
-msgstr ""
+msgstr "محرك الصوت"
 
 msgid "Son natif (expérimental, réinitialiser)"
 msgstr "صوت أصلي (تجريبي، يتطلب إعادة التشغيل)"
@@ -1245,8 +1242,14 @@ msgstr "لعب عبر الشبكة"
 msgid "Héberger une partie"
 msgstr "استضافة مباراة"
 
-msgid "Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."
-msgstr "أنت الجهاز رقم 1. أعطِ رمز المباراة للاعبين الآخرين (ديسكورد، رسالة...)."
+msgid "Partagez le code de la partie avec les autres joueurs."
+msgstr "شارك رمز السباق مع اللاعبين الآخرين."
+
+msgid "Tours sur Beginner, Advanced et Expert. En réseau, l’hôte choisit la durée de la course."
+msgstr "عدد اللفات في المستوى المبتدئ والمتقدم والخبير. عند اللعب عبر الشبكة يختار المضيف مدة السباق."
+
+msgid "Course terminée"
+msgstr "انتهى السباق"
 
 msgid "Rejoindre"
 msgstr "انضمام"
@@ -1442,3 +1445,201 @@ msgstr "أنت"
 
 msgid "Autre pilote %d"
 msgstr "متسابق آخر %d"
+
+msgid "Panneau de Beginner"
+msgstr "لوحة Beginner"
+
+msgid "Yeux d'origine"
+msgstr "العيون الأصلية"
+
+msgid "Logo RUA animé"
+msgstr "شعار RUA المتحرك"
+
+msgid "Mire de couleurs"
+msgstr "أشرطة الألوان"
+
+msgid "Sur le panneau avant Sonic, en rendu matériel Direct3D 12."
+msgstr "يظهر على اللوحة قبل سونيك عند استخدام التصيير العتادي عبر Direct3D 12."
+
+msgid "Impossible d'enregistrer ce choix."
+msgstr "تعذر حفظ الاختيار."
+
+msgid "Lecteur en course"
+msgstr "مشغل الموسيقى أثناء السباق"
+
+msgid "Ma liste de lecture"
+msgstr "قائمة التشغيل الخاصة بي"
+
+msgid "Afficher dans le HUD"
+msgstr "إظهار في HUD"
+
+msgid "Aléatoire"
+msgstr "تشغيل عشوائي"
+
+msgid "Un morceau en boucle"
+msgstr "تكرار المقطع"
+
+msgid "Boucle complète"
+msgstr "تكرار الكل"
+
+msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgstr "كرر القائمة أو مقطعا واحدا أو شغل المقاطع عشوائيا."
+
+msgid "Choisir un dossier..."
+msgstr "اختيار مجلد..."
+
+msgid "Actualiser"
+msgstr "تحديث"
+
+msgid "Dossier par défaut"
+msgstr "المجلد الافتراضي"
+
+msgid "Lecture du dossier..."
+msgstr "جار فحص المجلد..."
+
+msgid "Aucun morceau lisible. Musique habituelle conservée."
+msgstr "لا توجد مقاطع قابلة للتشغيل. ستستمر الموسيقى المعتادة."
+
+msgid "Morceaux disponibles : %d"
+msgstr "عدد المقاطع المتاحة: %d"
+
+msgid "Précédent"
+msgstr "السابق"
+
+msgid "Lecture / Pause"
+msgstr "تشغيل / إيقاف مؤقت"
+
+msgid "Suivant"
+msgstr "التالي"
+
+msgid "Mode de lecture"
+msgstr "وضع التشغيل"
+
+msgid "Déjà utilisée"
+msgstr "مستخدم"
+
+msgid "Touche réservée ou déjà attribuée."
+msgstr "المفتاح محجوز أو مستخدم."
+
+msgid "Appuyez sur une touche. Échap pour annuler."
+msgstr "اضغط مفتاحا. للإلغاء اضغط Esc."
+
+msgid "WAV, MP3 et FLAC. Position et taille dans Image et HUD."
+msgstr "يدعم WAV وMP3 وFLAC. اضبط الموضع والحجم في الصورة وواجهة HUD."
+
+msgid "Rétablir les touches"
+msgstr "استعادة الاختصارات"
+
+msgid "Bande-son du circuit"
+msgstr "موسيقى الحلبة"
+
+msgid "Répéter la liste / Répéter le titre / Aléatoire"
+msgstr "تكرار الكل / تكرار المقطع / تشغيل عشوائي"
+
+msgid "Maj G"
+msgstr "Shift أيسر"
+
+msgid "Maj D"
+msgstr "Shift أيمن"
+
+msgid "Vérifie la touche dans Réglages > Son"
+msgstr "راجع المفتاح في الإعدادات > الصوت"
+
+msgid "Liste vide - voir Son"
+msgstr "قائمة فارغة، راجع الصوت"
+
+msgid "Choisir le dossier dans Réglages > Son"
+msgstr "اختر المجلد في الإعدادات > الصوت"
+
+msgid "Ouvrir le dossier"
+msgstr "فتح المجلد"
+
+msgid "Dossier inaccessible. Choisis un dossier dans Réglages > Son."
+msgstr "تعذر فتح المجلد. اختر مجلدا في الإعدادات > الصوت."
+
+msgid "Temps"
+msgstr "أزمنة اللفات"
+
+msgid "Position"
+msgstr "المركز"
+
+msgid "Minicarte"
+msgstr "الخريطة المصغرة"
+
+msgid "Glissez un élément dans l’image, ou sélectionnez son nom puis cliquez à l’endroit voulu."
+msgstr "اسحب العنصر على الصورة أو اختر اسمه ثم انقر على المكان المطلوب."
+
+msgid "Lecteur visible en course"
+msgstr "إظهار المشغل أثناء السباق"
+
+msgid "Taille"
+msgstr "الحجم"
+
+msgid "Replacer en bas à gauche"
+msgstr "إعادة إلى أسفل اليسار"
+
+msgid "Style du lecteur"
+msgstr "شكل المشغل"
+
+msgid "Autoradio vert"
+msgstr "راديو أخضر"
+
+msgid "Autoradio ambre"
+msgstr "راديو كهرماني"
+
+msgid "Moderne"
+msgstr "عصري"
+
+msgid "Cassette audio"
+msgstr "شريط كاسيت"
+
+msgid "Cassette or"
+msgstr "كاسيت ذهبي"
+
+msgid "Cassette argent"
+msgstr "كاسيت فضي"
+
+msgid "Cassette aléatoire"
+msgstr "كاسيت عشوائي"
+
+msgid "Masquer après 5 s"
+msgstr "إخفاء بعد 5 ثوان"
+
+msgid "Aperçu. Activez la liste de lecture dans Son."
+msgstr "معاينة. فعّل قائمة التشغيل في الصوت."
+
+msgid "Aperçu simulé"
+msgstr "معاينة تجريبية"
+
+msgid "Rétablir au centre"
+msgstr "إعادة إلى الوسط"
+
+msgid "Rétablir aux bords"
+msgstr "إعادة إلى الحواف"
+
+msgid "Compact"
+msgstr "مصغر"
+
+msgid "Vol -"
+msgstr "صوت -"
+
+msgid "Vol +"
+msgstr "صوت +"
+
+msgid "Préc."
+msgstr "سابق"
+
+msgid "Suiv."
+msgstr "تال"
+
+msgid "Lire"
+msgstr "شغل"
+
+msgid "Langue / Language"
+msgstr "اللغة / Language"
+
+msgid "Pause"
+msgstr "إيقاف مؤقت"
+
+msgid "VOL"
+msgstr "صوت"

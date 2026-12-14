@@ -28,7 +28,7 @@ public:
     bool draw_preview(const Config &cfg, const Devices &devices);
     // `embedded`: inside the settings' Wheels page (app/launcher.h), in its
     // window and its text size, without a Back button.
-    Result draw(Config &cfg, const Devices &devices, bool embedded = false);
+    Result draw(Config &cfg, const Devices &devices, bool embedded = false, bool from_home = true);
     bool capturing() const { return capture_.active(); }
     void close(); // leaving the screen: stop any test and capture
 

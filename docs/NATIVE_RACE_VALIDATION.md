@@ -17,11 +17,15 @@ python tools/validate_race_lifecycle.py JOURNAL --require returned --expect-fram
 
 `started` requires an observed transition into racing. `returned` additionally
 requires a transition from racing to finished: in this contract, finished
-means return to attract, not a win. Merely reaching the requested run length
+means the session left racing and results for a front-end state. A timeout also
+qualifies. Merely reaching the requested run length
 is insufficient. Stopping while racing satisfies only `started`.
 
 The producer is `RaceSession::observe` in `src/runtime/race_session.h`: it sets
-Finished only when Racing and `PcSolo::in_attract(board)` is true. Startup
+Finished only when Racing and `PcSolo::back_to_menu(board)` is true. This includes
+a return to selection or attract mode (guest mode below 22). Modes 23 through
+30 still show race results. The validator retains its historical field name
+`return_to_attract_frame` for compatibility. Startup
 WrongCourse/TimedOut mappings occur only while Starting; `cancel()` likewise
 rejects cancellation after Racing. Consequently racing-to-startup-failure logs
 are malformed for this producer, rather than valid incomplete native evidence.
@@ -106,7 +110,7 @@ not improve this run.
 ## Capturing a driving replay
 
 Use a fresh desktop profile and choose a new trace path. A capture is
-bounded by the requested frame count or the session's return to attract,
+bounded by the requested frame count or the end of the race session,
 whichever occurs first. Keep the course, transmission, ROM revision and
 initial settings with the private trace. These values are required for
 meaningful playback.

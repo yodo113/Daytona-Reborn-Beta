@@ -4,6 +4,7 @@
 #include "app/dvc.h"
 #include "app/hdr_shadow.h"
 #include <cstdio>
+#include <cmath>
 #include <sstream>
 
 int main() {
@@ -11,6 +12,85 @@ int main() {
     auto check = [&](bool value, const char *message) {
         if (!value) { ++failures; std::fprintf(stderr, "FAIL: %s\n", message); }
     };
+    {
+        app::Config c;
+        using P = app::MusicPanel;
+        check(!c.player.enabled, "old profiles never opt into folder playback");
+        check(c.player.mode==app::MusicMode::All && c.player.keys[P::CycleMode]==SDL_SCANCODE_R,
+              "existing playlists default to repeat all with R");
+        check(app::next_mode(app::MusicMode::Shuffle)==app::MusicMode::All &&
+              app::next_mode(app::MusicMode::All)==app::MusicMode::One &&
+              app::next_mode(app::MusicMode::One)==app::MusicMode::Shuffle,"one playback mode button");
+        app::Config legacy;
+        std::istringstream oldest("player_key2=R\nplayer_enabled=1\nplayer_mode=bad\n");
+        legacy.read(oldest);
+        check(legacy.player.command(SDL_SCANCODE_R,legacy.controls)==P::Next &&
+              legacy.player.mode==app::MusicMode::All,"old custom R binding wins");
+        check(c.player.command(SDL_SCANCODE_MUTE,c.controls)==-1,"inactive player ignores hardware keys");
+        app::Config old_m;
+        std::istringstream assigned_m("player_key2=M\nplayer_enabled=1\n");
+        old_m.read(assigned_m);
+        check(old_m.player.command(SDL_SCANCODE_M,old_m.controls)==P::Next &&
+              old_m.player.command(SDL_SCANCODE_MUTE,old_m.controls)==P::Mute,"keep custom M and hardware mute");
+        old_m.controls.bind[app::Brake].key=SDL_SCANCODE_MEDIA_NEXT_TRACK;
+        check(old_m.player.command(SDL_SCANCODE_MEDIA_NEXT_TRACK,old_m.controls)==-1,
+              "driving bindings win over hardware media aliases");
+        c.player.enabled=true;
+        c.player.mode=app::MusicMode::Shuffle;
+        c.player.visible=false;
+        c.player.skin=P::Skin::Amber;
+        c.player.hide_cassette=true;
+        c.player.x=827; c.player.y=49; c.player.size=138;
+        c.player.keys[P::Next]=SDL_SCANCODE_F12;
+        c.music_directory="C:/Music/Tour 3";
+        c.original_track=2;
+        check(c.player.folder(c.music_directory)==c.music_directory, "inherit existing folder");
+        c.player.directory="C:/Mix";
+        std::stringstream saved;
+        c.write(saved);
+        app::Config b;
+        b.read(saved);
+        check(b.player.enabled && !b.player.visible && b.player.size==138 && b.player.x==827 &&
+              b.player.hide_cassette && b.player.skin==P::Skin::Amber && b.player.y==49 && b.original_track==2 && b.music_directory==c.music_directory && b.player.folder(b.music_directory)=="C:/Mix","player and fallback survive restart");
+        check(b.player.mode==app::MusicMode::Shuffle && b.player.command(SDL_SCANCODE_R,b.controls)==P::CycleMode,
+              "saved shuffle mode and shortcut");
+        check(b.player.command(SDL_SCANCODE_F12,b.controls)==P::Next,"hidden player still receives shortcuts");
+        check(b.player.mute_key_loaded && b.player.keys[P::Mute]==c.player.keys[P::Mute],
+              "saved mute key is preserved on relaunch");
+        check(b.player.conflict(P::Next,SDL_SCANCODE_F5,b.controls) &&
+              b.player.conflict(P::Next,SDL_SCANCODE_F11,b.controls) &&
+              b.player.conflict(P::Next,SDL_SCANCODE_F8,b.controls),"reserved and duplicate keys");
+        b.controls.bind[app::Accelerate].key=SDL_SCANCODE_F12;
+        check(b.player.command(SDL_SCANCODE_F12,b.controls)==-1,"driving always wins after rebinding");
+        std::istringstream bad("player_skin=invalid\nplayer_rect=-15,6000,9999\nplayer_key7=F8\n");
+        b.read(bad);
+        check(b.player.skin==P::Skin::Compact && b.player.x==0 && b.player.y==1000 && b.player.size==160,"invalid positions clamped");
+        P panel;
+        panel.x=1000;
+        panel.y=1000;
+        for (auto skin : {P::Skin::Cassette,P::Skin::Gold,P::Skin::Silver,P::Skin::RandomTape}) {
+            panel.skin=skin;
+            for (int size : {75,100,130,160}) {
+                panel.size=size;
+                const auto r=panel.rect(3360,1440);
+                const float scale=2.f*size/100.f*.65f;
+                check(std::abs(r.w-266*scale)<.001f && std::abs(r.h-154*scale)<.001f,
+                      "all tapes shrink equally without changing proportions");
+                check(std::abs(r.x+r.w-3360)<.001f && std::abs(r.y+r.h-1440)<.001f,
+                      "resized tape remains anchored to the selected corner");
+            }
+        }
+        panel.size=100;
+        for (auto skin : {P::Skin::Compact,P::Skin::Radio,P::Skin::Amber,P::Skin::Modern}) {
+            panel.skin=skin;
+            const auto r=panel.rect(1280,720);
+            check(r.w==panel.width_units() && r.h==panel.height_units(),"non-tape styles keep their size");
+        }
+        for (float w : {1280.f,2560.f,3840.f}) {
+            auto rect=b.player.rect(w,720);
+            check(rect.x>=0 && rect.y>=0 && rect.x+rect.w<=w && rect.y+rect.h<=720,"player fits widescreen bounds");
+        }
+    }
     app::Config original;
     check(original.draw_budget == 0 && original.aspect_ratio() == 0, "new installs preserve original defaults");
     check(original.music_version == app::MusicVersion::Arcade && original.music_directory.empty(),
@@ -132,6 +212,14 @@ int main() {
         restored.read(contents);
         check(restored.language == "ja" && !vibrance::enabled && vibrance::intensity == 63 && hdr_shadow::depth == 25,
               "a disabled filter retains its intensity alongside the user's language and HDR settings");
+        restored.language = "de";
+        std::ostringstream german;
+        restored.write(german);
+        app::Config reopened;
+        std::istringstream second_load(german.str());
+        reopened.read(second_load);
+        check(reopened.language == "de" && !vibrance::enabled && vibrance::intensity == 63 && hdr_shadow::depth == 25,
+              "selecting German persists on restart without changing the display settings");
         std::istringstream excessive("rtx_dynamic_vibrance=1\nrtx_vibrance_intensity=120\n");
         restored.read(excessive);
         check(vibrance::enabled && vibrance::intensity == 100, "restored filter intensity stays in range");

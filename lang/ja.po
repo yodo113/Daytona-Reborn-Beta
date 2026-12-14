@@ -172,22 +172,22 @@ msgid "Automatique"
 msgstr "オートマチック"
 
 msgid "Ambiance de la course"
-msgstr ""
+msgstr "レースの時間帯"
 
 msgid "Nuit"
-msgstr ""
+msgstr "夜"
 
 msgid "Jour"
-msgstr ""
+msgstr "昼"
 
 msgid "Musique de course"
-msgstr ""
+msgstr "レース BGM"
 
 msgid "Musique du circuit"
-msgstr ""
+msgstr "コースの曲"
 
 msgid "Créations Retro Upgrade Atelier"
-msgstr ""
+msgstr "Retro Upgrade Atelier オリジナル曲"
 
 msgid "Jouer"
 msgstr "プレイ"
@@ -234,9 +234,6 @@ msgstr ""
 msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
 msgstr ""
 
-msgid "SOLO   /   JEU LIBRE"
-msgstr "ソロ   /   フリープレイ"
-
 msgid "%s   /   %d × %d"
 msgstr "%s   /   %d × %d"
 
@@ -277,7 +274,7 @@ msgid "Jeu"
 msgstr "ゲーム"
 
 msgid "Image et HUD"
-msgstr ""
+msgstr "画面と HUD"
 
 msgid "Améliorations"
 msgstr "画質向上"
@@ -289,16 +286,16 @@ msgid "Son"
 msgstr "サウンド"
 
 msgid "Multijoueur"
-msgstr ""
+msgstr "マルチプレイ"
 
 msgid "D A Y T O N A   U S A    /    M O D E L   2"
 msgstr ""
 
 msgid "RÉGLAGES"
-msgstr ""
+msgstr "設定"
 
 msgid "Échap / B"
-msgstr ""
+msgstr "Esc / B"
 
 msgid "Réinitialiser"
 msgstr "リセット"
@@ -933,43 +930,43 @@ msgid "Arcade"
 msgstr "アーケード"
 
 msgid "La musique de la borne, jouée par sa carte son. Toujours disponible."
-msgstr ""
+msgstr "筐体の音源で再生するオリジナル曲。いつでも使用できます。"
 
 msgid "Saturn / Windows (CD)"
 msgstr "セガサターン / Windows（CD）"
 
 msgid "Les pistes du CD, en fichiers WAV que vous avez extraits de votre disque."
-msgstr ""
+msgstr "お持ちの CD から抽出した WAV ファイル。"
 
 msgid "Dreamcast"
 msgstr "ドリームキャスト"
 
 msgid "Les pistes de la version Dreamcast, en fichiers WAV extraits de votre disque."
-msgstr ""
+msgstr "お持ちのドリームキャスト版ディスクから抽出した WAV ファイル。"
 
 msgid "Dans la ROM"
-msgstr ""
+msgstr "ROM 内蔵"
 
 msgid "3 pistes sur 3 trouvées"
-msgstr ""
+msgstr "3曲中3曲あり"
 
 msgid "%d pistes sur 3 trouvées"
-msgstr ""
+msgstr "全3曲中%d曲あり"
 
 msgid "Fichiers absents"
-msgstr ""
+msgstr "ファイルなし"
 
 msgid "Choisie"
-msgstr ""
+msgstr "選択中"
 
 msgid "Dossier des musiques (vide : musiques-locales, à côté du jeu)"
-msgstr ""
+msgstr "音楽フォルダー（空欄の場合はゲームと同じ場所の musiques-locales）"
 
 msgid "Les fichiers restent sur ce PC : le jeu ne les copie ni ne les envoie. S'il manque une piste, la musique de la borne la remplace."
-msgstr ""
+msgstr "ファイルはこの PC に保存され、ゲームがコピーや送信を行うことはありません。曲がない場合はアーケード版を再生します。"
 
 msgid "Moteur du son"
-msgstr ""
+msgstr "サウンドエンジン"
 
 msgid "Son natif (expérimental, réinitialiser)"
 msgstr "ネイティブ音声（試験的、再起動が必要）"
@@ -1245,8 +1242,14 @@ msgstr "ネットワーク対戦"
 msgid "Héberger une partie"
 msgstr "対戦を開く"
 
-msgid "Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."
-msgstr "あなたは筐体1です。対戦コードを他のプレイヤーに伝えてください（Discord、メッセージなど）。"
+msgid "Partagez le code de la partie avec les autres joueurs."
+msgstr "ほかのプレイヤーに参加コードを共有してください。"
+
+msgid "Tours sur Beginner, Advanced et Expert. En réseau, l’hôte choisit la durée de la course."
+msgstr "周回数は初級・中級・上級の順です。オンラインではホストが周回数を選びます。"
+
+msgid "Course terminée"
+msgstr "レース終了"
 
 msgid "Rejoindre"
 msgstr "参加"
@@ -1442,3 +1445,201 @@ msgstr "あなた"
 
 msgid "Autre pilote %d"
 msgstr "他のドライバー %d"
+
+msgid "Panneau de Beginner"
+msgstr "Beginner の看板"
+
+msgid "Yeux d'origine"
+msgstr "オリジナルの目"
+
+msgid "Logo RUA animé"
+msgstr "RUA アニメロゴ"
+
+msgid "Mire de couleurs"
+msgstr "カラーバー"
+
+msgid "Sur le panneau avant Sonic, en rendu matériel Direct3D 12."
+msgstr "ソニックの手前の看板に表示します。Direct3D 12 ハードウェア描画が必要です。"
+
+msgid "Impossible d'enregistrer ce choix."
+msgstr "設定を保存できませんでした。"
+
+msgid "Lecteur en course"
+msgstr "レース中のプレーヤー"
+
+msgid "Ma liste de lecture"
+msgstr "マイプレイリスト"
+
+msgid "Afficher dans le HUD"
+msgstr "HUD に表示"
+
+msgid "Aléatoire"
+msgstr "シャッフル"
+
+msgid "Un morceau en boucle"
+msgstr "1曲リピート"
+
+msgid "Boucle complète"
+msgstr "全曲リピート"
+
+msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgstr "全曲リピート、1曲リピート、シャッフルを切り替えます。"
+
+msgid "Choisir un dossier..."
+msgstr "フォルダーを選択..."
+
+msgid "Actualiser"
+msgstr "更新"
+
+msgid "Dossier par défaut"
+msgstr "既定のフォルダー"
+
+msgid "Lecture du dossier..."
+msgstr "フォルダーを読み込み中..."
+
+msgid "Aucun morceau lisible. Musique habituelle conservée."
+msgstr "再生できる曲がないため、通常の BGM を使用します。"
+
+msgid "Morceaux disponibles : %d"
+msgstr "再生可能な曲数：%d"
+
+msgid "Précédent"
+msgstr "前の曲"
+
+msgid "Lecture / Pause"
+msgstr "再生 / 一時停止"
+
+msgid "Suivant"
+msgstr "次の曲"
+
+msgid "Mode de lecture"
+msgstr "再生モード"
+
+msgid "Déjà utilisée"
+msgstr "使用中"
+
+msgid "Touche réservée ou déjà attribuée."
+msgstr "予約済みまたは割り当て済みのキーです。"
+
+msgid "Appuyez sur une touche. Échap pour annuler."
+msgstr "キーを押してください。Esc でキャンセルします。"
+
+msgid "WAV, MP3 et FLAC. Position et taille dans Image et HUD."
+msgstr "WAV、MP3、FLAC に対応。「画面と HUD」で位置とサイズを調整できます。"
+
+msgid "Rétablir les touches"
+msgstr "キー設定を初期化"
+
+msgid "Bande-son du circuit"
+msgstr "コースの BGM"
+
+msgid "Répéter la liste / Répéter le titre / Aléatoire"
+msgstr "全曲リピート / 1曲リピート / シャッフル"
+
+msgid "Maj G"
+msgstr "左Shift"
+
+msgid "Maj D"
+msgstr "右Shift"
+
+msgid "Vérifie la touche dans Réglages > Son"
+msgstr "「設定 > サウンド」でキーを確認してください"
+
+msgid "Liste vide - voir Son"
+msgstr "曲なし（サウンドを確認）"
+
+msgid "Choisir le dossier dans Réglages > Son"
+msgstr "「設定 > サウンド」でフォルダーを選択"
+
+msgid "Ouvrir le dossier"
+msgstr "フォルダーを開く"
+
+msgid "Dossier inaccessible. Choisis un dossier dans Réglages > Son."
+msgstr "フォルダーを開けません。「設定 > サウンド」で選択してください。"
+
+msgid "Temps"
+msgstr "ラップタイム"
+
+msgid "Position"
+msgstr "順位"
+
+msgid "Minicarte"
+msgstr "ミニマップ"
+
+msgid "Glissez un élément dans l’image, ou sélectionnez son nom puis cliquez à l’endroit voulu."
+msgstr "画像内の項目をドラッグするか、名前を選んで置きたい場所をクリックします。"
+
+msgid "Lecteur visible en course"
+msgstr "レース中にプレーヤーを表示"
+
+msgid "Taille"
+msgstr "サイズ"
+
+msgid "Replacer en bas à gauche"
+msgstr "左下に戻す"
+
+msgid "Style du lecteur"
+msgstr "プレーヤーの外観"
+
+msgid "Autoradio vert"
+msgstr "カーオーディオ（緑）"
+
+msgid "Autoradio ambre"
+msgstr "カーオーディオ（琥珀色）"
+
+msgid "Moderne"
+msgstr "モダン"
+
+msgid "Cassette audio"
+msgstr "カセットテープ"
+
+msgid "Cassette or"
+msgstr "ゴールドカセット"
+
+msgid "Cassette argent"
+msgstr "シルバーカセット"
+
+msgid "Cassette aléatoire"
+msgstr "ランダムカセット"
+
+msgid "Masquer après 5 s"
+msgstr "5秒後に隠す"
+
+msgid "Aperçu. Activez la liste de lecture dans Son."
+msgstr "プレビューです。「サウンド」でプレイリストを有効にしてください。"
+
+msgid "Aperçu simulé"
+msgstr "表示例"
+
+msgid "Rétablir au centre"
+msgstr "中央に戻す"
+
+msgid "Rétablir aux bords"
+msgstr "端に戻す"
+
+msgid "Compact"
+msgstr "コンパクト"
+
+msgid "Vol -"
+msgstr "音量 -"
+
+msgid "Vol +"
+msgstr "音量 +"
+
+msgid "Préc."
+msgstr "前へ"
+
+msgid "Suiv."
+msgstr "次へ"
+
+msgid "Lire"
+msgstr "再生"
+
+msgid "Langue / Language"
+msgstr "言語 / Language"
+
+msgid "Pause"
+msgstr "一時停止"
+
+msgid "VOL"
+msgstr "音量"

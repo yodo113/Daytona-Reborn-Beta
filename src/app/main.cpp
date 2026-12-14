@@ -13,7 +13,7 @@
 //           (the launcher's "Skip launcher" is a saved --autostart)
 //           [--fullscreen] [--window WxH] [--frames N] [--audio native|reference] [--profile NAME]
 //           [--arcade] (Revision A desktop: use the cabinet launcher)
-//           [--start-solo 1|2|3 [--transmission automatic|manual] [--race-mode normal|time-attack]] (Revision A desktop)
+//           [--direct-solo] [--start-solo 1|2|3 [--transmission automatic|manual] [--race-mode normal|time-attack]] (Revision A desktop)
 //           [--capture-home FILE.bmp]
 //           [--inputs FILE] (bounded PC solo race, after the native start)
 //           [--trace-player-inputs FILE | --trace-effective-inputs FILE]
@@ -65,6 +65,9 @@
 #include "app/native_audio.h"
 #ifndef M2_MOBILE
 #include "app/local_music.h"
+#include "app/music_hud.h"
+#include "app/music_keys.h"
+#include "app/cassette_audio.h"
 #endif
 #include "app/player_input_trace.h"
 #include <ostream>
@@ -87,6 +90,9 @@
 #include "app/gpu/home_scene.h"
 #include "app/gpu/hardware_present_trace.h"
 #include "app/home_menu.h"
+#ifdef M2_EXTRA_COURSES
+#include "app/course_pack.h"
+#endif
 #include "common/input_script.h"
 #endif
 
@@ -475,6 +481,7 @@ int main(int argc, char **argv) {
     }
     LocalPair pair;
     bool autostart = false;
+    unsigned start_layout = 0;
 #ifndef M2_MOBILE
     bool pc_home = std::strcmp(rt::rom_set_name(), "daytona") == 0;
 #endif
@@ -483,6 +490,14 @@ int main(int argc, char **argv) {
         else if (!std::strcmp(argv[i], "--autostart")) autostart = true;
 #ifndef M2_MOBILE
         else if (!std::strcmp(argv[i], "--arcade")) pc_home = false;
+        else if (!std::strcmp(argv[i], "--start-solo") && i + 1 < argc) {
+            const std::string_view value(argv[++i]);
+            if (value.size() != 1 || unsigned(value.front() - '1') >= app::courses::count) {
+                std::fprintf(stderr, "daytona: --start-solo expects a number from 1 to %u\n", app::courses::count);
+                return 1;
+            }
+            start_layout = unsigned(value.front() - '1');
+        }
 #endif
     }
 #ifndef M2_MOBILE
@@ -509,7 +524,7 @@ int main(int argc, char **argv) {
     // subsequent race should derive its scenery from its own graphics preset.
     std::unique_ptr<SDL_Environment, decltype(&SDL_DestroyEnvironment)> race_environment(
         SDL_CreateEnvironment(true), SDL_DestroyEnvironment);
-    const bool night_at_start = cfg.night_mode && !pair.seat;
+    const bool night_at_start = cfg.night_mode && !pair.seat && start_layout < 3;
     if (night_at_start) {
         _putenv_s("M2_NIGHTONA", "1");
         cfg.apply_night_graphics();
@@ -563,6 +578,7 @@ int main(int argc, char **argv) {
     const char *input_trace_path = nullptr;
     const char *effective_input_trace_path = nullptr;
     const char *max_frames_text = nullptr;
+    rt::SoloStartup solo_startup = rt::SoloStartup::Compatibility;
     std::optional<rt::StartRaceRequest> start_solo;
     std::optional<rt::RaceTransmission> solo_transmission;
     std::optional<rt::RaceMode> solo_mode;
@@ -652,12 +668,11 @@ int main(int argc, char **argv) {
             }
             hdr10_paper_white = nits;
         }
+        else if (!std::strcmp(argv[i], "--direct-solo")) solo_startup = rt::SoloStartup::Direct;
         else if (!std::strcmp(argv[i], "--start-solo")) {
-            if (i + 1 == argc || std::strlen(argv[i + 1]) != 1 || argv[i + 1][0] < '1' || argv[i + 1][0] > '3') {
-                std::fprintf(stderr, "daytona: --start-solo expects 1, 2 or 3\n");
-                return 1;
-            }
-            start_solo = rt::StartRaceRequest{rt::RaceCourse(argv[++i][0] - '1')};
+            if (i + 1 == argc) return 1;
+            ++i; // validated before applying the night profile
+            start_solo = rt::StartRaceRequest{rt::RaceCourse(app::courses::slot(start_layout))};
         }
         else if (!std::strcmp(argv[i], "--transmission")) {
             if (solo_transmission || i + 1 == argc ||
@@ -806,10 +821,17 @@ int main(int argc, char **argv) {
 #endif
     if(pair.seat) SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,"1");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail("SDL_Init");
+#ifndef M2_MOBILE
+    if (!cfg.player.mute_key_loaded) cfg.player.default_mute_key();
+#endif
     if (!SDL_InitSubSystem(SDL_INIT_HAPTIC)) std::fprintf(stderr, "daytona: no force feedback (%s)\n", SDL_GetError());
     Audio audio;
 #ifndef M2_MOBILE
     app::LocalMusic local_music;
+    app::FolderPlayer player;
+    app::music_display::CassetteDeck deck;
+    app::music_display::TapeShuffle tape_shuffle(SDL_GetPerformanceCounter());
+    app::music_display::CassetteAudio deck_audio;
 #endif
     app::NativeAudio<snd::NativeSoundEngine> native_audio;
     const bool audio_initialized = SDL_InitSubSystem(SDL_INIT_AUDIO);
@@ -1016,11 +1038,14 @@ int main(int argc, char **argv) {
         if (!home_3d) SDL_Log("3D home unavailable on this GPU backend: %s", SDL_GetError());
         ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         home_menu.init();
-        if (start_solo) home_menu.select(*start_solo);
+        if (start_solo) home_menu.select(*start_solo, start_layout);
     } else {
         ImGui::GetIO().Fonts->AddFontDefaultVector(); // the launcher's, with the other scripts merged in
         app::i18n::add_fonts();
     }
+#ifndef M2_MOBILE
+    app::music_display::add_marker_font();
+#endif
     bool settings = false, pc_race = false, local_menu = false;
     bool solo = false;
     std::string home_message;
@@ -1270,20 +1295,22 @@ int main(int argc, char **argv) {
         }
     } pose_report{pose_presentations, pose_fallbacks};
     bool pose_discontinuity = true;
-    const std::string eeprom_path = pref_file("ioboard_eeprom.bin");
+    // This belongs to the loaded game, never to the next selection in Pause.
+    std::string nv_prefix;
+    const auto nv_file = [&](const char *name) { return app::Config::pref_dir() + nv_prefix + name; };
     // One backup RAM per race length: on a GAME MODE change the guest resets
     // every course's best times to its defaults (0x2270d0), so each length
     // keeps its own records. Normal keeps the original file name.
     const auto backup_file = [&](unsigned length) {
-        return pref_file(length == 1 ? "backup_ram-grand-prix.bin" : length == 2 ? "backup_ram-endurance.bin" : "backup_ram.bin");
+        return nv_file(length == 1 ? "backup_ram-grand-prix.bin" : length == 2 ? "backup_ram-endurance.bin" : "backup_ram.bin");
     };
     unsigned nv_length = rt::PcSolo::game_length; // the length of the running game's backup RAM
     auto save_nv = [&] {
         if (!game) return;
-        save_file(eeprom_path, game->board().io().eeprom);
+        save_file(nv_file("ioboard_eeprom.bin"), game->board().io().eeprom);
         save_file(backup_file(nv_length), game->board().backup_ram());
     };
-    auto start_game = [&](bool solo_mode = false) {
+    auto start_game = [&](bool solo_mode = false, unsigned extra_id = 0) {
         save_nv();
         pose_session = last_render_was_pose = false;
         pose_sample_ns = pose_shown_ns = pose_shown_lead = 0;
@@ -1291,10 +1318,14 @@ int main(int argc, char **argv) {
         ffb.reset(); // a new game: the drive board as at power-on
         native_audio.close(); // joins callback before replacing its ROMs/engine
 #ifndef M2_MOBILE
+        deck_audio.close();
+        deck={};
+        player.sync(false, true, 0.f);
         local_music.reset();
 #endif
         audio.close();
         game.reset();
+        nv_prefix = extra_id ? "cs" + std::to_string(extra_id) + "-" : "";
         link.reset();
         hub_net.reset();
         hub_race_state = HubRace::None;
@@ -1307,6 +1338,15 @@ int main(int argc, char **argv) {
         native_active = pair.seat <= 1 && (cfg.native_audio || timed_audio_active);
         try {
             auto images = rt::import_rom_set(cfg.rom_path);
+#ifdef M2_EXTRA_COURSES
+            if (extra_id) {
+                const char *base = SDL_GetBasePath();
+                if (!base || !solo_mode || pair.seat || hub_race)
+                    throw std::runtime_error("Additional layouts require local solo play");
+                app::courses::load(images, std::filesystem::u8path(base) / "courses", extra_id);
+                std::printf("daytona: solo layout %u %s, direct start\n", extra_id + 1, app::courses::all[extra_id].title);
+            }
+#endif
             if (native_active) {
                 if (!audio_initialized) throw std::runtime_error("Native audio needs an available audio device.");
                 auto engine = std::make_unique<snd::NativeSoundEngine>(std::move(images.sound_program),
@@ -1326,10 +1366,12 @@ int main(int argc, char **argv) {
                 if (!have_audio) std::fprintf(stderr, "daytona: reference audio unavailable (%s)\n", SDL_GetError());
             }
             game = std::make_unique<rt::GameLoop>(std::move(images), !native_active && pair.seat <= 1);
+            game->set_imported_course(extra_id != 0);
+            if (!extra_id && rt::Geo::scenery_course() >= 3) rt::Geo::set_scenery_course(-1);
             if (timed_audio_active) std::printf("daytona: experimental UART audio timing probe\n");
             std::printf("daytona: audio backend %s\n", native_active
                 ? "native (experimental, 48000 Hz device clock; no reference sound board)" : "reference");
-            load_file(eeprom_path, game->board().io().eeprom);
+            load_file(nv_file("ioboard_eeprom.bin"), game->board().io().eeprom);
             nv_length = std::min(rt::PcSolo::game_length, 2u);
             const std::string backup_path = backup_file(nv_length);
             // a length's first race starts from the Normal file (bookkeeping);
@@ -1357,7 +1399,11 @@ int main(int argc, char **argv) {
                 }
                 hub_in_game = true;
                 std::printf("daytona: network game, cabinet %d of %d\n", hub->seat(), hub->players());
-            } else if (cfg.link && !solo_mode) { // link play: the communication board on TCP
+            } else if (cfg.link && !solo_mode
+#ifndef M2_MOBILE
+                       && !pc_home
+#endif
+            ) { // link play: the communication board on TCP
 #ifdef _WIN32
                 if (pair.seat) {
                     rt::PcSolo::configure(game->board(), unsigned(pair.seat));
@@ -1412,13 +1458,14 @@ int main(int argc, char **argv) {
         // destructive attempt begins, Resume must not refer to the old race.
         // Keep it available when the earlier ROM preflight alone fails.
         solo = pc_race = have_frame = false;
-        if (!start_game(true)) {
+        const unsigned extra_id = app::courses::extra(home_menu.layout()) ? home_menu.layout() : 0;
+        if (!start_game(true, extra_id)) {
             home_message = launcher.error();
             return false;
         }
-        const auto accepted = game->request_race(request);
-        rua::beginner = request.course == rt::RaceCourse::Beginner;
-        rt::Geo::set_scenery_course(int(request.course));
+        const auto accepted = game->request_race(request, extra_id ? rt::SoloStartup::Direct : solo_startup);
+        rua::beginner = !extra_id && request.course == rt::RaceCourse::Beginner;
+        rt::Geo::set_scenery_course(int(home_menu.layout()));
         if (accepted != rt::RaceStartResult::Accepted) {
             // No accepted PC session: the diagnostic launcher must not resume
             // this fresh game either. Close audio before discarding its owner.
@@ -1446,6 +1493,7 @@ int main(int argc, char **argv) {
         }
     }
     bool start_solo_ok = !start_solo;
+    int replay_lap = -1;
     if (running && start_solo && !begin_solo(*start_solo)) {
         std::fprintf(stderr, "daytona: %s\n", home_message.c_str());
         running = false;
@@ -1455,7 +1503,7 @@ int main(int argc, char **argv) {
     const auto hub_hidden = [&] { return hub_race_state == HubRace::Starting || hub_race_state == HubRace::Over; };
     auto arcade_music_volume = [&] {
 #ifndef M2_MOBILE
-        if (local_music.playing()) return 0.f;
+        if (player.active() || local_music.playing()) return 0.f;
 #endif
         return cfg.music_volume;
     };
@@ -1463,8 +1511,20 @@ int main(int argc, char **argv) {
         if (native_fault) in_launcher = true;
 #ifndef M2_MOBILE
         if (audio_initialized && std::strcmp(rt::rom_set_name(), "daytona") == 0) {
+            const bool race = game && !solo && !hub_hidden() &&
+                (pc_race || (pair.seat && pair.raced) || (!pc_home && rt::PcSolo::in_race(game->board())));
+            const float gain = cfg.mute || solo || hub_hidden() || (pair.seat && !pair.raced)
+                ? 0.f : cfg.volume * cfg.music_volume;
+            if (launcher.refresh_music()) player.close();
+            player.configure(cfg.player.enabled, cfg.player.folder(cfg.music_directory));
+            player.sync(race, in_launcher || local_menu || !running, gain, cfg.player.mode);
+            if (in_launcher && cfg.player.enabled) {
+                const auto status = player.status();
+                launcher.set_song_count(status.scanned ? status.count : -1);
+                home_menu.set_song_count(status.scanned ? status.count : -1);
+            }
             local_music.configure(cfg.music_version, cfg.music_directory, cfg.original_track);
-            local_music.sync(game && !in_launcher && running, cfg.mute || solo || hub_hidden() || (pair.seat && !pair.raced) ? 0.f : cfg.volume * cfg.music_volume);
+            local_music.sync(game && !in_launcher && running && !player.active(), gain);
         }
 #endif
         if (!native_audio.available()) return;
@@ -1487,6 +1547,23 @@ int main(int argc, char **argv) {
         }
     };
     sync_native_audio();
+#ifndef M2_MOBILE
+    app::MusicKeys music_keys;
+    auto music_press = [&](SDL_Scancode key, bool native) {
+        if (!running || in_launcher || local_menu || solo || hub_hidden() ||
+            SDL_GetKeyboardFocus()!=window || (SDL_GetModState() & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI)))
+            return false;
+        if (!music_keys.press(key,native,SDL_GetTicks(),player,cfg.player,cfg.controls,cfg.music_volume))
+            return false;
+        deck.wake = true;
+        return true;
+    };
+#ifdef _WIN32
+    app::MusicWindowCommands media_commands(
+        static_cast<HWND>(SDL_GetPointerProperty(SDL_GetWindowProperties(window),SDL_PROP_WINDOW_WIN32_HWND_POINTER,nullptr)),
+        [&](SDL_Scancode key) { return music_press(key,true); });
+#endif
+#endif
     pair.setup(cfg.controls);
     app::Devices devices; // the gamepad and every joystick (wheels, pedals, shifters)
     // Frame pacing (launcher > Display; app/pacing.h): the arcade's speed on
@@ -1964,6 +2041,9 @@ int main(int argc, char **argv) {
                 cfg.save();
             }
 #ifndef M2_MOBILE
+            if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat &&
+                !(e.key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI)) &&
+                music_press(e.key.scancode,false)) continue;
             const bool back = (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_ESCAPE) ||
                 (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST);
             if (pair.seat) {
@@ -2095,7 +2175,10 @@ int main(int argc, char **argv) {
             const char *v = std::getenv("M2_HOME_ATTRACT");
             return !(v && v[0] == '0');
         }();
-        const bool attract_home = attract_wanted && pc_home && !pair.seat && in_launcher && !solo && !pc_race &&
+        // Only the GPU demo can omit the cabinet prompts. The software renderer
+        // uses the animated track scene already drawn while the menu is loading.
+        const bool attract_home = attract_wanted && cfg.uses_hardware_renderer() && gpu.ok() &&
+                                  pc_home && !pair.seat && in_launcher && !solo && !pc_race &&
                                   !hub_in_game && !settings && !capture_image && !native_fault;
         if (attract_home && !game && !home_attract_failed && launcher.rom_ok()) {
             home_attract_failed = !start_game();
@@ -2153,7 +2236,10 @@ int main(int argc, char **argv) {
             game->board().set_top_margin(dxr_shadows && native_resolution ? top_margin : 0);
             game->set_frame_skip(cfg.draw_mode);
             game->board().video().set_external_3d(cfg.uses_hardware_renderer() && gpu.ok(), true);
-            game->set_stretch_backdrop(cfg.stretch_backdrop);
+            // The distant mountain belongs to the scrolling tile layer. Preserve
+            // its angular speed with a matched panorama on the imported layouts.
+            // Video::backdrop still fills the screen when no panorama matches.
+            game->set_stretch_backdrop(cfg.stretch_backdrop && !game->imported_course());
             rt::GameLoop::set_draw_distance(cfg.draw_distance);
             game->set_draw_budget(cfg.draw_budget);
 #ifndef M2_MOBILE
@@ -2182,7 +2268,7 @@ int main(int argc, char **argv) {
                     // Replays use absolute simulation ticks after the native start.
                     if (input_script && game->race_status() == rt::RaceStatus::Racing)
                         inputs = input_script->at(game->frames());
-                    inputs.in0 |= 0x0d; // cabinet-only coin, test and service signals
+                    app::filter_pc_controls(inputs);
                 }
                 else
 #endif
@@ -2204,15 +2290,27 @@ int main(int argc, char **argv) {
                     pair.board_ns+=SDL_GetTicksNS()-pair.board_start;
                 }
 #ifndef M2_MOBILE
+                pair.after_frame(game->board());
+                // Bounded driving scripts only. Timestamp the actual lap counter,
+                // not the number of intermediate checkpoints or a frame estimate.
+                if (input_script && max_frames && game->board().read_byte(0x5010a0) == 22) {
+                    const int lap = game->board().read_byte(0x5051ef);
+                    if (lap != replay_lap) {
+                        replay_lap = lap;
+                        std::printf("daytona: replay laps=%d tick=%llu qpc=%llu frequency=%llu smoothing=%d\n",
+                            lap, (unsigned long long)game->frames(),
+                            (unsigned long long)SDL_GetPerformanceCounter(),
+                            (unsigned long long)SDL_GetPerformanceFrequency(), int(interpolate_poses));
+                    }
+                }
                 if (hub_steps) {
                     hub_opponents.after_frame(game->board(), *hub_net);
-                    const int mode = game->board().read_byte(0x5010a0);
                     if (hub_race_state == HubRace::Starting && hub_net->phase() == rt::NetCabinet::Phase::Race && hub_net->tick() >= 1) {
                         hub_race_state = HubRace::Racing;
                         pc_race = true;
                         pose_discontinuity = true;
                         reveal_at = now;
-                    } else if (hub_race_state == HubRace::Racing && mode < 22) {
+                    } else if (hub_race_state == HubRace::Racing && rt::PcSolo::back_to_menu(game->board())) {
                         // past the results (25 to 30) the arcade goes back to its attract or
                         // entry screens: the race is over
                         hub_race_state = HubRace::Over;
@@ -2355,7 +2453,7 @@ int main(int argc, char **argv) {
                 game->sound()->set_volumes(arcade_music_volume(), cfg.effects_volume);
                 if (have_audio) audio.push(*game->sound(),
 #ifndef M2_MOBILE
-                    solo || in_launcher ? 0.f :
+                    solo || hub_hidden() || in_launcher ? 0.f :
 #endif
                     cfg.mute || (pair.seat && !pair.raced) ? 0.f : cfg.volume, pacer.pacing().game_hz / kArcadeHz);
                 else game->sound()->take_fm(), game->sound()->take_pcm(); // nowhere to play it
@@ -2395,6 +2493,7 @@ int main(int argc, char **argv) {
         }
         const std::vector<rt::GeoPoly> *pose_polys = nullptr;
 #ifndef M2_MOBILE
+        double hud_time_ns = double(pair.acquire_end);
         if (pose_session && hardware && (pc_race || (pair.seat && pair.raced)) && !in_launcher && cfg.draw_mode == 0) {
             // The drawn instant is the real time of this pass minus a fixed
             // delay: 1.25 intervals plus the measured lag (1.5 before the display clock: centred, 23/11). Snapshots n-2, n-1
@@ -2429,6 +2528,7 @@ int main(int argc, char **argv) {
                 pose_shown_lead += (pose_shown_ns - double(present_now) - pose_shown_lead) * 0.02;
                 shown = pose_shown_ns - pose_shown_lead;
             }
+            hud_time_ns = shown;
             static const double delay_intervals = [] { // M2_POSE_DELAY (experiment): intervals before the lag
                 const char *v = std::getenv("M2_POSE_DELAY");
                 return v && *v ? std::clamp(std::atof(v), 0.0, 2.0) : 1.25;
@@ -2463,6 +2563,14 @@ int main(int argc, char **argv) {
                 if (!hires) std::fprintf(stderr, "daytona: %dx super sampling unavailable: %s\n", scale, SDL_GetError());
             }
 #ifndef M2_MOBILE
+            // Match moving lights at identical board ticks in scripted image comparisons.
+            static const bool replay_light_clock = [] {
+                const char *v = std::getenv("M2_REPLAY_LIGHT_CLOCK");
+                return v && std::strcmp(v, "1") == 0;
+            }();
+            if (replay_light_clock)
+                gpu.set_replay_light_time(input_script_path && game ?
+                    float(std::fmod(double(game->board().frame()) / kArcadeHz, 60.0)) : -1.f);
             if (native_resolution && swap) {
                 // Round the logical viewport to fit, allowing the even-pixel
                 // FOV rounding. Preserve proportions outside the supported range.
@@ -2738,6 +2846,21 @@ int main(int argc, char **argv) {
             home_message = launcher.error();
             cancel_start();
         }
+        bool music_overlay = !in_launcher && !local_menu && !solo && !hub_hidden() &&
+                             cfg.player.visible && player.active();
+        const bool cassette = app::MusicPanel::is_tape(cfg.player.skin);
+        const float music_level = (cfg.mute || player.muted()) ? 0.f : cfg.music_volume;
+        if (music_overlay && cassette) {
+            // Tick before the ImGui decision so a hidden deck costs no draw pass.
+            const double previous=deck.travel;
+            music_overlay=deck.update(hud_time_ns/1e9,player.status(),music_level,cfg.player.hide_cassette);
+            const bool silent=cfg.mute || !running || (pair.seat && !pair.raced);
+            deck_audio.sync(app::music_display::tape_cue(previous,deck.travel),
+                            silent ? 0.f : cfg.volume*cfg.effects_volume);
+        } else if (deck.started || deck.wake) {
+            deck_audio.close();
+            deck={};
+        }
         const bool local_screen = pair.seat && (!pair.raced || local_menu || in_launcher);
         const bool hub_screen = hub_in_game && hub_hidden();
         const bool draw_home = local_screen || (pc_home && !settings && (in_launcher || solo || hub_screen));
@@ -2749,17 +2872,17 @@ int main(int argc, char **argv) {
             else if (hub_net->ready() > 0) hub_line = TXF("Sur la ligne de départ : %d joueurs sur %d", hub_net->ready(), hub_net->present());
             else hub_line = TX("Préparation de la course...");
         }
-        home_menu.set_loading(hub_line);
+        home_menu.set_loading(pair.finished ? TX("Course terminée") : hub_line);
         // the game's attract behind the home, once it is in attract (not its
         // boot, nor the results after a race): else the drawn scene
-        const bool attract_shown = attract_bg && have_frame && draw_home && rt::PcSolo::in_attract(game->board());
+        const bool attract_shown = attract_bg && hardware && have_frame && draw_home && rt::PcSolo::in_attract(game->board());
         const float reveal = reveal_at ? std::clamp(float(now - reveal_at) / 240'000'000.f, 0.f, 1.f) : 1.f;
 #endif
         if (in_launcher
 #ifdef M2_MOBILE
             || game != nullptr
 #else
-            || draw_home || reveal < 1.f
+            || draw_home || music_overlay || reveal < 1.f
 #endif
         ) {
             ImGui_ImplSDLGPU3_NewFrame();
@@ -2795,7 +2918,7 @@ int main(int argc, char **argv) {
                 const auto home_action = home_menu.draw(pc_race || (local_screen && pair.raced), solo || hub_screen || (local_screen && !pair.raced),
                     cfg.night_mode, local_screen && in_launcher ? launcher.error().c_str() : home_message.c_str(), 1.f, [&] {
                     return wheel_screen.draw_preview(cfg, devices);
-                }, pair.seat, cfg.original_track, pair.seats);
+                }, pair.seat, cfg.original_track, pair.seats, &cfg);
                 if (home_menu.quick_changed()) cfg.save();
                 if (home_menu.game_length_changed()) { // the next race's laps, kept for every player
                     cfg.game_length = home_menu.game_length();
@@ -2811,24 +2934,27 @@ int main(int argc, char **argv) {
                     cfg.save();
                     break;
 #endif
-                case app::HomeMenu::Play:
+                case app::HomeMenu::Play: {
 #ifdef _WIN32
-                    if (cfg.night_mode != night_at_start && launcher.rom_ok()) {
+                    const bool play_night = cfg.night_mode && !app::courses::extra(home_menu.layout());
+                    if (play_night != night_at_start && launcher.rom_ok()) {
                         const auto request = home_menu.request();
-                        const auto course = std::to_string(1 + unsigned(request.course));
+                        const auto course = std::to_string(1 + home_menu.layout());
                         const auto size = std::to_string(window_width) + "x" + std::to_string(window_height);
-                        const char *args[] = {argv[0], "--rom", cfg.rom_path.c_str(), "--profile", app::Config::profile.c_str(),
+                        std::vector<const char *> args = {argv[0], "--rom", cfg.rom_path.c_str(), "--profile", app::Config::profile.c_str(),
                             "--start-solo", course.c_str(), "--transmission",
                             request.transmission == rt::RaceTransmission::Manual ? "manual" : "automatic",
-                            "--race-mode", request.mode == rt::RaceMode::TimeAttack ? "time-attack" : "normal",
-                            cfg.fullscreen ? nullptr : "--window", size.c_str(), nullptr};
+                            "--race-mode", request.mode == rt::RaceMode::TimeAttack ? "time-attack" : "normal"};
+                        if (solo_startup == rt::SoloStartup::Direct) args.push_back("--direct-solo");
+                        if (!cfg.fullscreen) args.insert(args.end(), {"--window", size.c_str()});
+                        args.push_back(nullptr);
                         cfg.save();
                         save_nv();
                         const SDL_PropertiesID props = SDL_CreateProperties();
-                        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, const_cast<char **>(args));
+                        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, args.data());
                         SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
                         if (race_environment) {
-                            SDL_SetEnvironmentVariable(race_environment.get(), "M2_NIGHTONA", cfg.night_mode ? "1" : "0", true);
+                            SDL_SetEnvironmentVariable(race_environment.get(), "M2_NIGHTONA", play_night ? "1" : "0", true);
                             SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, race_environment.get());
                         }
                         SDL_Process *race = SDL_CreateProcessWithProperties(props);
@@ -2842,6 +2968,7 @@ int main(int argc, char **argv) {
 #endif
                     begin_solo(home_menu.request());
                     break;
+                }
                 case app::HomeMenu::Resume: if (pair.seat) local_menu = false; else in_launcher = false; break;
                 case app::HomeMenu::Settings:
                     if (launcher.page() == app::Launcher::PageWheels) launcher.open(app::Launcher::PageGame);
@@ -2909,7 +3036,15 @@ int main(int argc, char **argv) {
 #ifdef M2_MOBILE
             else app::draw_touch_controls(touch);
 #else
-            else if (reveal < 1.f) {
+            if (music_overlay) {
+                const float aspect = cfg.arcade_43() ? 4.f/3.f : float(screen_w)/H;
+                if (cassette) {
+                    const auto model = cfg.player.skin==app::MusicPanel::Skin::RandomTape
+                        ? tape_shuffle.pick(deck.shown.playback_id) : cfg.player.skin;
+                    app::draw_race_music(cfg.player,deck.shown,deck.volume,aspect,deck.travel,model);
+                } else app::draw_race_music(cfg.player,player.status(),music_level,aspect,0.,cfg.player.skin);
+            }
+            if (!draw_home && !in_launcher && reveal < 1.f) {
                 const auto *view = ImGui::GetMainViewport();
                 ImGui::GetForegroundDrawList()->AddRectFilled(view->Pos,
                     {view->Pos.x + view->Size.x, view->Pos.y + view->Size.y},
@@ -3200,6 +3335,8 @@ int main(int argc, char **argv) {
     }
     native_audio.close();
 #ifndef M2_MOBILE
+    deck_audio.close();
+    player.close();
     local_music.close();
 #endif
     audio.close();
@@ -3216,6 +3353,7 @@ int main(int argc, char **argv) {
     home_scene.shutdown();
     hdr_present.reset();
     sdr_curve.reset(); // before the device goes
+    night_glow.reset(); // release the night passes before SDL destroys their device
     if (hud_preview) SDL_ReleaseGPUTexture(dev, hud_preview);
     if (home_logo) SDL_ReleaseGPUTexture(dev, home_logo);
     if (mire) SDL_ReleaseGPUTexture(dev, mire);

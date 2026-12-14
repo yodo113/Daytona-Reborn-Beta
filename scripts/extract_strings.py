@@ -10,7 +10,7 @@ import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIT = r'"(?:[^"\\\n]|\\.)*"'
-CALL = re.compile(r'\bTX(?:RL|R|L|F)?\(\s*(' + LIT + r'(?:\s*' + LIT + r')*)\s*[,)]')
+CALL = re.compile(r'\bTX(?:RL|R|L|F|_KEY)?\(\s*(' + LIT + r'(?:\s*' + LIT + r')*)\s*[,)]')
 
 
 def c_unescape(body: str) -> str:
@@ -46,9 +46,14 @@ def po_quote(text: str) -> str:
 
 def collect():
     keys = []
-    for path in sorted(glob.glob(os.path.join(ROOT, 'src', 'app', '*.cpp'))):
+    # The HUD editor, the cassette player and menu shortcuts also use TX in headers.
+    paths = [p for pattern in ('*.cpp', '*.h')
+             for p in sorted(glob.glob(os.path.join(ROOT, 'src', 'app', pattern)))]
+    for path in paths:
         src = open(path, encoding='utf-8').read()
         for m in CALL.finditer(src):
+            if src[src.rfind('\n', 0, m.start()) + 1:m.start()].lstrip().startswith('//'):
+                continue
             text = ''.join(c_unescape(p[1:-1]) for p in re.findall(LIT, m.group(1)))
             text = text.split('##')[0]
             if text and text not in keys:

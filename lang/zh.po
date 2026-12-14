@@ -172,22 +172,22 @@ msgid "Automatique"
 msgstr "自动"
 
 msgid "Ambiance de la course"
-msgstr ""
+msgstr "比赛光照"
 
 msgid "Nuit"
-msgstr ""
+msgstr "夜间"
 
 msgid "Jour"
-msgstr ""
+msgstr "白天"
 
 msgid "Musique de course"
-msgstr ""
+msgstr "比赛音乐"
 
 msgid "Musique du circuit"
-msgstr ""
+msgstr "赛道音乐"
 
 msgid "Créations Retro Upgrade Atelier"
-msgstr ""
+msgstr "Retro Upgrade Atelier 原创音乐"
 
 msgid "Jouer"
 msgstr "开始游戏"
@@ -234,9 +234,6 @@ msgstr ""
 msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
 msgstr ""
 
-msgid "SOLO   /   JEU LIBRE"
-msgstr "单人   /   免费游玩"
-
 msgid "%s   /   %d × %d"
 msgstr "%s   /   %d × %d"
 
@@ -277,7 +274,7 @@ msgid "Jeu"
 msgstr "游戏"
 
 msgid "Image et HUD"
-msgstr ""
+msgstr "画面与 HUD"
 
 msgid "Améliorations"
 msgstr "画面增强"
@@ -289,16 +286,16 @@ msgid "Son"
 msgstr "声音"
 
 msgid "Multijoueur"
-msgstr ""
+msgstr "多人游戏"
 
 msgid "D A Y T O N A   U S A    /    M O D E L   2"
 msgstr ""
 
 msgid "RÉGLAGES"
-msgstr ""
+msgstr "设置"
 
 msgid "Échap / B"
-msgstr ""
+msgstr "Esc / B"
 
 msgid "Réinitialiser"
 msgstr "重置"
@@ -933,43 +930,43 @@ msgid "Arcade"
 msgstr "街机"
 
 msgid "La musique de la borne, jouée par sa carte son. Toujours disponible."
-msgstr ""
+msgstr "使用街机声卡播放原版音乐，始终可用。"
 
 msgid "Saturn / Windows (CD)"
 msgstr "Saturn / Windows（CD）"
 
 msgid "Les pistes du CD, en fichiers WAV que vous avez extraits de votre disque."
-msgstr ""
+msgstr "从自有 CD 提取的 WAV 音轨。"
 
 msgid "Dreamcast"
 msgstr "Dreamcast"
 
 msgid "Les pistes de la version Dreamcast, en fichiers WAV extraits de votre disque."
-msgstr ""
+msgstr "从自有 Dreamcast 光盘提取的 WAV 音轨。"
 
 msgid "Dans la ROM"
-msgstr ""
+msgstr "内置于 ROM"
 
 msgid "3 pistes sur 3 trouvées"
-msgstr ""
+msgstr "找到 3/3 首"
 
 msgid "%d pistes sur 3 trouvées"
-msgstr ""
+msgstr "找到 %d/3 首"
 
 msgid "Fichiers absents"
-msgstr ""
+msgstr "缺少文件"
 
 msgid "Choisie"
-msgstr ""
+msgstr "已选择"
 
 msgid "Dossier des musiques (vide : musiques-locales, à côté du jeu)"
-msgstr ""
+msgstr "音乐文件夹（留空则使用游戏目录中的 musiques-locales）"
 
 msgid "Les fichiers restent sur ce PC : le jeu ne les copie ni ne les envoie. S'il manque une piste, la musique de la borne la remplace."
-msgstr ""
+msgstr "文件保留在此电脑上。游戏不会复制或上传文件。缺少曲目时将播放街机原曲。"
 
 msgid "Moteur du son"
-msgstr ""
+msgstr "音频引擎"
 
 msgid "Son natif (expérimental, réinitialiser)"
 msgstr "原生音频（实验性，需重启）"
@@ -1245,8 +1242,14 @@ msgstr "网络对战"
 msgid "Héberger une partie"
 msgstr "创建对战"
 
-msgid "Vous êtes la borne 1. Donnez le code de partie aux autres joueurs (Discord, message...)."
-msgstr "你是1号机台。把对战码发给其他玩家（Discord、消息等）。"
+msgid "Partagez le code de la partie avec les autres joueurs."
+msgstr "请将比赛代码分享给其他玩家。"
+
+msgid "Tours sur Beginner, Advanced et Expert. En réseau, l’hôte choisit la durée de la course."
+msgstr "圈数依次对应初级、中级和高级。联网比赛由房主选择赛程。"
+
+msgid "Course terminée"
+msgstr "比赛结束"
 
 msgid "Rejoindre"
 msgstr "加入"
@@ -1442,3 +1445,201 @@ msgstr "你"
 
 msgid "Autre pilote %d"
 msgstr "其他车手 %d"
+
+msgid "Panneau de Beginner"
+msgstr "Beginner 广告牌"
+
+msgid "Yeux d'origine"
+msgstr "原版眼睛"
+
+msgid "Logo RUA animé"
+msgstr "RUA 动态标志"
+
+msgid "Mire de couleurs"
+msgstr "彩条测试图"
+
+msgid "Sur le panneau avant Sonic, en rendu matériel Direct3D 12."
+msgstr "显示在索尼克前方的广告牌上，需要 Direct3D 12 硬件渲染。"
+
+msgid "Impossible d'enregistrer ce choix."
+msgstr "无法保存此选项。"
+
+msgid "Lecteur en course"
+msgstr "比赛音乐播放器"
+
+msgid "Ma liste de lecture"
+msgstr "我的播放列表"
+
+msgid "Afficher dans le HUD"
+msgstr "在 HUD 中显示"
+
+msgid "Aléatoire"
+msgstr "随机播放"
+
+msgid "Un morceau en boucle"
+msgstr "单曲循环"
+
+msgid "Boucle complète"
+msgstr "列表循环"
+
+msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgstr "循环播放整个列表、单曲循环或随机播放。"
+
+msgid "Choisir un dossier..."
+msgstr "选择文件夹..."
+
+msgid "Actualiser"
+msgstr "刷新"
+
+msgid "Dossier par défaut"
+msgstr "默认文件夹"
+
+msgid "Lecture du dossier..."
+msgstr "正在扫描文件夹..."
+
+msgid "Aucun morceau lisible. Musique habituelle conservée."
+msgstr "没有可播放的曲目。将继续使用原来的配乐。"
+
+msgid "Morceaux disponibles : %d"
+msgstr "可用曲目：%d"
+
+msgid "Précédent"
+msgstr "上一首"
+
+msgid "Lecture / Pause"
+msgstr "播放 / 暂停"
+
+msgid "Suivant"
+msgstr "下一首"
+
+msgid "Mode de lecture"
+msgstr "播放模式"
+
+msgid "Déjà utilisée"
+msgstr "已占用"
+
+msgid "Touche réservée ou déjà attribuée."
+msgstr "按键已保留或已分配。"
+
+msgid "Appuyez sur une touche. Échap pour annuler."
+msgstr "请按一个键。按 Esc 取消。"
+
+msgid "WAV, MP3 et FLAC. Position et taille dans Image et HUD."
+msgstr "支持 WAV、MP3 和 FLAC。可在“画面与 HUD”中调整位置和大小。"
+
+msgid "Rétablir les touches"
+msgstr "重置快捷键"
+
+msgid "Bande-son du circuit"
+msgstr "赛道配乐"
+
+msgid "Répéter la liste / Répéter le titre / Aléatoire"
+msgstr "列表循环 / 单曲循环 / 随机播放"
+
+msgid "Maj G"
+msgstr "左 Shift"
+
+msgid "Maj D"
+msgstr "右 Shift"
+
+msgid "Vérifie la touche dans Réglages > Son"
+msgstr "请在“设置 > 声音”中检查按键"
+
+msgid "Liste vide - voir Son"
+msgstr "列表为空，请查看声音设置"
+
+msgid "Choisir le dossier dans Réglages > Son"
+msgstr "在“设置 > 声音”中选择文件夹"
+
+msgid "Ouvrir le dossier"
+msgstr "打开文件夹"
+
+msgid "Dossier inaccessible. Choisis un dossier dans Réglages > Son."
+msgstr "无法打开此文件夹。请在“设置 > 声音”中选择文件夹。"
+
+msgid "Temps"
+msgstr "圈速"
+
+msgid "Position"
+msgstr "名次"
+
+msgid "Minicarte"
+msgstr "小地图"
+
+msgid "Glissez un élément dans l’image, ou sélectionnez son nom puis cliquez à l’endroit voulu."
+msgstr "拖动画面中的元素，或先选择名称，再点击要放置的位置。"
+
+msgid "Lecteur visible en course"
+msgstr "比赛中显示播放器"
+
+msgid "Taille"
+msgstr "大小"
+
+msgid "Replacer en bas à gauche"
+msgstr "重置到左下角"
+
+msgid "Style du lecteur"
+msgstr "播放器样式"
+
+msgid "Autoradio vert"
+msgstr "绿色车载音响"
+
+msgid "Autoradio ambre"
+msgstr "琥珀色车载音响"
+
+msgid "Moderne"
+msgstr "现代"
+
+msgid "Cassette audio"
+msgstr "磁带"
+
+msgid "Cassette or"
+msgstr "金色磁带"
+
+msgid "Cassette argent"
+msgstr "银色磁带"
+
+msgid "Cassette aléatoire"
+msgstr "随机磁带"
+
+msgid "Masquer après 5 s"
+msgstr "5 秒后隐藏"
+
+msgid "Aperçu. Activez la liste de lecture dans Son."
+msgstr "仅供预览。请在“声音”中启用播放列表。"
+
+msgid "Aperçu simulé"
+msgstr "模拟预览"
+
+msgid "Rétablir au centre"
+msgstr "重置到中央"
+
+msgid "Rétablir aux bords"
+msgstr "重置到边缘"
+
+msgid "Compact"
+msgstr "紧凑"
+
+msgid "Vol -"
+msgstr "音量 -"
+
+msgid "Vol +"
+msgstr "音量 +"
+
+msgid "Préc."
+msgstr "上一首"
+
+msgid "Suiv."
+msgstr "下一首"
+
+msgid "Lire"
+msgstr "播放"
+
+msgid "Langue / Language"
+msgstr "语言 / Language"
+
+msgid "Pause"
+msgstr "暂停"
+
+msgid "VOL"
+msgstr "音量"

@@ -1,4 +1,5 @@
 #include "app/relay_bridge.h"
+#include "app/i18n.h"
 
 #include "app/hub_link.h"
 #include "app/net_socket.h"
@@ -70,7 +71,7 @@ bool WebSocket::connect(bool secure, const std::string &host, uint16_t port, con
     if (!session_) // before Windows 8.1
         session_ = WinHttpOpen(L"DaytonaReborn", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
                                WINHTTP_NO_PROXY_BYPASS, 0);
-    if (!session_) return error_ = "Relais Internet injoignable.", false;
+    if (!session_) return error_ = TX_KEY("Relais Internet injoignable."), false;
     // a relay that takes the connection and never answers must not hold us
     WinHttpSetTimeouts(session_, kConnectMs, kConnectMs, kConnectMs, kConnectMs);
     connection_ = WinHttpConnect(session_, widen(host).c_str(), port, 0);
@@ -88,7 +89,7 @@ bool WebSocket::connect(bool secure, const std::string &host, uint16_t port, con
     if (ok) socket_ = WinHttpWebSocketCompleteUpgrade(request, 0);
     if (request) WinHttpCloseHandle(request);
     if (!socket_) {
-        error_ = status && status != 101 ? "Le relais Internet a refusé la connexion." : "Relais Internet injoignable.";
+        error_ = status && status != 101 ? TX_KEY("Le relais Internet a refusé la connexion.") : TX_KEY("Relais Internet injoignable.");
         return false;
     }
     // once in, the lobby may stay quiet for minutes: no receive time-out
@@ -136,7 +137,7 @@ void WebSocket::close() {
 }
 #else
 bool WebSocket::connect(bool, const std::string &, uint16_t, const std::string &) {
-    error_ = "Relais Internet non disponible sur ce système.";
+    error_ = TX_KEY("Relais Internet non disponible sur ce système.");
     return false;
 }
 bool WebSocket::send(const std::vector<uint8_t> &) { return false; }
@@ -296,7 +297,7 @@ void RelayBridge::Impl::run() {
     bool secure = false;
     std::string host;
     uint16_t port = 0;
-    if (!parse_relay(relay, secure, host, port)) return set(State::Failed, "Adresse du relais Internet illisible.");
+    if (!parse_relay(relay, secure, host, port)) return set(State::Failed, TX_KEY("Adresse du relais Internet illisible."));
     const std::string route = !is_host && room.size() == 96 ? "/v1/invite/" : "/v1/room/";
     if (!ws.connect(secure, host, port, route + room + (is_host ? "?role=host" : "?role=guest")))
         return set(State::Failed, ws.error());
@@ -439,11 +440,11 @@ void RelayBridge::Impl::run() {
     if (!stop || ws_closed) {
         const int code = ws.close_code();
         set(ready ? State::Closed : State::Failed,
-            code == 4004 ? "Le relais ne trouve pas cette partie (l'hôte n'y est pas)."
-            : code == 4003 ? "Partie pleine sur le relais."
-            : code == 4001 ? "Ce code de partie est déjà utilisé sur le relais."
-            : code == 4000 ? "L'hôte a quitté la partie."
-                           : "Liaison avec le relais Internet perdue.");
+            code == 4004 ? TX_KEY("Le relais ne trouve pas cette partie (l'hôte n'y est pas).")
+            : code == 4003 ? TX_KEY("Partie pleine sur le relais.")
+            : code == 4001 ? TX_KEY("Ce code de partie est déjà utilisé sur le relais.")
+            : code == 4000 ? TX_KEY("L'hôte a quitté la partie.")
+                           : TX_KEY("Liaison avec le relais Internet perdue."));
     }
 }
 
@@ -484,7 +485,7 @@ std::unique_ptr<RelayBridge> RelayBridge::guest(const std::string &relay, const 
         ::getsockname(s, reinterpret_cast<sockaddr *>(&a), &len) != 0) {
         if (valid(s)) close_socket(s);
         i.state = State::Failed;
-        i.error = "Relais Internet : impossible d'ouvrir le pont local.";
+        i.error = TX_KEY("Relais Internet : impossible d'ouvrir le pont local.");
         return b;
     }
     set_nonblocking(s);

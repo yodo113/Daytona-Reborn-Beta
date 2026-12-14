@@ -60,6 +60,9 @@ public:
                 const rt::Video &video, int scale = 1, int pixel_w = 0, int pixel_h = 0,
                 bool sharp_textures = false, const std::vector<rt::GeoPoly> *pose_polys = nullptr);
 
+    // Negative selects the wall clock used for normal play.
+    void set_replay_light_time(float seconds) { replay_light_time_ = seconds; }
+
     // Ray tracing (app/gpu/dxr_scene.h): when set, each render fills `out`
     // with the drawn polygons as camera-space triangles (9 floats each: x, y
     // already times the focal length, z), in the fan order the GPU draws.
@@ -148,6 +151,7 @@ private:
     };
 
     SDL_GPUDevice *dev_ = nullptr;
+    SDL_GPUTextureFormat main_depth_format_ = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
     SDL_GPUGraphicsPipeline *poly_pipe_ = nullptr, *quad_pipe_ = nullptr, *back_pipe_ = nullptr, *front_pipe_ = nullptr;
     SDL_GPUSampler *sampler_ = nullptr;
     SDL_GPUTexture *front_ = nullptr; // the front layers from the CPU (HUD at the edges)
@@ -173,7 +177,10 @@ private:
     uint32_t upload_size_ = 0;
     std::vector<PolyVertex> verts_;
     std::vector<Batch> batches_;
+    float replay_light_time_ = -1.f;
     std::vector<size_t> order_;
+    std::vector<uint64_t> packed_order_;
+    std::vector<rt::GeoPoly> night_fixtures_;
     uint8_t gamma_[256];
     std::string error_;
 

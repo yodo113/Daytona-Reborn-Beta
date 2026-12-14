@@ -1,4 +1,5 @@
 #include "app/hub_link.h"
+#include "app/i18n.h"
 
 #include <algorithm>
 #include <cctype>
@@ -238,7 +239,7 @@ std::unique_ptr<HubLink> HubLink::host(uint16_t port, const std::string &game_ve
     if (static_cast<long long>(s) < 0 || bound != 0 || ::listen(s, 8) != 0 || !set_nonblocking(s)) {
         if (static_cast<long long>(s) >= 0) close_socket(s);
         h->state_ = State::Failed;
-        h->error_ = "Port déjà utilisé : impossible d'héberger.";
+        h->error_ = TX_KEY("Port déjà utilisé : impossible d'héberger.");
         return h;
     }
     sockaddr_storage a{};
@@ -258,7 +259,7 @@ std::unique_ptr<HubLink> HubLink::join(const std::string &code, const std::strin
     uint16_t port = 0;
     if (!decode_hosts(code, h->candidates_, port)) {
         h->state_ = State::Failed;
-        h->error_ = "Code de partie illisible.";
+        h->error_ = TX_KEY("Code de partie illisible.");
         return h;
     }
     h->port_ = port;
@@ -278,13 +279,13 @@ bool HubLink::connect_next() {
         hints.ai_family = AF_UNSPEC;
         hints.ai_socktype = SOCK_STREAM;
         if (getaddrinfo(host.c_str(), std::to_string(port_).c_str(), &hints, &res) != 0 || !res) {
-            error_ = "Adresse de l'hôte introuvable.";
+            error_ = TX_KEY("Adresse de l'hôte introuvable.");
             continue;
         }
         native_socket s = ::socket(res->ai_family, res->ai_socktype, res->ai_protocol);
         if (!valid(s)) {
             freeaddrinfo(res);
-            error_ = "Adresse de l'hôte introuvable.";
+            error_ = TX_KEY("Adresse de l'hôte introuvable.");
             continue;
         }
         tune(s);
@@ -292,7 +293,7 @@ bool HubLink::connect_next() {
         freeaddrinfo(res);
         if (r != 0 && !would_block(last_error())) {
             close_socket(s);
-            error_ = "L'hôte ne répond pas.";
+            error_ = TX_KEY("L'hôte ne répond pas.");
             continue;
         }
         auto p = std::make_unique<Peer>();
@@ -312,7 +313,7 @@ bool HubLink::connect_next() {
         return true;
     }
     state_ = State::Failed;
-    if (error_.empty()) error_ = "L'hôte ne répond pas.";
+    if (error_.empty()) error_ = TX_KEY("L'hôte ne répond pas.");
     return false;
 }
 
@@ -474,12 +475,12 @@ void HubLink::handle(Peer &p, uint8_t type, const uint8_t *data, int n) {
     case Reject:
         state_ = State::Rejected;
         if (n >= 1 && data[0] == RejectVersion) {
-            error_ = "Versions du jeu différentes.";
+            error_ = TX_KEY("Versions du jeu différentes.");
             host_version_.assign(reinterpret_cast<const char *>(data + 1), size_t(n - 1));
         }
-        else if (n >= 1 && data[0] == RejectFull) error_ = "La partie est complète (8 bornes).";
-        else if (n >= 1 && data[0] == RejectStarted) error_ = "La course a déjà commencé.";
-        else error_ = "Version de liaison incompatible : mettez le jeu à jour.";
+        else if (n >= 1 && data[0] == RejectFull) error_ = TX_KEY("La partie est complète (8 bornes).");
+        else if (n >= 1 && data[0] == RejectStarted) error_ = TX_KEY("La course a déjà commencé.");
+        else error_ = TX_KEY("Version de liaison incompatible : mettez le jeu à jour.");
         break;
     case Lobby:
         if (n >= 1) players_ = data[0];
@@ -512,7 +513,7 @@ void HubLink::handle(Peer &p, uint8_t type, const uint8_t *data, int n) {
         if (state_ == State::Started) inbox_.insert(inbox_.end(), data, data + n);
         break;
     case Lost:
-        lose("Un joueur a quitté la partie.");
+        lose(TX_KEY("Un joueur a quitté la partie."));
         break;
     default: break;
     }
@@ -574,13 +575,13 @@ void HubLink::poll() {
             socklen_t len = sizeof err;
             getsockopt(native_socket(p.sock), SOL_SOCKET, SO_ERROR, reinterpret_cast<char *>(&err), &len);
             if (err != 0 || FD_ISSET(native_socket(p.sock), &e)) {
-                error_ = "L'hôte ne répond pas.";
+                error_ = TX_KEY("L'hôte ne répond pas.");
                 connect_next();
                 return;
             }
             p.connected = true;
         } else if (now_ms() > connect_deadline_) {
-            error_ = "L'hôte ne répond pas.";
+            error_ = TX_KEY("L'hôte ne répond pas.");
             connect_next();
             return;
         } else return;
@@ -595,8 +596,8 @@ void HubLink::poll() {
     for (auto &p : peers_) flush(*p);
     for (size_t i = peers_.size(); i-- > 0;) {
         Peer &p = *peers_[i];
-        if (p.sock < 0) drop(i, host_ ? "Un joueur a quitté la partie." : "L'hôte a quitté la partie.");
-        else if (p.out.size() > kMaxQueued) drop(i, "Un joueur ne suit plus (réseau trop lent).");
+        if (p.sock < 0) drop(i, host_ ? TX_KEY("Un joueur a quitté la partie.") : TX_KEY("L'hôte a quitté la partie."));
+        else if (p.out.size() > kMaxQueued) drop(i, TX_KEY("Un joueur ne suit plus (réseau trop lent)."));
     }
 }
 

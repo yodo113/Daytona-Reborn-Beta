@@ -32,9 +32,10 @@ bool on_device(const JoyInput &in, SDL_Joystick *j) {
 bool is_axis_action(int a) { return a == SteerLeft || a == SteerRight || a == Accelerate || a == Brake; }
 
 // The actions this device's input gives (one entry each).
-std::vector<int> actions_for(const Controls &c, SDL_Joystick *j, int kind, int index, int mask) {
+std::vector<int> actions_for(const Controls &c, SDL_Joystick *j, int kind, int index, int mask, bool from_home) {
     std::vector<int> out;
     for (int a = 0; a < kNumActions; a++) {
+        if (from_home && cabinet_only(a)) continue;
         const JoyInput &in = c.bind[a].joy;
         if (!on_device(in, j) || in.index != index) continue;
         if ((kind == InButton && in.kind == JoyInput::Button) ||
@@ -179,7 +180,7 @@ bool WheelScreen::handle_event(const SDL_Event &e, Config &cfg, const Devices &)
     return used;
 }
 
-WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool embedded) {
+WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool embedded, bool from_home) {
     Controls &c = cfg.controls;
     haptic_.update();
     Result result = Stay;
@@ -272,7 +273,7 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
     ImGui::PushFont(nullptr, 13.f * z); // the numbers in the circles
     auto slot = [&](ImVec2 p, float r, int kind, int index, int mask, bool on, const char *label) {
         r *= z;
-        const std::vector<int> acts = actions_for(c, j, kind, index, mask);
+        const std::vector<int> acts = actions_for(c, j, kind, index, mask, from_home);
         dl->AddCircleFilled(p, r, on ? lit : dim);
         dl->AddCircle(p, r, conflicting(c, acts) ? clash : acts.empty() ? line : bound, 0, acts.empty() ? 1.f : 2.5f * z);
         const ImVec2 ts = ImGui::CalcTextSize(label);
@@ -301,7 +302,7 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
     auto axis_bar = [&](ImVec2 p, float w, float h, int a, bool vertical) {
         w *= z, h *= z;
         const float v = (SDL_GetJoystickAxis(j, a) + 32768.f) / 65535.f;
-        const std::vector<int> acts = actions_for(c, j, InAxis, a, 0);
+        const std::vector<int> acts = actions_for(c, j, InAxis, a, 0, from_home);
         dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), dim, 3.f);
         if (vertical) dl->AddRectFilled(ImVec2(p.x, p.y + h * (1 - v)), ImVec2(p.x + w, p.y + h), lit, 3.f);
         else dl->AddRectFilled(p, ImVec2(p.x + w * v, p.y + h), lit, 3.f);
@@ -375,10 +376,11 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
 
     // The clicked input: what it gives, and a new function for it.
     if (ImGui::BeginPopup("assign")) {
-        const std::vector<int> acts = actions_for(c, j, popup_kind_, popup_index_, popup_mask_);
+        const std::vector<int> acts = actions_for(c, j, popup_kind_, popup_index_, popup_mask_, from_home);
         ImGui::Text("%s", TXF("Actuellement : %s", action_list(acts).c_str()).c_str());
         ImGui::Separator();
         for (int a = 0; a < kNumActions; a++) {
+            if (from_home && cabinet_only(a)) continue;
             if ((popup_kind_ == InAxis) != is_axis_action(a)) continue;
             if (!ImGui::Selectable(action_name(Action(a)), std::find(acts.begin(), acts.end(), a) != acts.end())) continue;
             if (popup_kind_ == InButton) c.bind[a].joy = JoyInput::button(selected_, popup_index_);
@@ -400,7 +402,7 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
     // Inputs not on the diagram, as they are pressed.
     std::string extra;
     for (int b = drawn_buttons; b < nb; b++) {
-        const std::vector<int> acts = actions_for(c, j, InButton, b, 0);
+        const std::vector<int> acts = actions_for(c, j, InButton, b, 0, from_home);
         if (SDL_GetJoystickButton(j, b) || !acts.empty())
             extra += TXF("Bouton %d%s : %s%s\n", b + 1, SDL_GetJoystickButton(j, b) ? TXL(" (appuyé)") : "",
                          action_list(acts).c_str(), conflicting(c, acts) ? TXL(" (conflit)") : "");
@@ -412,6 +414,7 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
     // Conflicts anywhere: one input giving two functions.
     for (int a = 0; a < kNumActions; a++)
         for (int b = a + 1; b < kNumActions; b++) {
+            if (from_home && (cabinet_only(a) || cabinet_only(b))) continue;
             const JoyInput &x = c.bind[a].joy, &y = c.bind[b].joy;
             if (x.kind == JoyInput::None || x.kind != y.kind || x.index != y.index || !same_model(x.guid, y.guid)) continue;
             if (x.kind == JoyInput::Hat && x.mask != y.mask) continue;

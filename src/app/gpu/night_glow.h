@@ -8,7 +8,9 @@
 #include <SDL3/SDL_gpu.h>
 #include <algorithm>
 #include <cmath>
+#include "app/gpu/night_glow_mode.h"
 #include "app/gpu/night_glow_gen.h"
+#include "app/gpu/night_glow_relief_gen.h"
 
 namespace app {
 
@@ -64,7 +66,12 @@ public:
         };
         gather_ = pipeline("ps_glow_gather", k_ps_glow_gather_dxil, sizeof k_ps_glow_gather_dxil, false);
         emit_ = pipeline("ps_glow_emit", k_ps_glow_emit_dxil, sizeof k_ps_glow_emit_dxil, false);
-        flare_ = pipeline("ps_glow_flare", k_ps_glow_flare_dxil, sizeof k_ps_glow_flare_dxil, false);
+        if (night_glow_mode() != GlowMode::Reference) {
+            flare_ = pipeline("ps_glow_relief", k_ps_glow_relief_dxil, sizeof k_ps_glow_relief_dxil, false);
+            SDL_Log("Night glow relief: %s", flare_ ? "active" : "unavailable, using reference");
+        }
+        if (!flare_)
+            flare_ = pipeline("ps_glow_flare", k_ps_glow_flare_dxil, sizeof k_ps_glow_flare_dxil, false);
         add_ = pipeline("ps_glow_add", k_ps_glow_add_dxil, sizeof k_ps_glow_add_dxil, true);
         SDL_ReleaseGPUShader(device_, vs);
         SDL_GPUSamplerCreateInfo s{};

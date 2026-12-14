@@ -22,6 +22,7 @@
 
 #include <map>
 #include <mutex>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -55,6 +56,8 @@ public:
     // Draw the interface (between ImGui::NewFrame and ImGui::Render).
     Result draw(bool game_running, const Devices &devices, bool from_home = false);
 
+    void set_song_count(int count) { song_count_ = count; }
+    bool refresh_music() { return std::exchange(refresh_music_,false); }
     void set_hud_preview(SDL_GPUTexture *texture) { hud_preview_ = texture; }
     bool rom_ok() const { return rom_ok_; }
     const std::string &error() const { return error_; }
@@ -103,10 +106,10 @@ private:
     void page_game(bool game_running, bool from_home, float u);
     void page_display(float u);
     void page_enhancements(float u);
-    void page_controls(const Devices &devices, float u);
+    void page_controls(const Devices &devices, bool from_home, float u);
     void page_sound(float u);
     void page_night(float u);
-    void page_network(float u);
+    void page_network(bool from_home, float u);
     void draw_invitation_lobby(float scale);
     void heading(const char *title);
     void browse();
@@ -134,6 +137,14 @@ private:
     PartyRequest party_request_ = PartyRequest::None;
     char path_buf_[1024] = {};
 
+    struct FolderPicker {
+        std::mutex lock;
+        bool pending = false;
+        std::string result;
+    };
+    std::shared_ptr<FolderPicker> picker_ = std::make_shared<FolderPicker>();
+    int music_key_ = -1, song_count_ = -1;
+    bool key_conflict_ = false, refresh_music_ = false;
     std::mutex dialog_mutex_;
     std::string dialog_result_;
     bool dialog_pending_ = false;

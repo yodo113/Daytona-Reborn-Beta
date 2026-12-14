@@ -13,16 +13,34 @@ struct Board {
     std::vector<uint8_t> backup = std::vector<uint8_t>(256);
     unsigned reads = 0, config_accesses = 0;
     uint32_t race_mode = 0;
+    uint32_t task_slot = 0x50de00, handler = 0x226f88, flags = 0x80000045;
+    uint8_t next = 3;
+    std::vector<uint32_t> writes;
+    void write_byte(uint32_t address, uint8_t value) {
+        writes.push_back(address);
+        if (address == 0x501460) course = value;
+        if (address == 0x501464) transmission = value;
+        if (address == 0x5010a4) next = value;
+    }
+    void write_dword(uint32_t address, uint32_t value) {
+        writes.push_back(address);
+        if (address == 0x501a80) race_mode = value;
+        if (address == 0x50de00) flags = value;
+    }
     uint8_t mode = 0, step = 0, course = 0, transmission = 0;
     Io &io() { ++config_accesses; return settings; }
     auto &backup_ram() { return backup; }
     uint32_t read_dword(uint32_t address) {
         ++reads;
+        if (address == 0x501258) return task_slot;
+        if (address == 0x50de0c) return handler;
+        if (address == 0x50de00) return flags;
         return address == 0x501a80 ? race_mode : 0;
     }
     uint8_t read_byte(uint32_t address) {
         ++reads;
         if (address == 0x5010a0) return mode;
+        if (address == 0x5010a4) return next;
         if (address == 0x5010f8) return step;
         if (address == 0x501460) return course;
         if (address == 0x501464) return transmission;
@@ -63,6 +81,59 @@ int main() {
 
     CHECK(rejected.request({C::Beginner, T::Automatic, M(2)}, invalid, true) == R::InvalidMode);
     CHECK(invalid.reads == 0 && invalid.config_accesses == 0);
+
+    // Direct solo never synthesizes Start, steering or pedals, even if the
+    // physical player has the accelerator pressed while the board is booting.
+    constexpr auto direct = rt::SoloStartup::Direct;
+    for (auto course : {C::Beginner, C::Advanced, C::Expert})
+        for (auto transmission : {T::Manual, T::Automatic})
+            for (auto mode : {M::Normal, M::TimeAttack}) {
+                Board b;
+                rt::RaceSession run;
+                rt::StartRaceRequest req{course, transmission, mode};
+                CHECK(run.request(req, b, true, direct) == R::Accepted);
+                CHECK(run.request(req, b, false, direct) == R::AlreadyPending);
+                CHECK(run.request(req, b, false) == R::ConflictingRequest);
+                CHECK(b.settings.eeprom[0x10] == 0 && b.settings.eeprom[0x14] == 0);
+                rt::Inputs pedal{};
+                pedal.accel = 0xe0;
+                for (int state : {0, 2, 3}) {
+                    b.mode = state;
+                    CHECK(same(run.input(b, pedal), {}));
+                    CHECK(b.writes.empty());
+                    run.observe(b);
+                }
+                CHECK(same(run.input(b, pedal), {}));
+                CHECK(b.flags == 0x45);
+                CHECK(b.course == (course == C::Beginner ? 0 : course == C::Advanced ? 2 : 1));
+                CHECK(b.transmission == uint8_t(transmission) && b.race_mode == uint32_t(mode));
+                CHECK(b.writes.size() == 8 && b.writes.back() == 0x5010a4 && b.next == 19);
+                CHECK(b.mode == 3);
+                for (int state : {3, 19, 20, 21}) {
+                    b.mode = state;
+                    run.observe(b);
+                    CHECK(run.status() == S::Starting && same(run.input(b, pedal), {}));
+                }
+                b.mode = 22;
+                run.observe(b);
+                CHECK(run.status() == S::Racing && same(run.input(b, pedal), pedal));
+                CHECK(b.writes.size() == 8);
+            }
+    for (int fault = 0; fault < 4; ++fault) {
+        Board b;
+        rt::RaceSession run;
+        CHECK(run.request({}, b, true, direct) == R::Accepted);
+        b.mode = 3;
+        if (fault == 0) b.handler = 0;
+        if (fault == 1) b.task_slot = 0xffffffff;
+        if (fault == 2) b.flags = 1;
+        if (fault == 3) b.next = 12;
+        for (int i = 0; i < 1500; ++i) {
+            CHECK(same(run.input(b, {}), {}));
+            run.observe(b);
+        }
+        CHECK(b.writes.empty() && run.status() == S::TimedOut);
+    }
 
     for (uint32_t actual : {0u, 1u, 257u}) {
         Board attack_board;
@@ -163,7 +234,13 @@ int main() {
         CHECK(session.status() == S::Racing);
         CHECK(session.request({C(course)}, board, false) == R::RaceAlreadyActive);
         CHECK(!session.cancel());
-        board.mode = 3; session.observe(board);
+        for (int result : {23, 24, 25, 26, 30}) {
+            board.mode = result;
+            session.observe(board);
+            CHECK(session.status() == S::Racing);
+        }
+        board.mode = course == 0 ? 3 : course == 1 ? 18 : 0;
+        session.observe(board);
         CHECK(session.status() == S::Finished);
         CHECK(session.request({C(course)}, board, true) == R::RequiresFreshGame);
     }

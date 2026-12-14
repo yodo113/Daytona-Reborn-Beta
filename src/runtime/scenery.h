@@ -45,6 +45,7 @@ struct SceneryState {
     bool budget_changed = false;
     bool diagnostics = false;
     bool original_selection = false; // headless comparison control only
+    bool imported_course = false; // private solo layout in the Beginner slot
     std::optional<uint8_t> omit_cell; // Set only on the selected headless test tick.
     SceneryMeasurements measured;
 

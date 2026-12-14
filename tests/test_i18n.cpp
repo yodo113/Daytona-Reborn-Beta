@@ -2,6 +2,11 @@
 #include "app/i18n.h"
 
 #include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <unordered_map>
+#include <SDL3/SDL.h>
 
 #define CHECK(test) do { if (!(test)) { std::fprintf(stderr, "line %d: %s\n", __LINE__, #test); return 1; } } while (0)
 
@@ -35,7 +40,72 @@ int main() {
               shape_arabic("تم التحقق من الملفات وعددها 42."));
         set("fr");
     }
-    CHECK(languages().size() == 7);
+    // Test every installed language after switching in the same session.
+    // Check the file itself: English fallback can otherwise mask missing keys.
+    CHECK(languages().size() == 11);
+    const char *keys[] = {"Ma liste de lecture", "Lire", "Lecture / Pause", "Rétablir les touches",
+        "Liste vide - voir Son", "Morceaux disponibles : %d", "Lecteur en course", "Mode de lecture",
+        "Boucle complète", "Un morceau en boucle", "Aléatoire", "Lecteur visible en course",
+        "Cassette audio", "Cassette or", "Cassette argent", "Cassette aléatoire", "Masquer après 5 s",
+        "Autoradio vert", "Autoradio ambre", "Style du lecteur", "Précédent", "Suivant", "Muet"};
+    for (const auto &lang : languages()) {
+        const char *code = lang.code;
+        CHECK(available(code));
+        set(code);
+        CHECK(current() == code);
+        if (current() == "fr") continue;
+        std::ifstream file(std::string(SDL_GetBasePath()) + "lang/" + code + ".po", std::ios::binary);
+        CHECK(file.good());
+        const std::string text((std::istreambuf_iterator<char>(file)), {});
+        std::unordered_map<std::string, std::string> dict;
+        for (const auto &[key, value] : parse_po(text)) {
+            if (key.empty()) continue;
+            CHECK(dict.emplace(key, value).second);
+            if (current() == "it" || current() == "ru" || current() == "ko" || current() == "de") CHECK(!value.empty());
+        }
+        if (current() == "de") {
+            std::ifstream pot(std::string(SDL_GetBasePath()) + "lang/messages.pot", std::ios::binary);
+            CHECK(pot.good());
+            const std::string source((std::istreambuf_iterator<char>(pot)), {});
+            const auto entries = parse_po(source);
+            CHECK(!entries.empty());
+            for (const auto &entry : entries) {
+                if (entry.first.empty()) continue;
+                CHECK(dict.count(entry.first));
+                if (logical(entry.first.c_str()) != dict.at(entry.first)) {
+                    std::fprintf(stderr, "German translation or format mismatch: %s\n", entry.first.c_str());
+                    return 1;
+                }
+            }
+        }
+        for (const auto *key : keys) {
+            CHECK(!dict[key].empty());
+            CHECK(logical(key) == dict[key]);
+            CHECK(tr(key) == (current() == "ar" ? shape_arabic(dict[key]) : dict[key]));
+        }
+        CHECK(format("Morceaux disponibles : %d", 123).find("123") != std::string::npos);
+        CHECK(std::string(tr("Ma liste de lecture##player")) == std::string(tr("Ma liste de lecture")) + "##player");
+    }
+    set("it");
+    CHECK(std::strcmp(tr("Ma liste de lecture"), "La mia playlist") == 0);
+    set("ru");
+    CHECK(std::string(tr("Cassette or")).find("кассет") != std::string::npos);
+    set("ko");
+    CHECK(std::strcmp(tr("Ma liste de lecture"), "내 재생 목록") == 0);
+    CHECK(std::strcmp(tr("Cassette or"), "금색 카세트") == 0);
+    CHECK(std::strcmp(tr("Cassette aléatoire"), "무작위 카세트") == 0);
+    CHECK(format("Morceaux disponibles : %d", 42) == "재생 가능한 곡: 42곡");
+    set("de");
+    CHECK(current() == "de");
+    CHECK(std::strcmp(tr("Endurance"), "Langstrecke") == 0);
+    CHECK(std::strcmp(tr("Ma liste de lecture"), "Meine Playlist") == 0);
+    CHECK(std::strcmp(tr("Cassette aléatoire"), "Zufällige Kassette") == 0);
+    CHECK(format("Morceaux disponibles : %d", 42) == "Verfügbare Titel: 42");
+    CHECK(format("Course choisie par l'hôte : %s, %d tours", "Beginner", 80)
+          == "Auswahl des Hosts: Beginner, 80 Runden");
+    CHECK(std::string(tr("Réglages##menu")) == "Optionen##menu");
+    set("fr");
+    CHECK(std::strcmp(tr("Cassette or"), "Cassette or") == 0);
     std::puts("i18n ok");
     return 0;
 }

@@ -72,13 +72,15 @@ public:
     // board at the start of this frame's vblank.
     void run_frame(const Inputs &inputs);
     // Native PC intent; accepted only on Revision A before its first tick.
-    RaceStartResult request_race(StartRaceRequest request);
+    RaceStartResult request_race(StartRaceRequest request, SoloStartup path = SoloStartup::Compatibility);
     RaceStatus race_status() const { return race_.status(); }
     bool cancel_race_start() { return race_.cancel(); }
     // Vita may overlap the independent sound board with GPU submission.
     // Finish/complete sound before another frame, reading sound/profiling,
     // or destroying this GameLoop. Only execute runs on the worker.
     void run_frame_deferred_sound(const Inputs &inputs);
+    void set_imported_course(bool on) { board_->scenery()->imported_course = on; }
+    bool imported_course() const { return board_->scenery()->imported_course; }
     // Read-only UART bytes on the owning thread, before the sound board
     // renders the frame. The view expires when deferred sound completes.
     const std::vector<uint8_t> &deferred_sound_bytes() const { return pending_sound_bytes_; }

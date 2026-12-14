@@ -137,6 +137,36 @@ void hook_mobile_slot_reset(Cpu &c) {
 // not visible polygons; a later list is rejected after prior lists exceed it.
 constexpr uint32_t kBudgetAddr = 0x5010f4, kGameBudget = 5000;
 
+// An imported layout can store a whole cliff or long strip of tarmac in a
+// single cell. Turning the camera must not evict its centre. These grids
+// are sparse, so spend the 63 entries on non-empty cells in all directions.
+static int imported_cells(Cpu &c, int cx, int cy, uint8_t (&list)[63], bool custom) {
+    const uint32_t grid = c.bus->read_dword(0x501420);
+    if (grid < 0x02000000 || grid > 0x04000000 - 256 * 4 || (grid & 3)) return 0;
+    struct Cell { int distance; uint8_t id; };
+    Cell occupied[256];
+    int count = 0;
+    for (unsigned i = 0; i < 256; ++i) {
+        const uint32_t ptr = c.bus->read_dword(grid + 4 * i);
+        if (!ptr) continue;
+        if (ptr < 0x02000000 || ptr > 0x03fffffc || (ptr & 3)) return 0;
+        if (!c.bus->read_dword(ptr)) continue;
+        const int dx = int(i & 15) - cx, dy = int(i >> 4) - cy;
+        occupied[count++] = {dx * dx + dy * dy, uint8_t(i)};
+    }
+    const int n = std::min(count, 63);
+    if (count > n || custom) {
+        std::partial_sort(occupied, occupied + n, occupied + count, [](Cell a, Cell b) {
+            return a.distance != b.distance ? a.distance < b.distance : a.id < b.id;
+        });
+    }
+    for (int i = 0; i < n; ++i) list[i] = occupied[i].id;
+    // Keep coplanar edge copies in a constant order across cell boundaries.
+    // With a user-defined cap the nearer cells need priority instead.
+    if (!custom && count > n) std::sort(list, list + n);
+    return n;
+}
+
 void hook_draw_list(Cpu &c) {
     const int level = std::clamp(Enhance::draw_distance, Enhance::kDrawMin, Enhance::kDrawMax);
     auto *state = c.bus->scenery();
@@ -177,7 +207,11 @@ void hook_draw_list(Cpu &c) {
     const int cx = int(car & 15), cy = int(car >> 4);
     uint8_t list[63];
     int n = 0;
-    if (level <= 0) {
+    if (level == 2 && state && state->imported_course && !state->original_selection)
+        n = imported_cells(c, cx, cy, list, state->custom_budget != 0);
+    if (n) {
+        if (!state->custom_budget && budget < 30000) c.bus->write_dword(kBudgetAddr, 30000);
+    } else if (level <= 0) {
         // Less: the game's own list, cut to the car's cell (-2) or one cell around it (-1).
         const int keep = level == -2 ? 0 : level == -1 ? 1 : 2;
         const int count = std::min<int>(c.bus->read_byte(0x5016c0), 63);

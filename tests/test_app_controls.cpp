@@ -175,6 +175,30 @@ app::JoyInput pump_capture(app::Devices &devices) {
 
 bool view1(const rt::Inputs &in) { return !(in.in0 & 0x20); } // active low
 
+void check_pc_controls() {
+    app::Controls controls;
+    controls.set_defaults();
+    controls.bind[app::Coin].key = SDL_SCANCODE_F9;
+    controls.bind[app::Test].key = SDL_SCANCODE_F10;
+    controls.bind[app::Service].key = SDL_SCANCODE_F11;
+    controls.bind[app::View1].key = SDL_SCANCODE_F12;
+    controls.set_defaults(true);
+    check(controls.bind[app::Coin].key == SDL_SCANCODE_F9 &&
+          controls.bind[app::Test].key == SDL_SCANCODE_F10 &&
+          controls.bind[app::Service].key == SDL_SCANCODE_F11 &&
+          controls.bind[app::View1].key == SDL_SCANCODE_A, "PC reset preserves hidden bindings");
+    for (int a = 0; a < app::kNumActions; ++a) {
+        check(app::cabinet_only(a) == (a == app::Coin || a == app::Test || a == app::Service),
+              "only maintenance and credit inputs are hidden");
+    }
+    for (int pattern = 0; pattern < 256; ++pattern) {
+        rt::Inputs input;
+        input.in0 = input.in1 = uint8_t(pattern);
+        app::filter_pc_controls(input);
+        check(input.in0 == (pattern | 0x0d) && input.in1 == pattern, "PC keeps Start, views and gears");
+    }
+}
+
 void check_button_chain() {
     app::Devices devices;
     pump(devices);
@@ -568,6 +592,7 @@ int main() {
     devices.close_all();
     SDL_DetachVirtualJoystick(wheel_id);
     check_pad_steering();
+    check_pc_controls();
     check_button_chain();
     check_wheel_screen_parts();
     SDL_Quit();

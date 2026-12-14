@@ -9,7 +9,34 @@ This follows the design document's **Audio, inputs, force feedback, link play**
 boundary: board input protocols remain native runtime code. The new request
 service changes ownership, not the original race rules or simulation clock.
 
-## Lifecycle
+## Experimental direct solo start on Revision A
+
+Use `daytona.exe --direct-solo` to select the private experiment. The home
+Play action and `--start-solo` share the same request path. The default
+compatibility start, local seats and online sessions stay separate.
+
+After the native boot, the direct path waits for two consecutive attract
+ticks. It checks the next mode and the expected demo task slot, handler
+and active bit before making any changes. It deactivates only that task,
+marks session start and supplies the circuit, transmission and race mode
+to the running board. The reference handoff clock was 611 on all twelve
+normal-length solo combinations. Restoring this phase before the original
+grid setup matters for opponent motion and the rolling-start banner.
+The guest performs modes 19 through 21 and must confirm the requested
+settings in 22. Inputs stay neutral until confirmation. No coin settings
+are required for this path and the original program image is unchanged.
+These volatile addresses apply only to the supported Revision A build.
+
+The Windows experiment compared the first 811 race ticks on three courses
+with both transmissions and both modes. Player coordinates, speed, sampled
+race counters and sound-board command sequences matched. In a separate
+Beginner automatic timeout, the 40 vehicle slots had identical coordinates
+and speed for 6,483 ticks. A 1280 by 720 Windows capture at GO had small
+color differences on the player car. This evidence covers the tested solo
+starts and timeout. Multiplayer, full finishes and perceived audio quality
+require separate tests.
+
+## Compatibility lifecycle
 
 - Load the validated Revision A images and saved settings into a fresh GameLoop.
 - Submit the request before the first simulation tick. The guest is still
@@ -26,12 +53,12 @@ service changes ownership, not the original race rules or simulation clock.
 - Cancellation abandons startup at a frame boundary. It releases future
   startup inputs; it does not roll back or reset the already-running guest.
   Retrying requires a new GameLoop. Cancellation cannot stop an active race.
-- Returning to attract after a confirmed race reports `Finished`.
+- Returning to a front-end mode after the results reports `Finished`.
 
 The compatibility launcher remains available. No instruction is patched and
 no live gameplay RAM is written to jump past selection or the boot sequence.
 
-## What this establishes and what remains
+## Compatibility guarantees
 
 This is a functional PC intent interface over a minimal compatibility adapter.
 The EEPROM settings and guest selection state machine still exist internally.

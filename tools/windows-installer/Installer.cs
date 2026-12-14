@@ -19,9 +19,14 @@ internal static class Installer
     private const string CompleteMarker = "install-complete.txt";
     private const string ResultFile = "setup-result.txt";
     // setup.ps1 exit codes.
-    private const int CodeNoWinget = 10, CodeDownload = 11, CodeRestart = 12;
+    private const int CodeNoWinget = 10, CodeDownload = 11, CodeRestart = 12, CodeDisc = 13;
+    private const string DiscChoice = "dreamcast-source.txt";
     private static readonly bool French = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr";
     private static string T(string fr, string en) { return French ? fr : en; }
+    private static string T(string fr, string en, string de)
+    {
+        return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de" ? de : T(fr, en);
+    }
 
     [STAThread]
     private static int Main()
@@ -48,7 +53,17 @@ internal static class Installer
                 string rom = PickRom();
 #endif
                 if (rom == null) return 0;
+                string disc;
+                if (!PickDisc(out disc)) return 0;
                 run = Prepare(root, rom);
+                SaveDiscChoice(run, disc);
+            }
+            else if (!File.Exists(Path.Combine(run, "roms", DiscChoice)) &&
+                     !File.Exists(Path.Combine(run, "roms", "arcade-only.txt")))
+            {
+                string disc;
+                if (!PickDisc(out disc)) return 0;
+                SaveDiscChoice(run, disc);
             }
             return Build(run) ? 0 : 1;
         }
@@ -73,7 +88,43 @@ internal static class Installer
         }
     }
 
-    private static readonly string[] UpgradeVersions = { "0.16.4", "0.16.3", "0.16.2", "0.16.1", "0.16", "0.15" };
+    private static bool PickDisc(out string disc)
+    {
+        disc = null;
+        var answer = MessageBox.Show(T(
+            "Ajouter les 5 circuits Dreamcast pour jouer en solo de jour ?\n\nOui  ·  8 circuits. Choisissez votre disque Dreamcast USA (.7z ou .cue avec sa piste 3). Les outils de conversion seront téléchargés. Gardez le disque accessible pendant l’installation.\n\nNon  ·  3 circuits d’origine. Aucun disque Dreamcast nécessaire.\n\nAnnuler  ·  Quitter l’installation.",
+            "Add the 5 Dreamcast tracks for single-player daytime races?\n\nYes  ·  8 tracks. Select your US Dreamcast disc (.7z or .cue with Track 3). Setup will download the conversion tools. Keep your disc available during setup.\n\nNo  ·  3 original tracks. No Dreamcast disc required.\n\nCancel  ·  Exit setup.",
+            "Die 5 Dreamcast-Strecken für Einzelrennen bei Tag hinzufügen?\n\nJa  ·  8 Strecken. Wähle dein US-Dreamcast-Abbild (.7z oder .cue mit Spur 3). Die Konvertierungsprogramme werden heruntergeladen. Das Abbild muss bis zum Ende der Installation verfügbar bleiben.\n\nNein  ·  3 Originalstrecken. Kein Dreamcast-Abbild erforderlich.\n\nAbbrechen  ·  Installation beenden."),
+            Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+        if (answer != DialogResult.Yes) return answer == DialogResult.No;
+        using (var picker = new OpenFileDialog())
+        {
+            picker.Title = T("Disque Dreamcast USA · MK-51037", "US Dreamcast disc · MK-51037", "US-Dreamcast-Abbild · MK-51037");
+            picker.Filter = "Daytona USA · Dreamcast USA (*.7z, *.cue)|*.7z;*.cue";
+            if (picker.ShowDialog() != DialogResult.OK) return false;
+            disc = picker.FileName;
+            return true;
+        }
+    }
+
+    private static void SaveDiscChoice(string run, string disc)
+    {
+        string dir = Path.Combine(run, "roms");
+        string choice = Path.Combine(dir, DiscChoice);
+        string arcade = Path.Combine(dir, "arcade-only.txt");
+        if (disc == null)
+        {
+            File.Delete(choice);
+            File.WriteAllText(arcade, "3");
+            return;
+        }
+        if (!File.Exists(disc) || !new[] { ".7z", ".cue" }.Contains(Path.GetExtension(disc), StringComparer.OrdinalIgnoreCase))
+            throw new InvalidDataException(T("Disque Dreamcast introuvable ou incompatible.", "Missing or unsupported Dreamcast disc."));
+        File.Delete(arcade);
+        File.WriteAllText(choice, Path.GetFullPath(disc));
+    }
+
+    private static readonly string[] UpgradeVersions = { "0.16.5", "0.16.4", "0.16.3", "0.16.2", "0.16.1", "0.16", "0.15" };
 
     private static string InstalledRom(string folder)
     {
@@ -104,15 +155,15 @@ internal static class Installer
         {
             using (var picker = new FolderBrowserDialog())
             {
-                picker.Description = T("Choisissez le dossier de votre installation 0.15, 0.16, 0.16.1, 0.16.2, 0.16.3 ou 0.16.4 contenant setup.ps1 et roms.",
-                                       "Select your 0.15, 0.16, 0.16.1, 0.16.2, 0.16.3 or 0.16.4 installation folder containing setup.ps1 and roms.");
+                picker.Description = T("Choisissez le dossier de votre installation 0.15 à 0.16.5 contenant setup.ps1 et roms.",
+                                       "Select your installation folder (0.15 through 0.16.5) containing setup.ps1 and roms.");
                 picker.ShowNewFolderButton = false;
                 if (Directory.Exists(oldRoot)) picker.SelectedPath = oldRoot;
                 if (picker.ShowDialog() != DialogResult.OK) return null;
                 rom = InstalledRom(picker.SelectedPath);
             }
             if (rom == null && MessageBox.Show(T("Installation précédente complète introuvable. Choisir un autre dossier ?",
-                                                  "A complete 0.15, 0.16, 0.16.1, 0.16.2, 0.16.3 or 0.16.4 installation was not found. Choose another folder?"),
+                                                  "A complete installation (0.15 through 0.16.5) was not found. Choose another folder?"),
                     Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return null;
         }
         string question = T("Mettre à jour cette installation vers la ", "Update this installation to ") + Version +
@@ -188,6 +239,17 @@ internal static class Installer
                 return true;
             }
             string log = Path.Combine(run, "setup.log");
+            if (code == CodeDisc)
+            {
+                MessageBox.Show(T("L’import Dreamcast a échoué. Vérifiez le disque USA et la connexion. Vous pouvez choisir un autre fichier ou garder les 3 circuits d’origine.",
+                                  "Dreamcast import failed. Check your US disc and connection. You can select another file or keep the 3 original tracks.",
+                                  "Dreamcast-Import fehlgeschlagen. Prüfe das US-Abbild und die Verbindung. Du kannst eine andere Datei oder die 3 Originalstrecken wählen.")
+                                + "\n\n" + log, Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                string disc;
+                if (!PickDisc(out disc)) return Stopped(run);
+                SaveDiscChoice(run, disc);
+                continue;
+            }
             if (code == CodeNoWinget)
             {
                 var answer = MessageBox.Show(

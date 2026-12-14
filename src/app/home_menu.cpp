@@ -9,6 +9,18 @@
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_process.h>
+#include "app/config.h"
+#include "app/music_display.h"
+#include "app/music_labels.h"
+#include <filesystem>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <shellapi.h>
 #endif
 
 #include <cstdlib>
@@ -20,19 +32,123 @@
 
 namespace app {
 
-using Course = rt::RaceCourse;
+
+#ifdef _WIN32
+static bool open_music_folder(const std::string &path, bool is_default) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const auto dir = fs::absolute(fs::path(std::u8string(path.begin(), path.end())), ec);
+    if (ec) return false;
+    if (is_default) fs::create_directories(dir, ec);
+    if (ec || !fs::is_directory(dir, ec)) return false;
+    return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+}
+
+// A printed legend for the in-race keys, plus the deck's single mode switch.
+// All positions are in the same 363-unit panel as the music selector.
+static bool music_strip(Config &cfg, ImFont *font, ImVec2 origin, float s) {
+    using P = MusicPanel;
+    auto &panel = cfg.player;
+    const music_display::Face f{ImGui::GetWindowDrawList(),origin,s};
+    const auto color = [](ImVec4 c) { return ImGui::GetColorU32(c); };
+    const ImU32 mint=color({.52f,.98f,.81f,1}), white=color({.94f,.98f,1,1});
+    const ImU32 dim=color({.55f,.69f,.74f,1}), ink=color({.03f,.11f,.14f,1});
+    const ImU32 icon=panel.enabled ? mint : dim;
+    f.fill(0,0,363,49,color({.04f,.11f,.16f,.96f}),5);
+    ImGui::SetCursorScreenPos(f.p(127,0));
+    ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.09f,.21f,.28f,1));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(.14f,.34f,.40f,1));
+    const bool cycle=ImGui::Button("##playlist-mode",{108*s,49*s});
+    ImGui::PopStyleColor(2);
+    if (cycle) panel.mode=next_mode(panel.mode);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+        ImGui::SetTooltip("%s",TX("Répéter la liste / Répéter le titre / Aléatoire"));
+
+    for (float dir : {-1.f,1.f}) {
+        const float x=63+dir*42;
+        for (float offset : {-10.f,0.f}) {
+            const float a=x+dir*offset;
+            f.d->AddTriangleFilled(f.p(a,6),f.p(a+dir*9,14),f.p(a,22),icon);
+        }
+        f.fill(x+dir*11-1,6,2.5f,16,icon);
+    }
+    f.d->AddTriangleFilled(f.p(51,6),f.p(62,14),f.p(51,22),icon);
+    f.fill(65,6,3.5f,16,icon);
+    f.fill(71,6,3.5f,16,icon);
+    const float centers[P::Count]={21,63,105,256,298,181,340};
+    for (int slot : {P::Quieter,P::Louder,P::Mute}) {
+        const float x=centers[slot];
+        f.fill(x-12,10,6,8,icon);
+        f.d->AddQuadFilled(f.p(x-7,10),f.p(x,5),f.p(x,23),f.p(x-7,18),icon);
+        if (slot==P::Mute) {
+            for (float dy : {-4.f,4.f})
+                f.d->AddLine(f.p(x+4,14-dy),f.p(x+12,14+dy),icon,2.4f*s);
+        } else {
+            f.fill(x+3,13,11,2.5f,icon);
+            if (slot==P::Louder) f.fill(x+7,9,2.5f,11,icon);
+        }
+    }
+    float cx=148;
+    for (auto mode : {MusicMode::All,MusicMode::One,MusicMode::Shuffle}) {
+        const bool active=panel.mode==mode;
+        if (active) f.fill(cx-15,2,30,24,mint,4);
+        f.play_mode(cx-12,4,24,active ? ink : dim,mode);
+        cx+=33;
+    }
+    ImGui::PushFont(font,17*s);
+    for (int i=0; i<P::Count; ++i) {
+        const auto key=panel.keys[i];
+        const bool conflict=panel.conflict(i,key,cfg.controls);
+        const auto full=music_key_label(key);
+        const char *name=full.c_str();
+        switch (key) {
+        case SDL_SCANCODE_PAGEUP: name="PgUp"; break;
+        case SDL_SCANCODE_PAGEDOWN: name="PgDn"; break;
+        case SDL_SCANCODE_LSHIFT: name=TX("Maj G"); break;
+        case SDL_SCANCODE_RSHIFT: name=TX("Maj D"); break;
+        case SDL_SCANCODE_MEDIA_PREVIOUS_TRACK: name=TX("Préc."); break;
+        case SDL_SCANCODE_MEDIA_NEXT_TRACK: name=TX("Suiv."); break;
+        case SDL_SCANCODE_MEDIA_PLAY_PAUSE: name=TX("Lire"); break;
+        case SDL_SCANCODE_VOLUMEDOWN: name=TX("Vol -"); break;
+        case SDL_SCANCODE_VOLUMEUP: name=TX("Vol +"); break;
+        case SDL_SCANCODE_MUTE: name=TX("Muet"); break;
+        default: break;
+        }
+        if (conflict && key!=SDL_SCANCODE_UNKNOWN) name="!";
+        const float limit=(i==P::CycleMode ? 100.f : 39.f)*s;
+        const float width=ImGui::CalcTextSize(name).x;
+        const bool long_key=width>1.35f*limit;
+        const float fit=std::min(1.f,limit/std::max(width,1.f));
+        const auto pos=f.p(centers[i],36.5f);
+        const ImU32 text=conflict ? color({1,.76f,.43f,1}) : white;
+        const float size=ImGui::GetFontSize()*fit;
+        if (long_key) {
+            const auto r=ImGui::CalcTextSize("...");
+            f.d->AddText({pos.x-r.x/2,pos.y-r.y/2},text,"...");
+        } else f.d->AddText(font,size,{pos.x-width*fit/2,pos.y-size/2},text,name);
+        if ((long_key || conflict || name!=full.c_str()) && ImGui::IsMouseHoveringRect(
+                {pos.x-limit/2,pos.y-10*s},{pos.x+limit/2,pos.y+10*s}))
+            ImGui::SetTooltip("%s",conflict ? (TX("Vérifie la touche dans Réglages > Son")) : full.c_str());
+    }
+    ImGui::PopFont();
+    return cycle;
+}
+#endif
 
 void HomeMenu::init() {
     auto *atlas = ImGui::GetIO().Fonts;
     auto *fallback = atlas->AddFontDefaultVector();
-    i18n::add_fonts(); // Chinese, Japanese, Arabic glyphs merged into it (the launcher's font)
+    i18n::add_fonts(); // CJK, Arabic and Cyrillic glyphs merged into it (the launcher's font)
     display_ = body_ = fallback;
 #ifdef _WIN32
     if (const char *windows = std::getenv("WINDIR")) { // the CRT ignores case: Explorer passes "windir"
         const std::string folder = std::string(windows) + "/Fonts/";
         const std::string headline = folder + "bahnschrift.ttf", body = folder + "segoeuib.ttf";
         if (std::ifstream(headline, std::ios::binary))
-            if (auto *font = atlas->AddFontFromFileTTF(headline.c_str())) display_ = font;
+            if (auto *font = atlas->AddFontFromFileTTF(headline.c_str())) {
+                display_ = font;
+                i18n::add_fonts(); // translated headings also use the display font
+            }
         if (std::ifstream(body, std::ios::binary))
             if (auto *font = atlas->AddFontFromFileTTF(body.c_str())) {
                 body_ = font;
@@ -42,7 +158,7 @@ void HomeMenu::init() {
 #endif
 }
 
-HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const char *message, float opacity, const std::function<bool()> &preview, int local_seat, int &original_track, int local_players) {
+HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const char *message, float opacity, const std::function<bool()> &preview, int local_seat, int &original_track, int local_players, Config *config) {
     const auto *view = ImGui::GetMainViewport();
     const float w = view->Size.x, h = view->Size.y;
 #ifdef _WIN32
@@ -53,6 +169,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
     constexpr float layout_height = 900.f;
     (void)night;
     (void)original_track;
+    (void)config;
 #endif
     const float scale = std::max(0.13f, std::min(h / layout_height, w / 980.f));
     const float left = std::max(w * 0.052f, 31.f * scale);
@@ -94,23 +211,27 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
     text(display_, 94, left-4*scale, top+24*scale, cream, "DAYTONA");
     text(body_, 26, left, top+123*scale, mint, "A R C A D E   N A T I V E");
     text(body_, 18, left, top+184*scale, cream, local_seat ? (local_seat == 1 ? TX("Joueur 1") : local_seat == 2 ? TX("Joueur 2") : TX("Joueur 3")) : loading ? (loading_line_.empty() ? TX("Préparation de la course...") : loading_line_.c_str()) : players_ > 1 ? TX("Multijoueur local") : TX("Course solo"));
-    const char *tracks[] = {"Three Seven Speedway", "Dinosaur Canyon", "Seaside Street Galaxy"};
-    const unsigned course = unsigned(course_);
-    const unsigned shown = players_ > 1 ? 0 : course;
-    text(display_, 24, left, top+211*scale, ice, tracks[shown]);
-    // The race length (the cabinet's GAME MODE): laps per course, from the
-    // guest's table (Beginner, Advanced, Expert).
-    static constexpr int laps[3][3] = {{8, 4, 2}, {20, 10, 5}, {80, 40, 20}};
+    const unsigned shown = layout();
+    const auto &track = courses::all[shown];
+    text(display_, 24, left, top+211*scale, ice, track.title);
     const int length = std::clamp(game_length_, 0, 2);
-    const char *formulas[] = {TX("Normale"), "Grand Prix", "Endurance"};
-    const std::string race_length = TXF("%s · %d tours", formulas[length], laps[length][shown]);
+    const char *formulas[] = {TX("Normale"), "Grand Prix", TX("Endurance")};
+    const std::string race_length = TXF("%s · %d tours", formulas[length], track.laps[length]);
 
     const Screen screen = loading ? Screen::Loading : has_race ? Screen::Paused : Screen::Ready;
     const bool focus_primary = screen != screen_;
+    // Direct launches and mouse selections leave keyboard navigation hidden.
+    // ImGui requires a visible nav cursor to activate Resume with Enter or A.
+    if (focus_primary && screen == Screen::Paused) ImGui::SetNavCursorVisible(true);
     screen_ = screen;
     Action action = Stay;
     const float row = top + (400.f + extra_row) * scale;
-    if (loading) {
+    if (loading && local_seat && !loading_line_.empty()) {
+        text(body_, 18, left, row-36*scale, cream, loading_line_.c_str());
+        if (focus_primary) ImGui::SetKeyboardFocusHere();
+        if (button(TX("Quitter"),left,row,panel_width,46*scale,true)) action = Quit;
+        ImGui::SetItemDefaultFocus();
+    } else if (loading) {
         const float phase = float(ImGui::GetTime() * 0.72 - int(ImGui::GetTime() * 0.72));
         draw->AddRectFilled(px(left,row), px(left+panel_width,row+4*scale), color({0.19f,0.32f,0.34f,1}));
         const float progress = phase * (panel_width - 68 * scale);
@@ -145,7 +266,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         // active choice in large type, a press changes it (the arrows say so).
         auto toggle = [&](const char *id, const char *label, const char *state, float x, float y, float width) {
             at(x, y);
-            const float height = 84 * scale;
+            const float height = 68 * scale;
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.08f,0.17f,0.24f,0.86f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.14f,0.34f,0.40f,0.95f));
             ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.34f,0.70f,0.64f,1));
@@ -153,13 +274,13 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
             const bool clicked = ImGui::Button(id, {width, height});
             ImGui::PopStyleColor(4);
             const ImVec2 a = px(x, y);
-            text(body_, 14, x + 14*scale, y + 10*scale, subdued, label);
+            text(body_, 14, x + 14*scale, y + 7*scale, subdued, label);
             // the state in large type, smaller only if it would reach the arrows
             ImGui::PushFont(display_, 27 * scale);
             const float state_width = ImGui::CalcTextSize(state).x;
             ImGui::PopFont();
             const float fit = std::min(1.f, (width - 74*scale) / std::max(1.f, state_width));
-            text(display_, 27 * fit, x + 14*scale, y + (34 + 27 * (1 - fit) * 0.5f)*scale, cream, state);
+            text(display_, 27 * fit, x + 14*scale, y + (29 + 27 * (1 - fit) * 0.5f)*scale, cream, state);
             // two arrows, one each way: the switch
             const float cx = a.x + width - 26*scale, cy = a.y + height*0.5f, r = 9*scale;
             draw->AddLine({cx - r, cy - 5*scale}, {cx + r, cy - 5*scale}, mint, 2.5f*scale);
@@ -178,25 +299,61 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
                    manual ? TX("Manuelle") : TX("Automatique"), left, top+322*scale, half))
             transmission_ = manual ? rt::RaceTransmission::Automatic : rt::RaceTransmission::Manual;
 #ifdef _WIN32
-        if (toggle("##daynight", TX("Ambiance de la course"), (players_ == 1 && night) ? TX("Nuit") : TX("Jour"), left+189*scale, top+322*scale, half))
+        ImGui::BeginDisabled(courses::extra(shown));
+        if (toggle("##daynight", TX("Ambiance de la course"), (players_ == 1 && night && !courses::extra(shown)) ? TX("Nuit") : TX("Jour"), left+189*scale, top+322*scale, half))
             action = night ? Day : Night;
-        text(body_,15,left,top+420*scale,subdued,TX("Musique de course"));
-        at(left,top+440*scale);
+        ImGui::EndDisabled();
+        text(body_,15,left,top+396*scale,subdued,TX("Musique de course"));
+        at(left,top+415*scale);
         ImGui::PushFont(body_,17*scale);
-        ImGui::SetNextItemWidth(panel_width);
+        ImGui::SetNextItemWidth(config ? 319*scale : panel_width);
         const char *automatic = TX("Musique du circuit");
-        if (ImGui::BeginCombo("##race-music", original_track ? original_tracks[original_track-1].title : automatic)) {
-            if (ImGui::Selectable(automatic,original_track==0)) { original_track=0; action=MusicChanged; }
+        bool *playlist = config ? &config->player.enabled : nullptr;
+        const bool folder = playlist && *playlist;
+        const char *custom = TX("Ma liste de lecture");
+        const char *empty = TX("Liste vide - voir Son");
+        const char *selected = original_track ? original_tracks[original_track-1].title : automatic;
+        if (folder) selected = song_count_ == 0 ? empty : custom;
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(5*scale,4*scale));
+        if (ImGui::BeginCombo("##race-music", selected)) {
+            if (ImGui::Selectable(automatic,!folder && original_track==0)) {
+                if (playlist) *playlist=false;
+                original_track=0;
+                action=MusicChanged;
+            }
+            if (playlist && ImGui::Selectable(custom,folder)) {
+                *playlist=true;
+                action=MusicChanged;
+            }
+            if (playlist) ImGui::SetItemTooltip("%s",TX("Choisir le dossier dans Réglages > Son"));
             ImGui::SeparatorText(TX("Créations Retro Upgrade Atelier"));
             for (unsigned i=0;i<original_tracks.size();++i) {
-                if (ImGui::Selectable(original_tracks[i].title,original_track==int(i)+1)) {
+                if (ImGui::Selectable(original_tracks[i].title,!folder && original_track==int(i)+1)) {
+                    if (playlist) *playlist=false;
                     original_track=int(i)+1;
                     action=MusicChanged;
                 }
             }
             ImGui::EndCombo();
         }
+        ImGui::PopStyleVar();
         ImGui::PopFont();
+        if (config) {
+            const bool open = button("##music-folder",left+325*scale,top+415*scale,38*scale,25*scale,false);
+            const music_display::Face folder_icon{draw,px(left+325*scale,top+415*scale),scale};
+            folder_icon.fill(8,5,9,5,mint,1.5f);
+            folder_icon.fill(8,7,22,13,mint,1.5f);
+            folder_icon.fill(10,9,18,2,color({.08f,.22f,.26f,1}));
+            if (open || ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip)) {
+                const auto &directory = config->player.folder(config->music_directory);
+                const auto path = FolderPlayer::folder_path(directory);
+                if (!open) ImGui::SetTooltip("%s\n%s",TX("Ouvrir le dossier"),path.c_str());
+                else if (!open_music_folder(path,directory.empty()))
+                    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Daytona Reborn",
+                        TX("Dossier inaccessible. Choisis un dossier dans Réglages > Son."),nullptr);
+            }
+            if (music_strip(*config,body_,px(left,top+445*scale),scale)) action=MusicChanged;
+        }
 #endif
         ImGui::EndDisabled();
         if (focus_primary) ImGui::SetKeyboardFocusHere();
@@ -204,9 +361,30 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
             action = has_race ? Resume : players_ > 1 ? DualScreen : Play;
         ImGui::SetItemDefaultFocus();
         ImGui::BeginDisabled(players_ > 1);
-        if (button("01",left,row+76*scale,111*scale,42*scale,(players_ > 1 || course==0))) course_ = Course::Beginner;
-        if (button("02",left+126*scale,row+76*scale,111*scale,42*scale,players_ == 1 && course==1)) course_ = Course::Advanced;
-        if (button("03",left+252*scale,row+76*scale,111*scale,42*scale,players_ == 1 && course==2)) course_ = Course::Expert;
+        if (courses::count > 3 && players_ == 1) {
+            at(left,row+76*scale);
+            ImGui::PushFont(body_,18*scale);
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(12*scale,12*scale));
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8*scale,10*scale));
+            ImGui::SetNextItemWidth(panel_width);
+            const auto label = [](unsigned i) {
+                return "0" + std::to_string(i + 1) + "   " + courses::all[i].title;
+            };
+            if (ImGui::BeginCombo("##solo-course", label(shown).c_str(), ImGuiComboFlags_HeightLargest)) {
+                for (unsigned i = 0; i < courses::count; ++i) {
+                    if (i == 3) ImGui::SeparatorText("Dreamcast");
+                    if (ImGui::Selectable(label(i).c_str(), shown == i)) selected_ = i;
+                    if (shown == i) ImGui::SetItemDefaultFocus();
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::PopStyleVar(2);
+            ImGui::PopFont();
+        } else {
+            if (button("01",left,row+76*scale,111*scale,42*scale,shown==0)) selected_ = 0;
+            if (button("02",left+126*scale,row+76*scale,111*scale,42*scale,shown==1)) selected_ = 1;
+            if (button("03",left+252*scale,row+76*scale,111*scale,42*scale,shown==2)) selected_ = 2;
+        }
         ImGui::EndDisabled();
         if (button(TX("Réglages"),left,row+131*scale,111*scale,47*scale,false)) action = Settings;
         if (button(TX("Volants"),left+126*scale,row+131*scale,111*scale,47*scale,false)) action = Wheels;
@@ -234,6 +412,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
             at(left, row+238*scale);
             ImGui::PushFont(body_, 16*scale);
             ImGui::TextUnformatted(TX("Joueurs sur ce PC"));
+            ImGui::SetCursorScreenPos({px(left, 0).x, ImGui::GetCursorScreenPos().y});
             ImGui::SetNextItemWidth(panel_width);
             const char *choices[] = {TX("1 joueur (solo)"), TX("2 joueurs en local"), TX("3 joueurs en local (expérimental)")};
             if (ImGui::BeginCombo("##local-players", choices[players_ - 1])) {
@@ -316,7 +495,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         draw->AddCircle({a.x + d / 2, a.y + d / 2}, d / 2, color({0.72f,0.85f,0.91f,0.45f}), 0, 1.5f * scale);
     }
     draw->AddLine(px(left,bottom), px(w-left,bottom), color({0.72f,0.85f,0.91f,0.38f}), scale);
-    const char *players_label = (local_seat ? local_players : players_) == 3 ? TX("TROIS JOUEURS") : (local_seat || players_ == 2) ? TX("DEUX JOUEURS   /   DEUX ÉCRANS") : TX("SOLO   /   JEU LIBRE");
+    const char *players_label = (local_seat ? local_players : players_) == 3 ? TX("TROIS JOUEURS") : (local_seat || players_ == 2) ? TX("DEUX JOUEURS   /   DEUX ÉCRANS") : TX("1 joueur (solo)");
     text(body_, 13, left, bottom+12*scale, subdued, players_label);
 #ifdef M2_GAME_VERSION
     {   // la version du jeu, apres le mode (demande de Mel, 07/12)

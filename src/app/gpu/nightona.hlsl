@@ -446,5 +446,14 @@ float4 ps_poly(PolyOut i) : SV_Target {
     float4 c=night_surface(i);
     const float3 w=float3(.2126,.7152,.0722);
     c.a=quiet ? 0. : saturate(dot(saturate(night_emit),w)/max(dot(c.rgb,w),.004));
+#ifdef M2_SOFT_LAMPS
+    // Restrict the adjustment to bright, emissive pixels in the near field.
+    // The HUD and cars have zero emission. A saturated red arrow stays below
+    // the luma knee. Distant lights keep their original reach.
+    const float nearField=1.-smoothstep(32.,100.,rcp(max(i.oz.x,.000001)));
+    const float hot=smoothstep(.62,.94,dot(saturate(c.rgb),w));
+    const float lamp=smoothstep(.20,.65,c.a);
+    c.rgb=lerp(c.rgb,saturate(c.rgb)*.84,nearField*hot*lamp);
+#endif
     return c;
 }

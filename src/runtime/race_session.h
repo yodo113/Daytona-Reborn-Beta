@@ -16,17 +16,19 @@ public:
     RaceSession(const RaceSession &) = delete;
     RaceSession &operator=(const RaceSession &) = delete;
     template <class Board>
-    RaceStartResult request(StartRaceRequest request, Board &board, bool fresh) {
+    RaceStartResult request(StartRaceRequest request, Board &board, bool fresh,
+                            SoloStartup path = SoloStartup::Compatibility) {
         if (!valid_course(request.course)) return RaceStartResult::InvalidCourse;
         if (!valid_transmission(request.transmission)) return RaceStartResult::InvalidTransmission;
         if (!valid_race_mode(request.mode)) return RaceStartResult::InvalidMode;
         if (status_ == RaceStatus::Starting)
-            return request.course == course_ && request.transmission == transmission_ && request.mode == mode_
+            return path == path_ && request.course == course_ && request.transmission == transmission_ && request.mode == mode_
                 ? RaceStartResult::AlreadyPending : RaceStartResult::ConflictingRequest;
         if (status_ == RaceStatus::Racing || PcSolo::in_race(board))
             return RaceStartResult::RaceAlreadyActive;
         if (status_ != RaceStatus::Idle || !fresh) return RaceStartResult::RequiresFreshGame;
-        PcSolo::configure(board);
+        path_ = path;
+        PcSolo::configure(board, 0, path_);
         course_ = request.course;
         transmission_ = request.transmission;
         mode_ = request.mode;
@@ -37,7 +39,8 @@ public:
 
     template <class Board>
     Inputs input(Board &board, const Inputs &player) {
-        if (status_ == RaceStatus::Starting) return adapter_->input(board);
+        if (status_ == RaceStatus::Starting)
+            return path_ == SoloStartup::Direct ? adapter_->direct_input(board) : adapter_->input(board);
         if (status_ == RaceStatus::Cancelled || status_ == RaceStatus::WrongCourse ||
             status_ == RaceStatus::WrongMode || status_ == RaceStatus::WrongTransmission ||
             status_ == RaceStatus::TimedOut)
@@ -59,7 +62,7 @@ public:
             case PcSolo::Status::TimedOut: status_ = RaceStatus::TimedOut; break;
             }
             adapter_.reset();
-        } else if (status_ == RaceStatus::Racing && PcSolo::in_attract(board)) {
+        } else if (status_ == RaceStatus::Racing && PcSolo::back_to_menu(board)) {
             status_ = RaceStatus::Finished;
         }
     }
@@ -75,6 +78,7 @@ public:
     RaceStatus status() const { return status_; }
 
 private:
+    SoloStartup path_ = SoloStartup::Compatibility;
     RaceStatus status_ = RaceStatus::Idle;
     RaceCourse course_ = RaceCourse::Beginner;
     RaceTransmission transmission_ = RaceTransmission::Automatic;

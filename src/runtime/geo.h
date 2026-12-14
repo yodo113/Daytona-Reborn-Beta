@@ -353,8 +353,11 @@ public:
     static void set_scenery_course(int course);
     static int scenery_course();
     enum class HudObject { Other, Map, Condition, RevNeedle };
+    static constexpr uint32_t course_outline = 0xb8f0d9u; // HUD_MAP_LISTS[0] of the five extra packs
     static HudObject hud_object(uint32_t address) {
         switch (address & 0x1ffffffu) {
+        case course_outline:
+            return scenery_course() >= 3 ? HudObject::Map : HudObject::Other;
         case 0x8d5da4u: case 0x8d61bfu: case 0x94dd59u: // three course outlines
         case 0x8d60cdu: case 0x8d65eeu:                 // map markers
             return HudObject::Map;

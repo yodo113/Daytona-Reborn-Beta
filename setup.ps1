@@ -21,7 +21,7 @@ Set-Location -LiteralPath $PSScriptRoot
 $logFile = Join-Path $PSScriptRoot 'setup.log'
 try { Start-Transcript -LiteralPath $logFile -Append | Out-Null } catch { $logFile = $null }
 
-$daytonaVersion = if ($env:DAYTONA_VERSION) { $env:DAYTONA_VERSION } else { '0.16.5' }
+$daytonaVersion = if ($env:DAYTONA_VERSION) { $env:DAYTONA_VERSION } else { '0.17' }
 try { $Host.UI.RawUI.WindowTitle = "Daytona Reborn $daytonaVersion" } catch { }
 $french = (Get-UICulture).TwoLetterISOLanguageName -eq 'fr'
 function T([string]$Fr, [string]$En) { if ($french) { $Fr } else { $En } }
@@ -411,6 +411,8 @@ $ErrorActionPreference = 'Continue'
 $env:PYTHONUNBUFFERED = '1'
 & $python.Source scripts\setup.py @setupArgs 2>&1 | ForEach-Object { "$_" } | Out-Host
 $code = $LASTEXITCODE
+if ($code -eq 11) { Stop-Setup (T "Téléchargement interrompu après trois tentatives. Vérifiez la connexion et réessayez. Les composants déjà récupérés seront réutilisés." "Download interrupted after three attempts. Check your connection and retry. Completed downloads will be reused.") 11 }
+if ($code -eq 13) { Stop-Setup (T "Import Dreamcast interrompu. Relancez l'installateur pour choisir un autre disque ou les trois circuits d'origine." "Dreamcast import stopped. Run setup again to choose another disc or the three original tracks.") 13 }
 if ($code -ne 0) { Stop-Setup "the build stopped (exit $code). The lines above say why." $code }
 
 # With a Revision A ROM, finish the install here, so that setup.cmd alone
@@ -423,10 +425,23 @@ if ($rom) {
     $game = @('build-daytona\Release\daytona.exe', 'build-daytona\daytona.exe') | ForEach-Object { Join-Path $PSScriptRoot $_ } |
             Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $game) { Stop-Setup (T 'Jeu introuvable après la compilation.' 'Game missing after build.') }
+    $gameDir = Split-Path -Parent $game
+    if (-not (Test-Path -LiteralPath (Join-Path $gameDir 'lang\de.po') -PathType Leaf)) {
+        Stop-Setup (T 'Fichiers de langue incomplets.' 'Language files are incomplete.')
+    }
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'roms\dreamcast-source.txt')) {
+        foreach ($id in 3..7) {
+            foreach ($region in 'program','main_data','copro_data','polygons','textures') {
+                if (-not (Test-Path -LiteralPath (Join-Path $gameDir "courses\cs$id\$region.bin") -PathType Leaf)) {
+                    Stop-Setup (T 'Import des circuits incomplet.' 'Course import is incomplete.') 13
+                }
+            }
+        }
+    }
     $shortcutPath = Join-Path ([Environment]::GetFolderPath('Desktop')) "Daytona Reborn $daytonaVersion.lnk"
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
     $shortcut.TargetPath = $game
-    $shortcut.Arguments = "--rom `"$rom`""
+    $shortcut.Arguments = "--direct-solo --rom `"$rom`""
     $shortcut.WorkingDirectory = $PSScriptRoot
     $shortcut.Save()
     # Register the browser invitation for the current Windows user.

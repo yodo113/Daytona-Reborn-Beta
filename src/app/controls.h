@@ -19,6 +19,12 @@
 
 namespace app {
 
+// The name of the key at a physical place, in the keyboard's own layout.
+inline std::string key_label(SDL_Scancode sc) {
+    const char *n = SDL_GetKeyName(SDL_GetKeyFromScancode(sc, SDL_KMOD_NONE, false));
+    return n && *n ? n : SDL_GetScancodeName(sc);
+}
+
 enum Action {
     SteerLeft, SteerRight, Accelerate, Brake,
     Gear1, Gear2, Gear3, Gear4, GearUp, GearDown,
@@ -26,6 +32,13 @@ enum Action {
     Coin, Start, Test, Service,
     kNumActions
 };
+// Keep legacy bindings in profiles, but only offer actions that reach the PC race.
+constexpr bool cabinet_only(int action) {
+    return action == Coin || action == Test || action == Service;
+}
+inline void filter_pc_controls(rt::Inputs &input) {
+    input.in0 |= 0x0d; // active low: coin, test, service
+}
 const char *action_name(Action a);   // for the UI
 const char *action_key(Action a);    // for the config file
 
@@ -113,7 +126,7 @@ struct Controls {
     float pad_steer_speed = 0.07f;
     bool steer_invert = false;
 
-    void set_defaults();
+    void set_defaults(bool pc_only = false);
     // Current value of an action, 0..1 (keys and buttons are 0 or 1).
     float value(Action a, const bool *keys, const Devices &d) const;
     bool analog_source(Action a, const Devices &d) const; // an axis binding is in use

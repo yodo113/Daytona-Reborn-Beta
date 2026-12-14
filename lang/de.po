@@ -1,0 +1,1723 @@
+# Daytona Arcade Native: de
+
+msgid "Tourner à gauche"
+msgstr "Nach links lenken"
+
+msgid "Tourner à droite"
+msgstr "Nach rechts lenken"
+
+msgid "Accélérer"
+msgstr "Gas geben"
+
+msgid "Freiner"
+msgstr "Bremsen"
+
+msgid "Vitesse 1"
+msgstr "1. Gang"
+
+msgid "Vitesse 2"
+msgstr "2. Gang"
+
+msgid "Vitesse 3"
+msgstr "3. Gang"
+
+msgid "Vitesse 4"
+msgstr "4. Gang"
+
+msgid "Monter un rapport"
+msgstr "Hochschalten"
+
+msgid "Descendre un rapport"
+msgstr "Herunterschalten"
+
+msgid "Vue 1 (rouge)"
+msgstr "Ansicht 1 (rot)"
+
+msgid "Vue 2 (bleue)"
+msgstr "Ansicht 2 (blau)"
+
+msgid "Vue 3 (jaune)"
+msgstr "Ansicht 3 (gelb)"
+
+msgid "Vue 4 (verte)"
+msgstr "Ansicht 4 (grün)"
+
+msgid "Pièce"
+msgstr "Münzeinwurf"
+
+msgid "Start"
+msgstr "Start"
+
+msgid "Test"
+msgstr "Test"
+
+msgid "Service"
+msgstr "Service"
+
+msgid "Bouton "
+msgstr "Taste "
+
+msgid "Gâchette "
+msgstr "Trigger "
+
+msgid "Axe "
+msgstr "Achse "
+
+msgid "Croix "
+msgstr "Steuerkreuz "
+
+msgid "haut"
+msgstr "oben"
+
+msgid "bas"
+msgstr "unten"
+
+msgid "gauche"
+msgstr "links"
+
+msgid "droite"
+msgstr "rechts"
+
+msgid " (non connecté)"
+msgstr " (nicht verbunden)"
+
+msgid "volant (retour de force)"
+msgstr "Lenkrad (Force Feedback)"
+
+msgid "volant (retour de force non ouvert ; nouvel essai)"
+msgstr "Lenkrad (Force Feedback nicht verfügbar, neuer Versuch)"
+
+msgid "manette (vibrations)"
+msgstr "Gamepad (Vibration)"
+
+msgid "aucun"
+msgstr "Keines"
+
+msgid "Impulsion courte"
+msgstr "Kurzer Impuls"
+
+msgid "Force constante"
+msgstr "Konstante Kraft"
+
+msgid "Effet ressort"
+msgstr "Federwirkung"
+
+msgid "Friction"
+msgstr "Reibung"
+
+msgid "Vibrations"
+msgstr "Vibration"
+
+msgid "Aucun périphérique choisi."
+msgstr "Kein Gerät ausgewählt."
+
+msgid "Le retour de force n'a pas pu être ouvert : "
+msgstr "Force Feedback konnte nicht aktiviert werden: "
+
+msgid " (un autre logiciel du volant l'utilise peut-être en exclusivité)."
+msgstr " (Eventuell greift eine andere Lenkradsoftware exklusiv darauf zu.)"
+
+msgid "Ce périphérique ne déclare ni retour de force ni vibrations à SDL : pilote absent, mode de compatibilité, ou effets réservés au logiciel du fabricant."
+msgstr "Das Gerät meldet SDL weder Force Feedback noch Vibration. Mögliche Gründe sind ein fehlender Treiber, der Kompatibilitätsmodus oder Effekte, die nur mit der Herstellersoftware funktionieren."
+
+msgid "M O D E L   2    /    É D I T I O N   P C"
+msgstr "M O D E L   2    /    P C - E D I T I O N"
+
+msgid "Joueur 1"
+msgstr "Spieler 1"
+
+msgid "Joueur 2"
+msgstr "Spieler 2"
+
+msgid "Préparation de la course..."
+msgstr "Rennen wird vorbereitet ..."
+
+msgid "Course solo"
+msgstr "Einzelspieler"
+
+msgid "Préparation de la course à deux…"
+msgstr "Rennen für zwei wird vorbereitet …"
+
+msgid "Quitter la course à deux"
+msgstr "Rennen für zwei beenden"
+
+msgid "Retour"
+msgstr "Zurück"
+
+msgid "Reprendre"
+msgstr "Fortsetzen"
+
+msgid "Mode de la prochaine course"
+msgstr "Modus im nächsten Rennen"
+
+msgid "Mode de jeu"
+msgstr "Spielmodus"
+
+msgid "Course normale"
+msgstr "Normales Rennen"
+
+msgid "Time Attack"
+msgstr "Zeitfahren"
+
+msgid "Boîte de la prochaine course"
+msgstr "Getriebe im nächsten Rennen"
+
+msgid "Boîte de vitesses"
+msgstr "Getriebe"
+
+msgid "Manuelle"
+msgstr "Manuell"
+
+msgid "Automatique"
+msgstr "Automatik"
+
+msgid "Ambiance de la course"
+msgstr "Tageszeit"
+
+msgid "Nuit"
+msgstr "Nacht"
+
+msgid "Jour"
+msgstr "Tag"
+
+msgid "Musique de course"
+msgstr "Rennmusik"
+
+msgid "Musique du circuit"
+msgstr "Streckenmusik"
+
+msgid "Créations Retro Upgrade Atelier"
+msgstr "Musik von Retro Upgrade Atelier"
+
+msgid "Jouer"
+msgstr "Spielen"
+
+msgid "Réglages"
+msgstr "Optionen"
+
+msgid "Volants"
+msgstr "Lenkräder"
+
+msgid "Quitter"
+msgstr "Beenden"
+
+msgid "Nouvelle course"
+msgstr "Neues Rennen"
+
+msgid "Rechercher les mises à jour"
+msgstr "Nach Updates suchen"
+
+msgid "Impossible de lancer la recherche de mises à jour."
+msgstr "Die Suche nach Updates konnte nicht gestartet werden."
+
+msgid "Deux joueurs · deux écrans"
+msgstr "Zwei Spieler · zwei Bildschirme"
+
+msgid "Expérimental : Beginner, un écran par joueur. J1 : volant ou clavier. J2 : manette Xbox."
+msgstr "Experimentell auf Beginner mit je einem Bildschirm. Spieler 1 mit Lenkrad oder Tastatur, Spieler 2 mit Xbox-Controller."
+
+msgid "Ombres"
+msgstr "Schatten"
+
+msgid "Lumière du ciel"
+msgstr "Himmelslicht"
+
+msgid "Lissage 120 i/s"
+msgstr "120-FPS-Glättung"
+
+msgid "Pris en compte au prochain lancement du jeu"
+msgstr "Wird beim nächsten Spielstart übernommen"
+
+msgid "Demande le rendu Matériel (Réglages > Affichage)"
+msgstr "Erfordert Hardware-Rendering (Optionen > Anzeige)"
+
+msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
+msgstr "ZWEI SPIELER   /   ZWEI BILDSCHIRME"
+
+msgid "%s   /   %d × %d"
+msgstr "%s   /   %d × %d"
+
+msgid "SDR (HDR10 : Direct3D 12 requis, redémarrer le jeu)"
+msgstr "SDR (für HDR10 Direct3D 12 wählen und neu starten)"
+
+msgid "SDR (HDR désactivé dans Windows pour cet écran)"
+msgstr "SDR (HDR in Windows für diesen Bildschirm deaktiviert)"
+
+msgid "SDR (HDR10 refusé par l'écran ou le pilote)"
+msgstr "SDR (Bildschirm oder Treiber lehnt HDR10 ab)"
+
+msgid "SDR (HDR10 indisponible)"
+msgstr "SDR (HDR10 nicht verfügbar)"
+
+msgid "Choisissez de nouveau le jeu de ROM avec Parcourir."
+msgstr "Wähle den ROM-Satz über „Durchsuchen“ erneut aus."
+
+msgid "Choisissez le jeu de ROM %s (.zip ou .7z)."
+msgstr "Wähle den ROM-Satz %s aus (.zip oder .7z)."
+
+msgid "Les %d fichiers sont vérifiés."
+msgstr "Alle %d Dateien wurden geprüft."
+
+msgid "%d fichiers sur %d absents ou incorrects : ce n'est pas le jeu %s."
+msgstr "%d von %d Dateien fehlen oder sind fehlerhaft. Das ist nicht der ROM-Satz %s."
+
+msgid "Choix de la ROM : "
+msgstr "ROM auswählen: "
+
+msgid "Jeu de ROM (zip, 7z)"
+msgstr "ROM-Satz (ZIP, 7z)"
+
+msgid "Tous les fichiers"
+msgstr "Alle Dateien"
+
+msgid "Jeu"
+msgstr "Spiel"
+
+msgid "Image et HUD"
+msgstr "Bild und HUD"
+
+msgid "Améliorations"
+msgstr "Effekte"
+
+msgid "Commandes"
+msgstr "Steuerung"
+
+msgid "Son"
+msgstr "Ton"
+
+msgid "Multijoueur"
+msgstr "Mehrspieler"
+
+msgid "D A Y T O N A   U S A    /    M O D E L   2"
+msgstr "D A Y T O N A   U S A    /    M O D E L   2"
+
+msgid "RÉGLAGES"
+msgstr "OPTIONEN"
+
+msgid "Échap / B"
+msgstr "Esc / B"
+
+msgid "Réinitialiser"
+msgstr "Zurücksetzen"
+
+msgid "Démarrer"
+msgstr "Starten"
+
+msgid "Onglet : L / R, %s / %s ou les palettes du volant"
+msgstr "Tabs wechseln mit L / R, %s / %s oder den Schaltwippen"
+
+msgid "Jeu de ROM"
+msgstr "ROM-Satz"
+
+msgid "Parcourir donne accès à votre ZIP/7z. Une copie vérifiée est gardée dans l'application."
+msgstr "Wähle deine ZIP- oder 7z-Datei aus. Das Spiel speichert eine geprüfte Kopie."
+
+msgid "Parcourir..."
+msgstr "Durchsuchen ..."
+
+msgid "Vérifier"
+msgstr "Prüfen"
+
+msgid "Fichiers"
+msgstr "Dateien"
+
+msgid "Démarrage"
+msgstr "Spielstart"
+
+msgid "Passer le lanceur"
+msgstr "Launcher überspringen"
+
+msgid "(lance le jeu tout de suite ; Échap ouvre ce lanceur)"
+msgstr "(Startet das Spiel direkt. Esc öffnet den Launcher.)"
+
+msgid "Maintenir le bouton Test"
+msgstr "Testtaste gedrückt halten"
+
+msgid "Ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2."
+msgstr "Öffnet das Testmenü für Münzeinwurf und Spielmodus ohne F2."
+
+msgid "(ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2)"
+msgstr "(Öffnet das Testmenü für Münzeinwurf und Spielmodus ohne F2.)"
+
+msgid ""
+"Cochez, puis Démarrer ou Reprendre : une fois le jeu lancé, le bouton Test est maintenu\n"
+"3 secondes, ce qui ouvre le menu de test, puis la case se décoche toute seule.\n"
+"F2, ou tout bouton affecté à Test, fonctionne toujours."
+msgstr ""
+"Aktiviere diese Option und wähle „Starten“ oder „Fortsetzen“. Das Spiel hält die Testtaste\n"
+"3 Sekunden lang gedrückt, um das Testmenü zu öffnen. Danach schaltet sich die Option aus.\n"
+"F2 und jede andere zugewiesene Testtaste funktionieren weiterhin."
+
+msgid "Arcade 4:3 (la borne d'origine)"
+msgstr "Arcade 4:3 (Original)"
+
+msgid "21:9 (ultra-large)"
+msgstr "21:9 (Ultrawide)"
+
+msgid "Format de l'image"
+msgstr "Bildformat"
+
+msgid ""
+"Arcade 4:3 : le cadrage de la borne, centré, avec des bandes sur les côtés d'un écran large.\n"
+"Automatique : la forme de la fenêtre en rendu natif, sinon le 4:3 d'origine.\n"
+"16:10, 16:9, 21:9, 32:9, 48:9 : la scène s'élargit sur les côtés, la voiture garde ses proportions."
+msgstr ""
+"Arcade 4:3 zeigt das Originalbild mittig mit seitlichen Balken auf breiten Bildschirmen.\n"
+"Automatisch übernimmt beim nativen Rendering das Fensterformat, sonst das ursprüngliche 4:3.\n"
+"16:10, 16:9, 21:9, 32:9 und 48:9 zeigen seitlich mehr Strecke. Das Auto behält seine Proportionen."
+
+msgid "Affichage"
+msgstr "Anzeige"
+
+msgid "API graphique (redémarrer le jeu)"
+msgstr "Grafik-API (Neustart erforderlich)"
+
+msgid "Logiciel (exact)"
+msgstr "Software (originalgetreu)"
+
+msgid "Matériel (expérimental)"
+msgstr "Hardware (experimentell)"
+
+msgid "Rendu"
+msgstr "Rendering"
+
+msgid ""
+"Logiciel : la 3D est calculée par le processeur, comme sur la carte d'arcade. Matériel :\n"
+"par la carte graphique ; en développement, très proche mais pas encore exact au pixel près."
+msgstr ""
+"Im Softwaremodus berechnet die CPU die 3D-Grafik wie auf der Arcade-Platine.\n"
+"Im Hardwaremodus übernimmt das die Grafikkarte. Kleine Abweichungen sind noch möglich."
+
+msgid "Plein écran"
+msgstr "Vollbild"
+
+msgid "Cacher la souris pendant le jeu"
+msgstr "Mauszeiger im Spiel ausblenden"
+
+msgid ""
+"Pas de pointeur de souris pendant la partie. Il revient quand ce lanceur\n"
+"s'ouvre (Échap) et disparaît de nouveau avec Reprendre."
+msgstr ""
+"Im Rennen ist der Mauszeiger ausgeblendet. Esc öffnet den Launcher und zeigt ihn\n"
+"wieder an. Mit „Fortsetzen“ verschwindet er erneut."
+
+msgid "Bureau (sans bordure)"
+msgstr "Desktop (randlos)"
+
+msgid "Mode plein écran"
+msgstr "Vollbildmodus"
+
+msgid ""
+"Bureau : plein écran à la résolution et à la fréquence du bureau.\n"
+"Un mode : plein écran exclusif à cette résolution et cette fréquence, par exemple\n"
+"un mode à 57,52 Hz créé dans les réglages du pilote graphique."
+msgstr ""
+"Desktop nutzt die Auflösung und Bildwiederholrate des Desktops.\n"
+"Ein fester Modus nutzt exklusives Vollbild mit der gewählten Auflösung und Frequenz,\n"
+"z. B. einen im Grafiktreiber eingerichteten Modus mit 57,52 Hz."
+
+msgid "Cadence d'affichage"
+msgstr "Bildfrequenz"
+
+msgid "(tout décoché : la vitesse de la borne sur tout écran)"
+msgstr "(Alle Optionen aus für Originaltempo auf jedem Bildschirm)"
+
+msgid "Cadence fluide sur un écran à 57,52 Hz"
+msgstr "Flüssige Wiedergabe bei 57,52 Hz"
+
+msgid ""
+"Sur un écran réglé à 57,52 Hz (ou 115,05 Hz), une image du jeu par rafraîchissement (ou deux) :\n"
+"aucune image doublée ou sautée. La vitesse reste celle de la borne, à 1 %% près.\n"
+"Sans effet aux autres fréquences."
+msgstr ""
+"Bei 57,52 Hz bleibt jedes Bild einen Bildwechsel lang sichtbar, bei 115,05 Hz zwei.\n"
+"Es gibt keine doppelten oder ausgelassenen Bilder. Das Tempo weicht höchstens 1 %%\n"
+"vom Original ab. Bei anderen Frequenzen bleibt diese Option ohne Wirkung."
+
+msgid "Caler sur l'écran (change la vitesse du jeu)"
+msgstr "An Bildschirm anpassen (ändert Spieltempo)"
+
+msgid ""
+"Fait tourner le jeu à une cadence qui divise exactement celle de l'écran : chaque image\n"
+"reste affichée le même temps et le mouvement est parfaitement fluide. Sur un écran à\n"
+"60, 120, 180 ou 240 Hz, le jeu tourne à 60 images/s, environ 4 %% plus vite que la borne\n"
+"(57,52) ; avec le son de référence, le son est aussi un peu plus rapide. Sans effet\n"
+"sur un écran à 144 ou 165 Hz, qui ne peut pas caler une cadence proche de la borne :\n"
+"utilisez alors la cadence VRR si l'écran gère G-Sync ou FreeSync.\n"
+"Décoché : le jeu tourne toujours à la vitesse de la borne."
+msgstr ""
+"Das Spiel wählt einen ganzzahligen Teiler der Bildwiederholrate. Dadurch bleibt jedes Bild\n"
+"gleich lange sichtbar und die Bewegung wirkt flüssig. Bei 60, 120, 180 oder 240 Hz läuft\n"
+"das Spiel mit 60 FPS, etwa 4 %% schneller als das Original mit 57,52 FPS. Im Referenzmodus\n"
+"wird auch der Ton etwas schneller abgespielt. Bei 144 oder 165 Hz ist keine passende\n"
+"Teilung nahe am Originaltempo möglich. Hier empfiehlt sich VRR, wenn der Bildschirm\n"
+"G-Sync oder FreeSync unterstützt.\n"
+"Ist die Option aus, läuft das Spiel immer im Originaltempo."
+
+msgid "Cadence VRR (G-Sync / FreeSync)"
+msgstr "Variable Bildfrequenz (G-Sync / FreeSync)"
+
+msgid ""
+"Pour un écran à fréquence variable : chaque image dure exactement 1/57,52 s, l'écran\n"
+"se rafraîchit au rythme du jeu et chaque image reste affichée le même temps.\n"
+"Le VRR doit être actif dans l'écran et le pilote graphique ; sur un écran à\n"
+"fréquence fixe, le résultat ressemble au réglage par défaut."
+msgstr ""
+"Bei variabler Bildfrequenz dauert jedes Bild genau 1/57,52 s. Der Bildschirm folgt\n"
+"dem Spieltempo und zeigt alle Bilder gleich lange an.\n"
+"Aktiviere VRR am Bildschirm und im Grafiktreiber. Bei fester Bildfrequenz\n"
+"ähnelt das Ergebnis der Standardeinstellung."
+
+msgid "Actuellement : %s."
+msgstr "Aktuell: %s."
+
+msgid "Double tampon"
+msgstr "Doppelpuffer"
+
+msgid "Simple tampon"
+msgstr "Einfachpuffer"
+
+msgid "Une image sur trois"
+msgstr "Jedes dritte Bild"
+
+msgid "Mode de dessin"
+msgstr "Bildausgabe"
+
+msgid ""
+"Double tampon : chaque image est dessinée, comme dans le jeu. Simple tampon : une sur deux ;\n"
+"une image sur trois : une sur trois. Plus rapide ; le jeu lui-même n'est pas ralenti."
+msgstr ""
+"Mit Doppelpuffer wird jedes Bild gezeichnet, mit Einfachpuffer nur jedes zweite.\n"
+"Jedes dritte Bild spart noch mehr Rechenleistung. Das Spieltempo bleibt gleich."
+
+msgid "Natif 2x"
+msgstr "Nativ 2x"
+
+msgid "Désactivé"
+msgstr "Aus"
+
+msgid "Natif direct"
+msgstr "Nativ direkt"
+
+msgid "Résolution du rendu"
+msgstr "Renderauflösung"
+
+msgid ""
+"Les modes natifs suivent la fenêtre sous Direct3D 12.\n"
+"2x à 4x agrandissent la résolution d'origine."
+msgstr ""
+"Die nativen Modi folgen unter Direct3D 12 der Fenstergröße.\n"
+"2x bis 4x vervielfachen die Originalauflösung."
+
+msgid "Compteurs au bord de l'écran (expérimental)"
+msgstr "HUD am Bildschirmrand (experimentell)"
+
+msgid "Étirer le fond du ciel (expérimental)"
+msgstr "Himmel strecken (experimentell)"
+
+msgid ""
+"Montre davantage de la scène sur les côtés. Les compteurs restent en 4:3 au centre, ou bien\n"
+"les temps au tour, la position et les cartes passent sur les bords. En course, le ciel\n"
+"des côtés est bleu uni, ou bien l'image du ciel du jeu étirée sur tout l'écran."
+msgstr ""
+"Seitlich ist mehr von der Strecke zu sehen. Das HUD bleibt mittig in 4:3, wahlweise\n"
+"wandern Rundenzeiten, Position und Karten an den Rand. Der Himmel an den Seiten bleibt\n"
+"einfarbig blau oder das Himmelsbild wird über die gesamte Breite gestreckt."
+
+msgid "La plus courte"
+msgstr "Sehr kurz"
+
+msgid "Plus courte"
+msgstr "Kurz"
+
+msgid "Par défaut"
+msgstr "Standard"
+
+msgid "Plus loin"
+msgstr "Weit"
+
+msgid "Le plus loin"
+msgstr "Sehr weit"
+
+msgid "Distance d'affichage"
+msgstr "Sichtweite"
+
+msgid ""
+"Le décor autour du circuit. L'écran large ajoute aussi le décor sur les côtés.\n"
+"Plus court réduit la portée ; plus loin ajoute arbres et bâtiments, pas la route."
+msgstr ""
+"Betrifft die Umgebung der Strecke, im Breitbild auch an den Seiten.\n"
+"Mehr Sichtweite zeigt zusätzliche Bäume und Gebäude, verlängert aber nicht die Straße."
+
+msgid "Décor en volume"
+msgstr "3D-Kulisse"
+
+msgid ""
+"Sapins en volume, tribunes pleines, piliers sous le pont de Dinosaur Canyon.\n"
+"Pris en compte au prochain lancement du jeu."
+msgstr ""
+"Räumliche Tannen, volle Tribünen und Brückenpfeiler in Dinosaur Canyon.\n"
+"Wird beim nächsten Spielstart übernommen."
+
+msgid "Voitures adverses toujours détaillées"
+msgstr "Gegner immer in voller Detailstufe"
+
+msgid ""
+"Un seul modèle, le plus détaillé, à toutes les distances : plus de voitures\n"
+"qui changent d'aspect en approchant. Pris en compte au prochain lancement du jeu."
+msgstr ""
+"Alle Gegner verwenden auch in der Ferne das detaillierteste Modell. Beim Näherkommen\n"
+"wechselt das Aussehen nicht mehr. Wird beim nächsten Spielstart übernommen."
+
+msgid "Ombres du soleil (ray tracing, expérimental)"
+msgstr "Sonnenschatten (Raytracing, experimentell)"
+
+msgid ""
+"Ombres projetées par le soleil du jeu (Direct3D 12, carte compatible ray tracing,\n"
+"résolution native). Pris en compte au prochain lancement du jeu."
+msgstr ""
+"Schatten durch die Sonne im Spiel. Erfordert Direct3D 12, eine Raytracing-fähige GPU\n"
+"und native Auflösung. Wird beim nächsten Spielstart übernommen."
+
+msgid "Lumière du ciel (expérimental)"
+msgstr "Himmelslicht (experimentell)"
+
+msgid ""
+"Le ciel éclaire de partout : plus sombre sous les voitures, sous le portique,\n"
+"au pied des murs. Pris en compte au prochain lancement du jeu."
+msgstr ""
+"Licht aus allen Richtungen. Unter Autos und Schilderbrücken sowie am Fuß der Mauern\n"
+"bleibt es dunkler. Wird beim nächsten Spielstart übernommen."
+
+msgid "%d degrés"
+msgstr "%d Grad"
+
+msgid "celle du jeu"
+msgstr "Original"
+
+msgid "Hauteur du soleil"
+msgstr "Sonnenhöhe"
+
+msgid ""
+"La direction reste celle du soleil du jeu. Plus bas, les ombres s'allongent\n"
+"(comme en fin d'après-midi). Pris en compte au prochain lancement du jeu."
+msgstr ""
+"Die Sonnenrichtung bleibt gleich. Je tiefer die Sonne steht, desto länger werden\n"
+"die Schatten wie am späten Nachmittag. Wird beim nächsten Spielstart übernommen."
+
+msgid "Lissage 120 images/s (expérimental)"
+msgstr "120 FPS mit Zwischenbildern (experimentell)"
+
+msgid ""
+"Images intermédiaires entre celles du jeu. Demande le rendu Matériel et le double\n"
+"tampon.\n"
+"Pris en compte au prochain lancement du jeu."
+msgstr ""
+"Erzeugt Zwischenbilder. Erfordert Hardware-Rendering und Doppelpuffer.\n"
+"Wird beim nächsten Spielstart übernommen."
+
+msgid "PC (sRGB)"
+msgstr "PC (sRGB)"
+
+msgid "Borne %d,%d"
+msgstr "Arcade %d,%d"
+
+msgid "Couleurs de l'écran (redémarrer le jeu)"
+msgstr "Farbprofil (Neustart erforderlich)"
+
+msgid ""
+"Borne 2,2 à 2,6 : les couleurs du jeu comme sur l'écran à tube de la borne,\n"
+"plus profondes et moins délavées. Conseillé : 2,4 (réglage par défaut).\n"
+"PC : les mêmes couleurs avec la courbe d'un écran de PC, plus claires."
+msgstr ""
+"Arcade 2,2 bis 2,6 zeigt sattere Farben wie auf dem Röhrenmonitor des Automaten.\n"
+"Empfohlen sind 2,4 (Standard).\n"
+"PC stellt dieselben Farben mit der helleren Kennlinie eines PC-Monitors dar."
+
+msgid "Saturation des couleurs (redémarrer le jeu)"
+msgstr "Farbsättigung (Neustart erforderlich)"
+
+msgid "100 %% (origine)"
+msgstr "100 %% (Original)"
+
+msgid "Plus de 100 %% : des couleurs plus vives. 100 %% : les couleurs du jeu telles quelles."
+msgstr "Über 100 %% wirken die Farben kräftiger. 100 %% entspricht den Originalfarben."
+
+msgid "Affichage HDR10"
+msgstr "HDR10-Ausgabe"
+
+msgid "Sortie actuelle : %s"
+msgstr "Aktuelle Ausgabe: %s"
+
+msgid ""
+"Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\n"
+"S'applique tout de suite ; le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."
+msgstr ""
+"Für Bildschirme mit aktivem HDR in Windows und Hardware-Rendering. Bei automatischer API-Wahl nutzt das Spiel Direct3D 12.\n"
+"Die Änderung gilt sofort. Im Hauptmenü steht unten rechts, ob HDR10 oder SDR ausgegeben wird."
+
+msgid "Intensité des couleurs RTX"
+msgstr "RTX-Farbintensität"
+
+msgid "Profondeur des noirs HDR10"
+msgstr "HDR10-Schwarzwert"
+
+msgid "En direct. 0 % retrouve les noirs d’origine. Maintenez F8 pour comparer en jeu."
+msgstr "Wirkt sofort. Bei 0 % bleibt der ursprüngliche Schwarzwert erhalten. Zum Vergleich im Spiel F8 gedrückt halten."
+
+msgid "Personnalisé"
+msgstr "Benutzerdefiniert"
+
+msgid "Budget de polygones"
+msgstr "Polygonlimit"
+
+msgid "Allocation personnalisée"
+msgstr "Eigenes Limit"
+
+msgid ""
+"Remplace l'allocation automatique. De 1 à 1 000 000.\n"
+"Trop bas, du décor peut manquer ; trop haut, le jeu peut ralentir."
+msgstr ""
+"Ersetzt das automatische Limit. Bereich von 1 bis 1 000 000.\n"
+"Bei niedrigen Werten fehlen eventuell Objekte, bei hohen kann das Spiel langsamer werden."
+
+msgid ""
+"Allocation actuelle : %u. Elle suit l'écran large et la distance d'affichage.\n"
+"La résolution et le suréchantillonnage ne la changent pas."
+msgstr ""
+"Aktuelles Limit: %u. Es richtet sich nach Bildformat und Sichtweite.\n"
+"Auflösung und Supersampling haben keinen Einfluss."
+
+msgid "Course de nuit"
+msgstr "Nachtrennen"
+
+msgid "Courir de nuit"
+msgstr "Bei Nacht fahren"
+
+msgid "Le même interrupteur que « Ambiance » sur l'accueil. Pris en compte à la prochaine course."
+msgstr "Entspricht der Tageszeit im Hauptmenü. Gilt ab dem nächsten Rennen."
+
+msgid "Ce que la nuit change"
+msgstr "Was ändert sich nachts?"
+
+msgid "La nuit a son propre rendu : Matériel Direct3D 12, résolution Natif direct, double tampon, lissage 120 images/s et décor en volume."
+msgstr "Nachts nutzt das Spiel Direct3D 12 im Hardwaremodus, native Direktauflösung, Doppelpuffer, Zwischenbilder für 120 FPS und die 3D-Kulisse."
+
+msgid "Vos réglages de jour restent enregistrés : ils reviennent dès que vous repassez en Jour."
+msgstr "Deine Einstellungen für den Tag bleiben gespeichert und gelten wieder, sobald du auf Tag umschaltest."
+
+msgid "Rendu de nuit en cours ; réglages de jour gardés de côté."
+msgstr "Nachtmodus aktiv. Die Einstellungen für den Tag bleiben gespeichert."
+
+msgid "Lumière"
+msgstr "Licht"
+
+msgid "Les mêmes boutons que sur l'accueil ; ils valent de jour comme de nuit."
+msgstr "Dieselben Schalter wie im Hauptmenü. Sie gelten bei Tag und Nacht."
+
+msgid "Ombres et lumière du ciel : version avec tracé de rayons seulement."
+msgstr "Schatten und Himmelslicht gibt es nur in der Version mit Raytracing."
+
+msgid "Deux pilotes sur le même ordinateur, chacun sur son écran et avec sa propre manette ou son volant. Il faut deux écrans branchés. Lancez-le avec le bouton « Deux joueurs · deux écrans » de l'accueil."
+msgstr "Zwei Spieler an einem PC, jeweils mit eigenem Bildschirm und eigenem Gamepad oder Lenkrad. Schließe zwei Bildschirme an und wähle im Hauptmenü „Zwei Spieler · zwei Bildschirme“."
+
+msgid "Trois pilotes : à l'étude, pas encore possible."
+msgstr "Drei Spieler sind in Planung und noch nicht verfügbar."
+
+msgid "Jeu en réseau (expérimental, réinitialiser)"
+msgstr "Netzwerkspiel (experimentell, Zurücksetzen nötig)"
+
+msgid "Relier à d'autres bornes"
+msgstr "Mit anderen Automaten verbinden"
+
+msgid "Port de cette borne"
+msgstr "Port dieses Automaten"
+
+msgid "Borne suivante (hôte:port)"
+msgstr "Nächster Automat (Host:Port)"
+
+msgid "Synchroniser les images (chaque borne attend la principale)"
+msgstr "Bilder synchronisieren (alle warten auf den Hauptautomaten)"
+
+msgid "Réseau : %s"
+msgstr "Netzwerk: %s"
+
+msgid ""
+"Les bornes se relient en anneau par le réseau (Wi-Fi ou câble) : chacune écoute sur son\n"
+"port et se connecte à la suivante ; à deux, chacune a l'autre pour suivante. Tous les\n"
+"ordinateurs peuvent prendre le même port, par exemple 15112, et Borne suivante =\n"
+"adresse de l'autre ordinateur:15112. En mode test (F2) > GAME SYSTEM, régler LINK ID\n"
+"(une MASTER, les autres SLAVE) et un CAR NUMBER différent sur chacune. Le jeu de 1994\n"
+"(révision A) permet le jeu en réseau."
+msgstr ""
+"Die Automaten bilden über WLAN oder Kabel einen Ring. Jeder lauscht an seinem Port\n"
+"und verbindet sich mit dem nächsten. Zu zweit ist das jeweils der andere PC.\n"
+"Alle PCs können denselben Port nutzen, z. B. 15112. Gib als nächsten Automaten\n"
+"die Adresse des anderen PCs mit :15112 am Ende ein. Stelle im Testmenü (F2) unter\n"
+"GAME SYSTEM die LINK ID ein (ein MASTER, alle anderen SLAVE). Jeder Automat braucht\n"
+"eine eigene CAR NUMBER. Die Version von 1994 (Revision A) unterstützt Netzwerkspiele."
+
+msgid "Manette : %s"
+msgstr "Gamepad: %s"
+
+msgid "aucune connectée"
+msgstr "keines verbunden"
+
+msgid "Volants et joysticks : %s"
+msgstr "Lenkräder und Joysticks: %s"
+
+msgid "aucun connecté"
+msgstr "keine verbunden"
+
+msgid "Direction"
+msgstr "Lenkung"
+
+msgid "Accélérateur"
+msgstr "Gas"
+
+msgid "Frein"
+msgstr "Bremse"
+
+msgid "Zone morte"
+msgstr "Totzone"
+
+msgid "Inverser la direction"
+msgstr "Lenkung umkehren"
+
+msgid "Zone morte du volant (expérimental)"
+msgstr "Lenkrad-Totzone (experimentell)"
+
+msgid "Sensibilité du volant"
+msgstr "Lenkempfindlichkeit"
+
+msgid ""
+"100 %% : linéaire. Plus bas : plus doux près du centre. Plus haut : plus vif.\n"
+"Seulement pour l'axe de direction d'un volant ou joystick ; le braquage complet est conservé."
+msgstr ""
+"100 %% ist linear. Niedrigere Werte machen die Lenkung um die Mitte sanfter, höhere direkter.\n"
+"Gilt nur für die Lenkachse von Lenkrad oder Joystick. Der volle Lenkeinschlag bleibt erhalten."
+
+msgid "Sensibilité du stick (manette)"
+msgstr "Stick-Empfindlichkeit (Gamepad)"
+
+msgid "Vitesse de braquage (manette)"
+msgstr "Lenktempo (Gamepad)"
+
+msgid "Immédiate"
+msgstr "Sofort"
+
+msgid ""
+"Stick de la manette seulement. Sensibilité : plus bas, plus doux près du centre (braquage complet gardé).\n"
+"Vitesse : à quelle vitesse le volant du jeu suit le stick, par image (100 %% : aussitôt)."
+msgstr ""
+"Nur für den Gamepad-Stick. Geringere Empfindlichkeit macht die Lenkung um die Mitte sanfter.\n"
+"Der volle Einschlag bleibt erhalten. Das Lenktempo bestimmt, wie schnell die Lenkung dem Stick folgt (100 %% sofort)."
+
+msgid ""
+"Gâchettes, sticks, volants et pédales sont analogiques. Pour affecter un axe de volant ou de pédale,\n"
+"cliquez sur son bouton, puis tournez le volant ou appuyez sur la pédale aussi loin que vous voulez\n"
+"le braquage ou la course complète, et relâchez : cela fixe sa plage."
+msgstr ""
+"Trigger, Sticks, Lenkräder und Pedale sind analog. Wähle die Taste für die gewünschte Achse.\n"
+"Drehe das Lenkrad oder tritt das Pedal so weit, wie du es für den vollen Ausschlag möchtest.\n"
+"Lass dann los. Damit ist der Bereich festgelegt."
+
+msgid "Ancienne prise en charge des volants Logitech (redémarrer le jeu)"
+msgstr "Ältere Logitech-Lenkräder (Neustart erforderlich)"
+
+msgid ""
+"Volants Logitech par le pilote du système : nécessaire pour un volant listé mais qui ne fait\n"
+"rien quand on l'affecte (le Driving Force d'origine). Décoché : le pilote de SDL, qui donne\n"
+"le retour de force aux volants récents sous macOS. Après un changement, redémarrez et\n"
+"affectez de nouveau les commandes du volant."
+msgstr ""
+"Nutzt den Systemtreiber, falls ein erkanntes Logitech-Lenkrad bei der Belegung nicht reagiert\n"
+"(z. B. das erste Driving Force). Andernfalls nutzt das Spiel SDL, das neuere Lenkräder\n"
+"unter macOS mit Force Feedback unterstützt. Starte das Spiel nach einer Änderung neu\n"
+"und weise die Lenkradtasten erneut zu."
+
+msgid "Retour de force (expérimental)"
+msgstr "Force Feedback (experimentell)"
+
+msgid "Coupé"
+msgstr "Aus"
+
+msgid "Inverser la force"
+msgstr "Kraftrichtung umkehren"
+
+msgid "Journal du retour de force"
+msgstr "Force-Feedback-Protokoll"
+
+msgid "Centrage calculé par le jeu"
+msgstr "Zentrierung im Spiel berechnen"
+
+msgid ""
+"Pour un volant qui pousse aux chocs mais ne se recentre pas dans les virages : son pilote\n"
+"Linux n'a pas d'effet de ressort (la 1re ligne du journal dit \"spring no\").\n"
+"Le recentrage du jeu est alors calculé ici d'après la position du volant et\n"
+"envoyé comme une force constante. Laissez décoché si le volant se recentre déjà."
+msgstr ""
+"Für Lenkräder, die auf Stöße reagieren, sich in Kurven aber nicht zentrieren, weil der\n"
+"Linux-Treiber keinen Federeffekt hat (erste Protokollzeile „spring no“). Das Spiel\n"
+"berechnet die Rückstellkraft aus der Lenkradposition und sendet eine konstante Kraft.\n"
+"Deaktiviert lassen, wenn sich das Lenkrad bereits selbst zentriert."
+
+msgid ""
+"Le moteur du volant de la borne (recentrage, résistance, volant qui tire), sur l'appareil\n"
+"affecté à la direction ; une manette vibre quand la voiture est poussée. Actuellement : %s.\n"
+"Volants et retour de force ne sont pas encore testés sur du vrai matériel : avis bienvenus.\n"
+"Le journal va dans daytona.log, à côté de launcher.ini sous Windows, sinon dans le terminal."
+msgstr ""
+"Das Lenkgerät übernimmt Zentrierung, Widerstand und Zug des Arcade-Lenkrads.\n"
+"Gamepads vibrieren bei Stößen. Aktuell: %s.\n"
+"Tests mit echten Lenkrädern und Force Feedback stehen noch aus. Rückmeldungen sind willkommen.\n"
+"Unter Windows steht das Protokoll in daytona.log neben launcher.ini, sonst im Terminal."
+
+msgid "Commande"
+msgstr "Funktion"
+
+msgid "Clavier"
+msgstr "Tastatur"
+
+msgid "Manette"
+msgstr "Gamepad"
+
+msgid "Volant / joystick (expérimental)"
+msgstr "Lenkrad / Joystick (experimentell)"
+
+msgid "Appuyez sur une touche..."
+msgstr "Taste drücken ..."
+
+msgid "Appuyez ou bougez..."
+msgstr "Drücken oder bewegen ..."
+
+msgid "effacer"
+msgstr "löschen"
+
+msgid "Aussi loin que voulu, puis relâchez..."
+msgstr "Bis zum gewünschten Anschlag bewegen, dann loslassen ..."
+
+msgid "Appuyez, ou bougez à fond et relâchez..."
+msgstr "Drücken oder ganz auslenken und loslassen ..."
+
+msgid "Échap annule une affectation ; Retour arrière efface une touche."
+msgstr "Esc bricht die Zuweisung ab. Die Rücktaste löscht eine Belegung."
+
+msgid "Remettre les réglages par défaut"
+msgstr "Standardwerte wiederherstellen"
+
+msgid "Volume"
+msgstr "Lautstärke"
+
+msgid "Muet"
+msgstr "Stumm"
+
+msgid "Musique"
+msgstr "Musik"
+
+msgid "Effets"
+msgstr "Effekte"
+
+msgid ""
+"L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n"
+"100 %% et 100 %% : le mélange de la carte son de la borne."
+msgstr ""
+"Das Verhältnis von Musik zu Motor, Reifen und Aufprallgeräuschen.\n"
+"Bei 100 %% und 100 %% hörst du die Originalmischung der Arcade-Soundkarte."
+
+msgid "Arcade"
+msgstr "Arcade"
+
+msgid "La musique de la borne, jouée par sa carte son. Toujours disponible."
+msgstr "Originalmusik über die Arcade-Soundkarte. Immer verfügbar."
+
+msgid "Saturn / Windows (CD)"
+msgstr "Saturn / Windows (CD)"
+
+msgid "Les pistes du CD, en fichiers WAV que vous avez extraits de votre disque."
+msgstr "Titel deiner CD, die du als WAV-Dateien ausgelesen hast."
+
+msgid "Dreamcast"
+msgstr "Dreamcast"
+
+msgid "Les pistes de la version Dreamcast, en fichiers WAV extraits de votre disque."
+msgstr "Titel der Dreamcast-Version als WAV-Dateien von deiner Disc."
+
+msgid "Dans la ROM"
+msgstr "Im ROM"
+
+msgid "3 pistes sur 3 trouvées"
+msgstr "Alle 3 Titel gefunden"
+
+msgid "%d pistes sur 3 trouvées"
+msgstr "%d von 3 Titeln gefunden"
+
+msgid "Fichiers absents"
+msgstr "Dateien fehlen"
+
+msgid "Choisie"
+msgstr "Ausgewählt"
+
+msgid "Dossier des musiques (vide : musiques-locales, à côté du jeu)"
+msgstr "Musikordner (leer für „musiques-locales“ neben dem Spiel)"
+
+msgid "Les fichiers restent sur ce PC : le jeu ne les copie ni ne les envoie. S'il manque une piste, la musique de la borne la remplace."
+msgstr "Die Dateien bleiben auf diesem PC. Das Spiel kopiert oder versendet sie nicht. Bei fehlenden Titeln springt die Arcade-Musik ein."
+
+msgid "Moteur du son"
+msgstr "Sound-Engine"
+
+msgid "Son natif (expérimental, réinitialiser)"
+msgstr "Nativer Ton (experimentell, Zurücksetzen nötig)"
+
+msgid "Séquenceur et mixeur natifs ; le son de référence reste disponible pour comparer."
+msgstr "Nativer Sequenzer und Mixer. Der Referenzton bleibt zum Vergleich verfügbar."
+
+msgid "Impossible de lancer la course."
+msgstr "Das Rennen konnte nicht gestartet werden."
+
+msgid "SÃ©lectionnez votre ROM et activez deux Ã©crans en bureau Ã©tendu."
+msgstr "Wähle dein ROM aus und aktiviere den erweiterten Desktop mit zwei Bildschirmen."
+
+msgid " sur un écran à %.2f Hz"
+msgstr " auf einem Bildschirm mit %.2f Hz"
+
+msgid "vitesse de la borne, 57,52 images/s%s"
+msgstr "Arcade-Tempo, 57,52 FPS%s"
+
+msgid "à chaque rafraîchissement"
+msgstr "bei jedem Bildwechsel"
+
+msgid "tous les %d rafraîchissements"
+msgstr "alle %d Bildwechsel"
+
+msgid ", vitesse %+.1f %%"
+msgstr ", Tempo %+.1f %%"
+
+msgid "calé, %.2f images/s, une image %s%s%s"
+msgstr "synchronisiert, %.2f FPS, ein Bild %s%s%s"
+
+msgid "VRR, 57,52 images/s, chacune tenue 17,38 ms%s"
+msgstr "VRR, 57,52 FPS, je 17,38 ms pro Bild%s"
+
+msgid "Volant générique"
+msgstr "Standardlenkrad"
+
+msgid "Pédalier générique"
+msgstr "Standardpedale"
+
+msgid "Levier générique (H ou séquentiel)"
+msgstr "Standardschalthebel (H oder sequenziell)"
+
+msgid "Frein à main générique"
+msgstr "Standardhandbremse"
+
+msgid "Boîtier de boutons générique"
+msgstr "Standard-Tastenbox"
+
+msgid "Périphérique générique"
+msgstr "Standardgerät"
+
+msgid "volant (mode compatibilité)"
+msgstr "Lenkrad (Kompatibilitätsmodus)"
+
+msgid "volant à retour de force"
+msgstr "Lenkrad mit Force Feedback"
+
+msgid "base libre"
+msgstr "Basis ohne Lenkrad"
+
+msgid "Volant (base et jante)"
+msgstr "Lenkrad (Basis und Kranz)"
+
+msgid "Pédalier"
+msgstr "Pedale"
+
+msgid "Levier de vitesses"
+msgstr "Schalthebel"
+
+msgid "Frein à main"
+msgstr "Handbremse"
+
+msgid "Boîtier de boutons"
+msgstr "Tastenbox"
+
+msgid "Périphérique"
+msgstr "Gerät"
+
+msgid "aucune fonction"
+msgstr "keine Funktion"
+
+msgid "Volant"
+msgstr "Lenkrad"
+
+msgid "Bouton %d"
+msgstr "Taste %d"
+
+msgid "Volants, pédaliers et leviers : identifier, tester et affecter. Les affectations sont celles de la course."
+msgstr "Lenkräder, Pedale und Schalthebel erkennen, testen und belegen. Diese Belegungen gelten im Rennen."
+
+msgid "Périphériques connectés"
+msgstr "Verbundene Geräte"
+
+msgid "Aucun. Branchez le volant, attendez quelques secondes ; sous Windows, vérifiez qu'il apparaît dans « Configurer les contrôleurs de jeu USB » (joy.cpl)."
+msgstr "Keine Geräte gefunden. Schließe das Lenkrad an und warte einige Sekunden. Prüfe unter Windows, ob es unter „USB-Gamecontroller einrichten“ (joy.cpl) erscheint."
+
+msgid "Choisissez un périphérique à gauche."
+msgstr "Wähle links ein Gerät aus."
+
+msgid "USB %04x:%04x, %d boutons, %d axes, %d croix%s"
+msgstr "USB %04x:%04x, %d Tasten, %d Achsen, %d Steuerkreuze%s"
+
+msgid ", aussi vu comme manette"
+msgstr ", auch als Gamepad erkannt"
+
+msgid "Modèle non reconnu%s : profil générique. Choisissez le modèle ci-dessous s'il figure dans la liste."
+msgstr "Modell unbekannt%s. Das Standardprofil ist aktiv. Wähle unten dein Modell, falls es aufgeführt ist."
+
+msgid "La jante envoie ses boutons par la base : SDL ne dit pas quelle jante est montée."
+msgstr "Der Lenkradkranz meldet seine Tasten über die Basis. SDL erkennt den montierten Kranz nicht."
+
+msgid "Automatique : "
+msgstr "Automatisch: "
+
+msgid "Modèle"
+msgstr "Modell"
+
+msgid " (conflit)"
+msgstr " (Konflikt)"
+
+msgid "Axe %d"
+msgstr "Achse %d"
+
+msgid "Actuellement : %s"
+msgstr "Aktuell: %s"
+
+msgid "Aucune fonction"
+msgstr "Keine Funktion"
+
+msgid "Aussi loin que voulu, puis relâchez... (Échap : annuler)"
+msgstr "Bis zum gewünschten Anschlag bewegen, dann loslassen ... (Esc zum Abbrechen)"
+
+msgid "Bougez l'axe à fond puis relâchez (Échap : annuler)"
+msgstr "Achse ganz auslenken und loslassen (Esc zum Abbrechen)"
+
+msgid ""
+"Bouton %d%s : %s%s\n"
+msgstr ""
+"Taste %d%s: %s%s\n"
+
+msgid " (appuyé)"
+msgstr " (gedrückt)"
+
+msgid "Hors dessin : boutons %d à %d. Appuyez pour les voir ici."
+msgstr "Außerhalb der Grafik liegen die Tasten %d bis %d. Zum Anzeigen drücken."
+
+msgid "Conflit : %s et %s sur la même commande (%s)."
+msgstr "Konflikt: %s und %s nutzen dieselbe Eingabe (%s)."
+
+msgid "Braquage"
+msgstr "Lenkeinschlag"
+
+msgid "Levier : %s   Grille en H : %s   Séquentiel : %s%s"
+msgstr "Schalthebel: %s   H-Schaltung: %s   Sequenziell: %s%s"
+
+msgid "affecté"
+msgstr "belegt"
+
+msgid "non affecté"
+msgstr "frei"
+
+msgid " (non affecté)"
+msgstr " (nicht belegt)"
+
+msgid "Retour de force et vibrations"
+msgstr "Force Feedback und Vibration"
+
+msgid "Avant un essai : mains hors du volant, rien autour. L'essai s'arrête seul à la fin."
+msgstr "Vor dem Test Hände vom Lenkrad nehmen und Platz schaffen. Der Test endet automatisch."
+
+msgid "Intensité de l'essai"
+msgstr "Teststärke"
+
+msgid "Forte intensité : une base directe peut tourner vivement."
+msgstr "Hohe Kraft! Ein Direktantrieb kann das Lenkrad ruckartig drehen."
+
+msgid "Effet envoyé au périphérique."
+msgstr "Effekt an das Gerät gesendet."
+
+msgid "Effet refusé : %s"
+msgstr "Effekt abgelehnt: %s"
+
+msgid "Non exposé par ce périphérique ou son pilote."
+msgstr "Gerät oder Treiber stellt diesen Effekt nicht bereit."
+
+msgid "Tester le retour de force (impulsion vers la droite)"
+msgstr "Force Feedback testen (Impuls nach rechts)"
+
+msgid "Vers la gauche"
+msgstr "Nach links"
+
+msgid "Force constante (1,5 s)"
+msgstr "Konstante Kraft (1,5 s)"
+
+msgid "Ressort (2 s)"
+msgstr "Feder (2 s)"
+
+msgid "Friction (2 s)"
+msgstr "Reibung (2 s)"
+
+msgid "Vibrations (0,5 s)"
+msgstr "Vibration (0,5 s)"
+
+msgid "ARRÊT"
+msgstr "STOPP"
+
+msgid "Essai en cours..."
+msgstr "Test läuft ..."
+
+msgid "Aucun essai en cours."
+msgstr "Kein Test aktiv."
+
+msgid "Indisponible ici : %s."
+msgstr "Hier nicht verfügbar: %s."
+
+msgid "Pilote du retour de force : %s"
+msgstr "Force-Feedback-Treiber: %s"
+
+msgid "Vibreurs de pédales et pédales actives : pilotés par le logiciel de leur fabricant, pas par SDL ; non pris en charge pour l'instant. Les pédales restent utilisables pour conduire."
+msgstr "Für Pedalvibration und aktive Pedale ist die Herstellersoftware zuständig. SDL unterstützt diese Effekte derzeit nicht. Die Pedale lassen sich zum Fahren nutzen."
+
+msgid "L'avez-vous senti tirer vers la droite ?"
+msgstr "Hast du einen Zug nach rechts gespürt?"
+
+msgid "L'avez-vous senti tirer vers la gauche ?"
+msgstr "Hast du einen Zug nach links gespürt?"
+
+msgid "Oui, dans ce sens"
+msgstr "Ja, in diese Richtung"
+
+msgid "Sens correct : rien à changer."
+msgstr "Richtung stimmt. Keine Änderung nötig."
+
+msgid "Non, dans l'autre sens"
+msgstr "Nein, in die Gegenrichtung"
+
+msgid "« Inverser la force » a été changé ; refaites l'essai pour vérifier."
+msgstr "„Kraftrichtung umkehren“ wurde geändert. Wiederhole den Test zur Kontrolle."
+
+msgid "Rien senti"
+msgstr "Nichts gespürt"
+
+msgid "Rien senti : augmentez un peu l'intensité, vérifiez le logiciel du fabricant (force globale, mode PC) et que le jeu est autorisé à piloter le volant."
+msgstr "Nichts gespürt? Erhöhe die Teststärke leicht. Prüfe Gesamtstärke und PC-Modus in der Herstellersoftware und ob das Spiel auf das Lenkrad zugreifen darf."
+
+msgid "Senti"
+msgstr "Gespürt"
+
+msgid "Effet senti."
+msgstr "Effekt spürbar."
+
+msgid "Rien senti : cet effet n'est peut-être pas rendu par ce pilote."
+msgstr "Nichts gespürt? Vielleicht unterstützt der Treiber diesen Effekt nicht."
+
+msgid "En course : retour de force %d %%%s."
+msgstr "Im Rennen: Force Feedback %d %%%s."
+
+msgid ", force inversée"
+msgstr ", Kraftrichtung umgekehrt"
+
+msgid "Journal des commandes (diagnostic)"
+msgstr "Eingabeprotokoll (Diagnose)"
+
+msgid "Écrit dans daytona.log chaque appui et relâchement, les affectations relues et les actions reçues en course. Utile pour un signalement."
+msgstr "Protokolliert Drücken und Loslassen, geladene Tastenbelegungen und Aktionen im Rennen in daytona.log. Hilft bei Fehlerberichten."
+
+msgid "Joueurs sur ce PC"
+msgstr "Spieler an diesem PC"
+
+msgid "1 joueur (solo)"
+msgstr "1 Spieler (Solo)"
+
+msgid "2 joueurs en local"
+msgstr "2 Spieler lokal"
+
+msgid "3 joueurs en local (expérimental)"
+msgstr "3 Spieler lokal (experimentell)"
+
+msgid "Joueur 3"
+msgstr "Spieler 3"
+
+msgid "Préparation de la course à trois…"
+msgstr "Rennen für drei wird vorbereitet …"
+
+msgid "Vérifiez la ROM et les écrans du multijoueur local."
+msgstr "Prüfe das ROM und die Bildschirme für den lokalen Mehrspielermodus."
+
+msgid "Sur l'accueil, choisissez deux ou trois joueurs puis Jouer. Course sur Beginner, de jour. J1 utilise le clavier ou un volant. J2 et J3 ont chacun une manette."
+msgstr "Wähle im Hauptmenü zwei oder drei Spieler und dann „Spielen“. Ihr fahrt tagsüber auf Beginner. Spieler 1 nutzt Tastatur oder Lenkrad, Spieler 2 und 3 je ein Gamepad."
+
+msgid "Multijoueur local"
+msgstr "Lokaler Mehrspieler"
+
+msgid "TROIS JOUEURS"
+msgstr "DREI SPIELER"
+
+msgid "Partie en réseau"
+msgstr "Netzwerkspiel"
+
+msgid "Héberger une partie"
+msgstr "Spiel hosten"
+
+msgid "Partagez le code de la partie avec les autres joueurs."
+msgstr "Teile den Spielcode mit den anderen Spielern."
+
+msgid "Tours sur Beginner, Advanced et Expert. En réseau, l’hôte choisit la durée de la course."
+msgstr "Runden auf Beginner, Advanced und Expert. Im Netzwerk legt der Host die Renndauer fest."
+
+msgid "Course terminée"
+msgstr "Rennen beendet"
+
+msgid "Rejoindre"
+msgstr "Beitreten"
+
+msgid "Collez le code de partie reçu de l'hôte, puis Rejoindre."
+msgstr "Füge den Spielcode des Hosts ein und wähle „Beitreten“."
+
+msgid "Code de partie :"
+msgstr "Spielcode:"
+
+msgid "Copier"
+msgstr "Kopieren"
+
+msgid "Lancer la partie"
+msgstr "Spiel starten"
+
+msgid "Quitter la partie"
+msgstr "Spiel verlassen"
+
+msgid "Les joueurs sur un autre réseau ont besoin que ce port soit ouvert sur votre box."
+msgstr "Für Spieler aus anderen Netzwerken musst du diesen Port am Router freigeben."
+
+msgid "Anneau de bornes (ancien mode, réglages à la main)"
+msgstr "Automatenring (alter Modus, manuelle Einrichtung)"
+
+msgid "Connexion à l'hôte..."
+msgstr "Verbindung zum Host ..."
+
+msgid "En attente de joueurs : %d/%d"
+msgstr "Warte auf Spieler: %d/%d"
+
+msgid "Dans la partie : %d joueurs. L'hôte lance la course."
+msgstr "%d Spieler dabei. Der Host startet das Rennen."
+
+msgid "Relié : borne %d sur %d"
+msgstr "Verbunden: Automat %d von %d"
+
+msgid "Borne %d sur %d : liaison en cours..."
+msgstr "Automat %d von %d: Verbindung läuft ..."
+
+msgid "Versions du jeu différentes : l'hôte a la %s, vous la %s."
+msgstr "Unterschiedliche Spielversionen. Host: %s, du: %s."
+
+msgid "Port déjà utilisé : impossible d'héberger."
+msgstr "Port bereits belegt. Hosten nicht möglich."
+
+msgid "Code de partie illisible."
+msgstr "Ungültiger Spielcode."
+
+msgid "Adresse de l'hôte introuvable."
+msgstr "Adresse des Hosts nicht gefunden."
+
+msgid "L'hôte ne répond pas."
+msgstr "Der Host antwortet nicht."
+
+msgid "Versions du jeu différentes."
+msgstr "Unterschiedliche Spielversionen."
+
+msgid "La partie est complète (8 bornes)."
+msgstr "Die Partie ist voll (8 Automaten)."
+
+msgid "La course a déjà commencé."
+msgstr "Das Rennen hat bereits begonnen."
+
+msgid "Version de liaison incompatible : mettez le jeu à jour."
+msgstr "Netzwerkversion inkompatibel. Aktualisiere das Spiel."
+
+msgid "Un joueur a quitté la partie."
+msgstr "Ein Spieler hat die Partie verlassen."
+
+msgid "L'hôte a quitté la partie."
+msgstr "Der Host hat die Partie verlassen."
+
+msgid "Un joueur ne suit plus (réseau trop lent)."
+msgstr "Ein Spieler kommt nicht mehr mit (Netzwerk zu langsam)."
+
+msgid "Internet : ouverture du port sur la box..."
+msgstr "Internet: Port am Router wird geöffnet ..."
+
+msgid "Internet : port %d ouvert sur la box (adresse publique %s). Le code marche aussi hors de chez vous."
+msgstr "Internet: Port %d am Router geöffnet (öffentliche Adresse %s). Der Code funktioniert auch außerhalb deines Netzwerks."
+
+msgid "Internet : la box n'a pas répondu (UPnP désactivé ?). Pour des joueurs hors de chez vous, ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "Internet: Der Router antwortet nicht. Ist UPnP deaktiviert? Gib für externe Spieler den TCP-Port %d am Router für diesen PC frei."
+
+msgid "Internet : la box a refusé d'ouvrir le port. Ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "Internet: Der Router hat die Portfreigabe abgelehnt. Gib den TCP-Port %d am Router für diesen PC frei."
+
+msgid "Internet : la box n'a pas d'adresse publique (partagée par l'opérateur). Seuls les joueurs de votre réseau peuvent rejoindre."
+msgstr "Internet: Dein Router hat keine eigene öffentliche Adresse. Der Anbieter teilt die Adresse unter mehreren Kunden. Nur Spieler in deinem Netzwerk können beitreten."
+
+msgid "Relais Internet"
+msgstr "Internet-Relay"
+
+msgid "Pour jouer avec des amis hors de chez vous sans régler la box. Tous les joueurs mettent la même adresse."
+msgstr "Spiele mit Freunden außerhalb deines Netzwerks, ohne den Router zu konfigurieren. Alle geben dieselbe Adresse ein."
+
+msgid "Relais Internet : connexion..."
+msgstr "Internet-Relay: Verbindung wird hergestellt ..."
+
+msgid "Relais Internet : prêt. Les joueurs hors de chez vous passent par lui si besoin."
+msgstr "Internet-Relay bereit. Externe Spieler nutzen es bei Bedarf."
+
+msgid "Partie rejointe par le relais Internet."
+msgstr "Über das Internet-Relay beigetreten."
+
+msgid "Relais Internet : en attente de la box..."
+msgstr "Internet-Relay wartet auf den Router ..."
+
+msgid "Passage par le relais Internet..."
+msgstr "Verbindung über das Internet-Relay ..."
+
+msgid "Relais Internet injoignable."
+msgstr "Internet-Relay nicht erreichbar."
+
+msgid "Le relais Internet a refusé la connexion."
+msgstr "Das Internet-Relay hat die Verbindung abgelehnt."
+
+msgid "Adresse du relais Internet illisible."
+msgstr "Ungültige Adresse für das Internet-Relay."
+
+msgid "Relais Internet : impossible d'ouvrir le pont local."
+msgstr "Internet-Relay: Lokale Brücke konnte nicht geöffnet werden."
+
+msgid "Le relais ne trouve pas cette partie (l'hôte n'y est pas)."
+msgstr "Das Relay findet diese Partie nicht. Der Host ist dort nicht angemeldet."
+
+msgid "Partie pleine sur le relais."
+msgstr "Die Partie auf dem Relay ist voll."
+
+msgid "Ce code de partie est déjà utilisé sur le relais."
+msgstr "Dieser Spielcode ist auf dem Relay bereits vergeben."
+
+msgid "Liaison avec le relais Internet perdue."
+msgstr "Verbindung zum Internet-Relay verloren."
+
+msgid "Relais Internet non disponible sur ce système."
+msgstr "Internet-Relay auf diesem System nicht verfügbar."
+
+msgid "Course choisie par l'hôte : %s, %d tours"
+msgstr "Auswahl des Hosts: %s, %d Runden"
+
+msgid "Course terminée. En attente des autres joueurs : %d/%d"
+msgstr "Rennen beendet. Warte auf die anderen Spieler: %d/%d"
+
+msgid "Connexion aux autres joueurs..."
+msgstr "Verbindung zu den anderen Spielern ..."
+
+msgid "Sur la ligne de départ : %d joueurs sur %d"
+msgstr "Am Start: %d von %d Spielern"
+
+msgid "Pilotes prêts : %d/%d"
+msgstr "Bereit: %d/%d"
+
+msgid "Je suis prêt"
+msgstr "Ich bin bereit"
+
+msgid "Copier le lien d’invitation"
+msgstr "Einladungslink kopieren"
+
+msgid "Inviter sur Discord"
+msgstr "Auf Discord einladen"
+
+msgid "Envoi impossible. Réessayez ou copiez le lien."
+msgstr "Senden fehlgeschlagen. Versuche es erneut oder kopiere den Link."
+
+msgid "Envoi sur Discord…"
+msgstr "Wird an Discord gesendet …"
+
+msgid "Invitation publiée sur Discord."
+msgstr "Einladung auf Discord veröffentlicht."
+
+msgid "Créer une course et inviter sur Discord"
+msgstr "Rennen erstellen und auf Discord einladen"
+
+msgid "Annonce Discord indisponible. Partagez le code ou le lien."
+msgstr "Discord-Nachricht nicht verfügbar. Teile den Code oder Link."
+
+msgid "Salle d’attente"
+msgstr "Warteraum"
+
+msgid "Prêt · Annuler"
+msgstr "Bereit · Zurücknehmen"
+
+msgid "Joueurs dans la salle"
+msgstr "Spieler im Warteraum"
+
+msgid "Hôte"
+msgstr "Host"
+
+msgid "Vous"
+msgstr "Du"
+
+msgid "Autre pilote %d"
+msgstr "Fahrer %d"
+
+msgid "Panneau de Beginner"
+msgstr "Schild auf Beginner"
+
+msgid "Yeux d'origine"
+msgstr "Originalaugen"
+
+msgid "Logo RUA animé"
+msgstr "Animiertes RUA-Logo"
+
+msgid "Mire de couleurs"
+msgstr "Farbtestbild"
+
+msgid "Sur le panneau avant Sonic, en rendu matériel Direct3D 12."
+msgstr "Auf dem Schild vor Sonic bei Hardware-Rendering mit Direct3D 12."
+
+msgid "Impossible d'enregistrer ce choix."
+msgstr "Auswahl konnte nicht gespeichert werden."
+
+msgid "Lecteur en course"
+msgstr "Musikplayer im Rennen"
+
+msgid "Ma liste de lecture"
+msgstr "Meine Playlist"
+
+msgid "Afficher dans le HUD"
+msgstr "Im HUD anzeigen"
+
+msgid "Aléatoire"
+msgstr "Zufall"
+
+msgid "Un morceau en boucle"
+msgstr "Titel wiederholen"
+
+msgid "Boucle complète"
+msgstr "Alle wiederholen"
+
+msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgstr "Alle Titel wiederholen, einen Titel wiederholen oder zufällig abspielen."
+
+msgid "Choisir un dossier..."
+msgstr "Ordner wählen ..."
+
+msgid "Actualiser"
+msgstr "Aktualisieren"
+
+msgid "Dossier par défaut"
+msgstr "Standardordner"
+
+msgid "Lecture du dossier..."
+msgstr "Ordner wird gelesen ..."
+
+msgid "Aucun morceau lisible. Musique habituelle conservée."
+msgstr "Keine abspielbaren Titel. Die bisherige Musik bleibt aktiv."
+
+msgid "Morceaux disponibles : %d"
+msgstr "Verfügbare Titel: %d"
+
+msgid "Précédent"
+msgstr "Zurück"
+
+msgid "Lecture / Pause"
+msgstr "Wiedergabe / Pause"
+
+msgid "Suivant"
+msgstr "Weiter"
+
+msgid "Mode de lecture"
+msgstr "Wiedergabemodus"
+
+msgid "Déjà utilisée"
+msgstr "Bereits belegt"
+
+msgid "Touche réservée ou déjà attribuée."
+msgstr "Taste reserviert oder bereits belegt."
+
+msgid "Appuyez sur une touche. Échap pour annuler."
+msgstr "Taste drücken. Esc zum Abbrechen."
+
+msgid "WAV, MP3 et FLAC. Position et taille dans Image et HUD."
+msgstr "WAV, MP3 und FLAC. Position und Größe unter „Bild und HUD“."
+
+msgid "Rétablir les touches"
+msgstr "Tasten zurücksetzen"
+
+msgid "Bande-son du circuit"
+msgstr "Streckenmusik"
+
+msgid "Répéter la liste / Répéter le titre / Aléatoire"
+msgstr "Alle wiederholen / Titel wiederholen / Zufall"
+
+msgid "Maj G"
+msgstr "Umschalt L"
+
+msgid "Maj D"
+msgstr "Umschalt R"
+
+msgid "Vérifie la touche dans Réglages > Son"
+msgstr "Taste unter „Optionen > Ton“ prüfen"
+
+msgid "Liste vide - voir Son"
+msgstr "Liste leer – siehe Ton"
+
+msgid "Choisir le dossier dans Réglages > Son"
+msgstr "Ordner unter „Optionen > Ton“ wählen"
+
+msgid "Ouvrir le dossier"
+msgstr "Ordner öffnen"
+
+msgid "Dossier inaccessible. Choisis un dossier dans Réglages > Son."
+msgstr "Ordner nicht erreichbar. Wähle einen Ordner unter „Optionen > Ton“."
+
+msgid "Temps"
+msgstr "Zeiten"
+
+msgid "Position"
+msgstr "Position"
+
+msgid "Minicarte"
+msgstr "Minikarte"
+
+msgid "Glissez un élément dans l’image, ou sélectionnez son nom puis cliquez à l’endroit voulu."
+msgstr "Ziehe ein Element ins Bild oder wähle seinen Namen und klicke auf die gewünschte Stelle."
+
+msgid "Lecteur visible en course"
+msgstr "Player im Rennen anzeigen"
+
+msgid "Taille"
+msgstr "Größe"
+
+msgid "Replacer en bas à gauche"
+msgstr "Nach links unten"
+
+msgid "Style du lecteur"
+msgstr "Player-Stil"
+
+msgid "Autoradio vert"
+msgstr "Autoradio grün"
+
+msgid "Autoradio ambre"
+msgstr "Autoradio in Bernstein"
+
+msgid "Moderne"
+msgstr "Modern"
+
+msgid "Cassette audio"
+msgstr "Kassette"
+
+msgid "Cassette or"
+msgstr "Goldene Kassette"
+
+msgid "Cassette argent"
+msgstr "Silberne Kassette"
+
+msgid "Cassette aléatoire"
+msgstr "Zufällige Kassette"
+
+msgid "Masquer après 5 s"
+msgstr "Nach 5 s ausblenden"
+
+msgid "Aperçu. Activez la liste de lecture dans Son."
+msgstr "Vorschau. Aktiviere die Playlist unter „Ton“."
+
+msgid "Aperçu simulé"
+msgstr "Simulierte Vorschau"
+
+msgid "Rétablir au centre"
+msgstr "Zur Mitte"
+
+msgid "Rétablir aux bords"
+msgstr "An die Ränder"
+
+msgid "Compact"
+msgstr "Kompakt"
+
+msgid "Vol -"
+msgstr "Leiser"
+
+msgid "Vol +"
+msgstr "Lauter"
+
+msgid "Préc."
+msgstr "Zurück"
+
+msgid "Suiv."
+msgstr "Weiter"
+
+msgid "Lire"
+msgstr "Abspielen"
+
+msgid "Mode de jeu (cliquer à nouveau : durée)"
+msgstr "Spielmodus (erneut klicken für Renndauer)"
+
+msgid "Normale"
+msgstr "Normal"
+
+msgid "%s · %d tours"
+msgstr "%s · %d Runden"
+
+msgid "Halos des feux"
+msgstr "Leuchthöfe"
+
+msgid "Halo autour des lumières"
+msgstr "Lichtschein"
+
+msgid "Éclat en étoile"
+msgstr "Sternstrahlen"
+
+msgid "Seuls les feux plus vifs que leurs alentours brillent : lampadaires, projecteurs, feux des voitures. La piste, le ciel et le HUD restent nets. Les deux à 0 : effet coupé, sans aucun coût. Se règle pendant la course."
+msgstr "Nur Lichtquellen, die heller als ihre Umgebung sind, leuchten nach. Das gilt für Straßenlampen, Flutlichter und Fahrzeugleuchten. Strecke, Himmel und HUD bleiben scharf. Beide Regler auf 0 schalten den Effekt ohne Rechenaufwand ab. Im Rennen einstellbar."
+
+msgid "Arrêt"
+msgstr "Aus"
+
+msgid "Pénombre"
+msgstr "Dämmerlicht"
+
+msgid "Pénombre sur Beginner"
+msgstr "Dämmerlicht auf Beginner"
+
+msgid "Origine"
+msgstr "Original"
+
+msgid "Assombrit le clair de lune et le cumul des projecteurs au départ. 0 : éclairage d'origine."
+msgstr "Dämpft das Mondlicht und die überlagerten Lichtkegel am Start. 0 entspricht der ursprünglichen Beleuchtung."
+
+msgid "Durée de course"
+msgstr "Renndauer"
+
+msgid "Normale (8, 4 et 2 tours)"
+msgstr "Normal (8, 4 und 2 Runden)"
+
+msgid "Grand Prix (20, 10 et 5 tours)"
+msgstr "Grand Prix (20, 10 und 5 Runden)"
+
+msgid "Endurance"
+msgstr "Langstrecke"
+
+msgid "Endurance (80, 40 et 20 tours)"
+msgstr "Langstrecke (80, 40 und 20 Runden)"
+
+msgid "Langue / Language"
+msgstr "Sprache / Language"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "VOL"
+msgstr "VOL"

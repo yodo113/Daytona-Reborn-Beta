@@ -1,5 +1,6 @@
 // Policy, list bounds and observer isolation without ROM data.
 #include "runtime/enhance.h"
+#include "runtime/course_camera.h"
 #include "runtime/enhance_diagnostics.h"
 #include "runtime/scenery.h"
 #include <cstdio>
@@ -163,5 +164,61 @@ int main() {
     rt::hook_scenery_cost(cpu);
     check(bus.state.measured.budget_checks == 2 && bus.state.measured.budget_rejections == 1 &&
           bus.state.measured.cost_peak == 6000 && bus.writes == 0, "observers follow unsigned strict comparison without writes");
+    Memory imported;
+    rt::Cpu player(&imported);
+    imported.state.imported_course = true;
+    imported.state.width = 896;
+    rt::Enhance::draw_distance = 2;
+    constexpr uint32_t grid = 0x02800000, models = 0x02700000;
+    imported.write_dword(0x501420, grid);
+    player.m_r[8] = 0x77;
+    player.m_r[9] = 1u << 2;
+    for (unsigned i = 0; i < 256; ++i) {
+        imported.write_dword(grid + 4 * i, models + 16 * i);
+        if (i % 10 == 0) imported.write_dword(models + 16 * i, 1);
+    }
+    rt::hook_draw_list(player);
+    auto sparse = imported.list();
+    check(sparse.size() == 26 && sparse.front() == 0 && sparse.back() == 250, "empty grid entries cost no draw slots");
+    for (unsigned i = 0; i < 256; ++i) imported.write_dword(models + 16 * i, 1);
+    imported.write_byte(0x501700, 0x55);
+    rt::hook_draw_list(player);
+    auto dense = imported.list();
+    player.m_r[9] = 1u << 22;
+    rt::hook_draw_list(player);
+    check(dense.size() == 63 && dense == imported.list() && imported.read_byte(0x501700) == 0x55,
+          "turning cannot evict nearby scenery or overflow the list");
+    for (int y = 4; y <= 10; ++y)
+        for (int x = 4; x <= 10; ++x)
+            check(std::count(dense.begin(), dense.end(), x + 16 * y) == 1, "complete 7x7 neighbourhood");
+    imported.state.custom_budget = 8000;
+    rt::hook_draw_list(player);
+    check(imported.list().front() == 0x77 && imported.read_dword(0x5010f4) == 8000, "custom budget prioritizes nearby terrain");
+
+    imported.write_byte(0x5010a0, 22);
+    imported.write_dword(0x501270, 0x50d980);
+    imported.write_dword(0x50d980, 0x80000020);
+    imported.write_dword(0x50d98c, 0x65b4);
+    imported.write_dword(0x5014a4, 1);
+    imported.write_dword(0x5014a0, 411);
+    imported.write_dword(0x50149c, 0x02806b78);
+    rt::course_camera_tick(imported);
+    check(imported.read_dword(0x50d98c) == 0x65b4, "unrelated camera script untouched");
+    for (auto hold : {0x02806c78, 0x02806f90, 0x0280711c}) {
+        imported.write_dword(0x50149c, hold);
+        imported.write_dword(0x50d98c, 0x65b4);
+        imported.write_dword(0x5014a0, 410);
+        rt::course_camera_tick(imported);
+        check(imported.read_dword(0x50d98c) == 0x65b4, "let first intro finish");
+        imported.write_dword(0x5014a0, 411);
+        rt::course_camera_tick(imported);
+        check(imported.read_dword(0x50d98c) == 0x6ac4, "transfer to native player camera");
+    }
+    imported.write_byte(0x5010a0, 23);
+    imported.write_dword(0x50d980, 0x20);
+    imported.write_dword(0x5014a4, 0);
+    rt::course_camera_tick(imported);
+    check(imported.read_dword(0x5014a4) == 1 && imported.read_dword(0x50d98c) == 0x65b4 &&
+          imported.read_dword(0x50d980) == 0x80000020, "finish resumes local camera, preserving task flags");
     return failures ? 1 : 0;
 }

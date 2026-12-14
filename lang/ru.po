@@ -1,0 +1,1549 @@
+# Daytona Arcade Native: ru
+
+msgid "Panneau de Beginner"
+msgstr "Щит на трассе Beginner"
+
+msgid "Yeux d'origine"
+msgstr "Исходные глаза"
+
+msgid "Logo RUA animé"
+msgstr "Анимация логотипа RUA"
+
+msgid "Mire de couleurs"
+msgstr "Цветные полосы"
+
+msgid "Sur le panneau avant Sonic, en rendu matériel Direct3D 12."
+msgstr "На щите перед Sonic, аппаратный рендер Direct3D 12."
+
+msgid "Impossible d'enregistrer ce choix."
+msgstr "Не удалось сохранить этот выбор."
+
+msgid "Lecteur en course"
+msgstr "Плеер в заезде"
+
+msgid "Ma liste de lecture"
+msgstr "Мой плейлист"
+
+msgid "Afficher dans le HUD"
+msgstr "Показать в HUD"
+
+msgid "Aléatoire"
+msgstr "Вперемешку"
+
+msgid "Un morceau en boucle"
+msgstr "Повтор трека"
+
+msgid "Boucle complète"
+msgstr "Повтор списка"
+
+msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgstr "Повторять список, один трек или слушать в случайном порядке."
+
+msgid "Choisir un dossier..."
+msgstr "Выбрать папку..."
+
+msgid "Actualiser"
+msgstr "Обновить"
+
+msgid "Dossier par défaut"
+msgstr "Папка по умолчанию"
+
+msgid "Lecture du dossier..."
+msgstr "Чтение папки..."
+
+msgid "Aucun morceau lisible. Musique habituelle conservée."
+msgstr "Нет подходящих треков. Продолжит играть обычная музыка."
+
+msgid "Morceaux disponibles : %d"
+msgstr "Доступно треков: %d"
+
+msgid "Précédent"
+msgstr "Предыдущий"
+
+msgid "Lecture / Pause"
+msgstr "Пуск / пауза"
+
+msgid "Suivant"
+msgstr "Следующий"
+
+msgid "Mode de lecture"
+msgstr "Режим плеера"
+
+msgid "Muet"
+msgstr "Без звука"
+
+msgid "Déjà utilisée"
+msgstr "Уже занята"
+
+msgid "Touche réservée ou déjà attribuée."
+msgstr "Клавиша зарезервирована или уже назначена."
+
+msgid "Appuyez sur une touche. Échap pour annuler."
+msgstr "Нажмите клавишу. Esc отменяет."
+
+msgid "WAV, MP3 et FLAC. Position et taille dans Image et HUD."
+msgstr "WAV, MP3 и FLAC. Положение и размер в разделе Изображение и HUD."
+
+msgid "Rétablir les touches"
+msgstr "Сбросить клавиши"
+
+msgid "Bande-son du circuit"
+msgstr "Музыка трассы"
+
+msgid "Répéter la liste / Répéter le titre / Aléatoire"
+msgstr "Повтор списка / Повтор трека / Вперемешку"
+
+msgid "Maj G"
+msgstr "Л. Shift"
+
+msgid "Maj D"
+msgstr "П. Shift"
+
+msgid "Vérifie la touche dans Réglages > Son"
+msgstr "Проверьте клавишу в разделе «Настройки > Звук»"
+
+msgid "Liste vide - voir Son"
+msgstr "Список пуст — см. Звук"
+
+msgid "Choisir le dossier dans Réglages > Son"
+msgstr "Выберите папку в разделе «Настройки > Звук»"
+
+msgid "Ouvrir le dossier"
+msgstr "Открыть папку"
+
+msgid "Dossier inaccessible. Choisis un dossier dans Réglages > Son."
+msgstr "Папка недоступна. Выберите папку в разделе «Настройки > Звук»."
+
+msgid "Temps"
+msgstr "Время"
+
+msgid "Position"
+msgstr "Позиция"
+
+msgid "Minicarte"
+msgstr "Миникарта"
+
+msgid "Glissez un élément dans l’image, ou sélectionnez son nom puis cliquez à l’endroit voulu."
+msgstr "Перетащите элемент по изображению или выберите его имя и щёлкните в нужном месте."
+
+msgid "Lecteur visible en course"
+msgstr "Плеер виден в заезде"
+
+msgid "Musique"
+msgstr "Музыка"
+
+msgid "Taille"
+msgstr "Размер"
+
+msgid "Replacer en bas à gauche"
+msgstr "Вернуть в левый нижний угол"
+
+msgid "Style du lecteur"
+msgstr "Стиль плеера"
+
+msgid "Autoradio vert"
+msgstr "Зелёная магнитола"
+
+msgid "Autoradio ambre"
+msgstr "Янтарная магнитола"
+
+msgid "Moderne"
+msgstr "Современный"
+
+msgid "Cassette audio"
+msgstr "Аудиокассета"
+
+msgid "Cassette or"
+msgstr "Золотая кассета"
+
+msgid "Cassette argent"
+msgstr "Серебряная кассета"
+
+msgid "Cassette aléatoire"
+msgstr "Случайная кассета"
+
+msgid "Masquer après 5 s"
+msgstr "Скрыть через 5 с"
+
+msgid "Aperçu. Activez la liste de lecture dans Son."
+msgstr "Предпросмотр. Включите плейлист в разделе «Звук»."
+
+msgid "Aperçu simulé"
+msgstr "Предпросмотр"
+
+msgid "Rétablir au centre"
+msgstr "Вернуть в центр"
+
+msgid "Rétablir aux bords"
+msgstr "Вернуть к краям"
+
+msgid "Compact"
+msgstr "Компактный"
+
+msgid "Vol -"
+msgstr "Гр. -"
+
+msgid "Vol +"
+msgstr "Гр. +"
+
+msgid "Préc."
+msgstr "Пред."
+
+msgid "Suiv."
+msgstr "След."
+
+msgid "Lire"
+msgstr "Пуск"
+
+msgid "Volume"
+msgstr "Громкость"
+
+msgid "Tourner à gauche"
+msgstr "Поворот влево"
+
+msgid "Tourner à droite"
+msgstr "Поворот вправо"
+
+msgid "Accélérer"
+msgstr "Газ"
+
+msgid "Freiner"
+msgstr "Тормоз"
+
+msgid "Vitesse 1"
+msgstr "Передача 1"
+
+msgid "Vitesse 2"
+msgstr "Передача 2"
+
+msgid "Vitesse 3"
+msgstr "Передача 3"
+
+msgid "Vitesse 4"
+msgstr "Передача 4"
+
+msgid "Monter un rapport"
+msgstr "Передача вверх"
+
+msgid "Descendre un rapport"
+msgstr "Передача вниз"
+
+msgid "Vue 1 (rouge)"
+msgstr "Вид 1 (красный)"
+
+msgid "Vue 2 (bleue)"
+msgstr "Вид 2 (синий)"
+
+msgid "Vue 3 (jaune)"
+msgstr "Вид 3 (жёлтый)"
+
+msgid "Vue 4 (verte)"
+msgstr "Вид 4 (зелёный)"
+
+msgid "Pièce"
+msgstr "Монета"
+
+msgid "Start"
+msgstr "Start"
+
+msgid "Test"
+msgstr "Test"
+
+msgid "Service"
+msgstr "Service"
+
+msgid "Bouton "
+msgstr "Кнопка "
+
+msgid "Gâchette "
+msgstr "Курок "
+
+msgid "Axe "
+msgstr "Ось "
+
+msgid "Croix "
+msgstr "Крест "
+
+msgid "haut"
+msgstr "вверх"
+
+msgid "bas"
+msgstr "вниз"
+
+msgid "gauche"
+msgstr "влево"
+
+msgid "droite"
+msgstr "вправо"
+
+msgid " (non connecté)"
+msgstr " (не подключён)"
+
+msgid "volant (retour de force)"
+msgstr "руль (отдача)"
+
+msgid "volant (retour de force non ouvert ; nouvel essai)"
+msgstr "руль (отдача не открыта; повтор)"
+
+msgid "manette (vibrations)"
+msgstr "геймпад (вибрация)"
+
+msgid "aucun"
+msgstr "нет"
+
+msgid "Impulsion courte"
+msgstr "Короткий импульс"
+
+msgid "Force constante"
+msgstr "Постоянная сила"
+
+msgid "Effet ressort"
+msgstr "Пружина"
+
+msgid "Friction"
+msgstr "Трение"
+
+msgid "Vibrations"
+msgstr "Вибрация"
+
+msgid "Aucun périphérique choisi."
+msgstr "Устройство не выбрано."
+
+msgid "Le retour de force n'a pas pu être ouvert : "
+msgstr "Не удалось открыть отдачу: "
+
+msgid " (un autre logiciel du volant l'utilise peut-être en exclusivité)."
+msgstr " (возможно, его монопольно держит другая программа руля)."
+
+msgid "Ce périphérique ne déclare ni retour de force ni vibrations à SDL : pilote absent, mode de compatibilité, ou effets réservés au logiciel du fabricant."
+msgstr "Устройство не сообщает SDL ни отдачу, ни вибрацию: нет драйвера, режим совместимости или эффекты оставлены программе производителя."
+
+msgid "M O D E L   2    /    É D I T I O N   P C"
+msgstr "M O D E L   2    /    P C   И З Д А Н И Е"
+
+msgid "Joueur 1"
+msgstr "Игрок 1"
+
+msgid "Joueur 2"
+msgstr "Игрок 2"
+
+msgid "Préparation de la course..."
+msgstr "Подготовка заезда..."
+
+msgid "Course solo"
+msgstr "Одиночный заезд"
+
+msgid "Préparation de la course à deux…"
+msgstr "Подготовка заезда на двоих…"
+
+msgid "Quitter la course à deux"
+msgstr "Выйти из заезда на двоих"
+
+msgid "Retour"
+msgstr "Назад"
+
+msgid "Reprendre"
+msgstr "Продолжить"
+
+msgid "Mode de la prochaine course"
+msgstr "Режим следующего заезда"
+
+msgid "Mode de jeu"
+msgstr "Режим игры"
+
+msgid "Course normale"
+msgstr "Обычный заезд"
+
+msgid "Mode de jeu (cliquer à nouveau : durée)"
+msgstr "Режим игры (ещё раз: длительность)"
+
+msgid "Normale"
+msgstr "Обычная"
+
+msgid "%s · %d tours"
+msgstr "%s · %d кр."
+
+msgid "Time Attack"
+msgstr "Time Attack"
+
+msgid "Boîte de la prochaine course"
+msgstr "Коробка следующего заезда"
+
+msgid "Boîte de vitesses"
+msgstr "Коробка передач"
+
+msgid "Manuelle"
+msgstr "Ручная"
+
+msgid "Automatique"
+msgstr "Автомат"
+
+msgid "Ambiance de la course"
+msgstr "Освещение заезда"
+
+msgid "Nuit"
+msgstr "Ночь"
+
+msgid "Jour"
+msgstr "День"
+
+msgid "Musique de course"
+msgstr "Музыка заезда"
+
+msgid "Musique du circuit"
+msgstr "Музыка трассы"
+
+msgid "Créations Retro Upgrade Atelier"
+msgstr "Треки Retro Upgrade Atelier"
+
+msgid "Jouer"
+msgstr "Играть"
+
+msgid "Réglages"
+msgstr "Настройки"
+
+msgid "Volants"
+msgstr "Рули"
+
+msgid "Quitter"
+msgstr "Выход"
+
+msgid "Nouvelle course"
+msgstr "Новый заезд"
+
+msgid "Rechercher les mises à jour"
+msgstr "Проверить обновления"
+
+msgid "Impossible de lancer la recherche de mises à jour."
+msgstr "Не удалось начать поиск обновлений."
+
+msgid "Deux joueurs · deux écrans"
+msgstr "Два игрока · два экрана"
+
+msgid "Expérimental : Beginner, un écran par joueur. J1 : volant ou clavier. J2 : manette Xbox."
+msgstr "Эксперимент: Beginner, по экрану на игрока. И1: руль или клавиатура. И2: геймпад Xbox."
+
+msgid "Ombres"
+msgstr "Тени"
+
+msgid "Lumière du ciel"
+msgstr "Свет неба"
+
+msgid "Lissage 120 i/s"
+msgstr "Сглаживание 120 к/с"
+
+msgid "Pris en compte au prochain lancement du jeu"
+msgstr "Учитывается при следующем запуске игры"
+
+msgid "Demande le rendu Matériel (Réglages > Affichage)"
+msgstr "Нужен аппаратный рендер (Настройки > Экран)"
+
+msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
+msgstr "ДВА ИГРОКА   /   ДВА ЭКРАНА"
+
+msgid "%s   /   %d × %d"
+msgstr "%s   /   %d × %d"
+
+msgid "SDR (HDR10 : Direct3D 12 requis, redémarrer le jeu)"
+msgstr "SDR (для HDR10 нужен Direct3D 12, перезапустите игру)"
+
+msgid "SDR (HDR désactivé dans Windows pour cet écran)"
+msgstr "SDR (HDR выключен в Windows для этого экрана)"
+
+msgid "SDR (HDR10 refusé par l'écran ou le pilote)"
+msgstr "SDR (экран или драйвер отклонил HDR10)"
+
+msgid "SDR (HDR10 indisponible)"
+msgstr "SDR (HDR10 недоступен)"
+
+msgid "Choisissez de nouveau le jeu de ROM avec Parcourir."
+msgstr "Снова выберите набор ROM через Обзор."
+
+msgid "Choisissez le jeu de ROM %s (.zip ou .7z)."
+msgstr "Выберите набор ROM %s (.zip или .7z)."
+
+msgid "Les %d fichiers sont vérifiés."
+msgstr "Все %d файлов проверены."
+
+msgid "%d fichiers sur %d absents ou incorrects : ce n'est pas le jeu %s."
+msgstr "%d файлов из %d отсутствуют или неверны: это не набор %s."
+
+msgid "Choix de la ROM : "
+msgstr "Выбор ROM: "
+
+msgid "Jeu de ROM (zip, 7z)"
+msgstr "Набор ROM (zip, 7z)"
+
+msgid "Tous les fichiers"
+msgstr "Все файлы"
+
+msgid "Jeu"
+msgstr "Игра"
+
+msgid "Image et HUD"
+msgstr "Изображение и HUD"
+
+msgid "Améliorations"
+msgstr "Улучшения"
+
+msgid "Commandes"
+msgstr "Управление"
+
+msgid "Son"
+msgstr "Звук"
+
+msgid "Multijoueur"
+msgstr "Мультиплеер"
+
+msgid "D A Y T O N A   U S A    /    M O D E L   2"
+msgstr "D A Y T O N A   U S A    /    M O D E L   2"
+
+msgid "RÉGLAGES"
+msgstr "НАСТРОЙКИ"
+
+msgid "Échap / B"
+msgstr "Esc / B"
+
+msgid "Réinitialiser"
+msgstr "Сброс"
+
+msgid "Démarrer"
+msgstr "Старт"
+
+msgid "Onglet : L / R, %s / %s ou les palettes du volant"
+msgstr "Вкладка: L / R, %s / %s или лепестки руля"
+
+msgid "Jeu de ROM"
+msgstr "Набор ROM"
+
+msgid "Parcourir donne accès à votre ZIP/7z. Une copie vérifiée est gardée dans l'application."
+msgstr "Обзор открывает ваш ZIP/7z. Проверенная копия хранится в приложении."
+
+msgid "Parcourir..."
+msgstr "Обзор..."
+
+msgid "Vérifier"
+msgstr "Проверить"
+
+msgid "Fichiers"
+msgstr "Файлы"
+
+msgid "Démarrage"
+msgstr "Запуск"
+
+msgid "Passer le lanceur"
+msgstr "Пропустить лаунчер"
+
+msgid "(lance le jeu tout de suite ; Échap ouvre ce lanceur)"
+msgstr "(сразу запускает игру; Esc открывает этот лаунчер)"
+
+msgid "Maintenir le bouton Test"
+msgstr "Удерживать кнопку Test"
+
+msgid "Ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2."
+msgstr "Открывает тестовое меню: настройки монет, тип игры; без клавиши F2."
+
+msgid "(ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2)"
+msgstr "(открывает тестовое меню: настройки монет, тип игры; без клавиши F2)"
+
+msgid "Cochez, puis Démarrer ou Reprendre : une fois le jeu lancé, le bouton Test est maintenu\n3 secondes, ce qui ouvre le menu de test, puis la case se décoche toute seule.\nF2, ou tout bouton affecté à Test, fonctionne toujours."
+msgstr "Отметьте, затем Старт или Продолжить: когда игра запущена, кнопка Test удерживается\n3 секунды, открывается тестовое меню, и флажок сам снимается.\nF2 или любая кнопка, назначенная на Test, по-прежнему работает."
+
+msgid "Arcade 4:3 (la borne d'origine)"
+msgstr "Аркада 4:3 (исходный автомат)"
+
+msgid "21:9 (ultra-large)"
+msgstr "21:9 (ультраширокий)"
+
+msgid "Format de l'image"
+msgstr "Формат изображения"
+
+msgid "Arcade 4:3 : le cadrage de la borne, centré, avec des bandes sur les côtés d'un écran large.\nAutomatique : la forme de la fenêtre en rendu natif, sinon le 4:3 d'origine.\n16:10, 16:9, 21:9, 32:9, 48:9 : la scène s'élargit sur les côtés, la voiture garde ses proportions."
+msgstr "Аркада 4:3: кадр автомата, по центру, с полосами по бокам широкого экрана.\nАвтоматически: форма окна в нативном рендере, иначе исходные 4:3.\n16:10, 16:9, 21:9, 32:9, 48:9: сцена расширяется по бокам, пропорции машины сохраняются."
+
+msgid "Affichage"
+msgstr "Экран"
+
+msgid "API graphique (redémarrer le jeu)"
+msgstr "Графический API (перезапуск игры)"
+
+msgid "Logiciel (exact)"
+msgstr "Программа (точно)"
+
+msgid "Matériel (expérimental)"
+msgstr "Аппаратно (эксперимент)"
+
+msgid "Rendu"
+msgstr "Рендер"
+
+msgid "Logiciel : la 3D est calculée par le processeur, comme sur la carte d'arcade. Matériel :\npar la carte graphique ; en développement, très proche mais pas encore exact au pixel près."
+msgstr "Программа: 3D считает процессор, как на аркадной плате. Аппаратно:\nвидеокарта; в разработке, очень близко, но ещё не точно до пикселя."
+
+msgid "Plein écran"
+msgstr "Полный экран"
+
+msgid "Cacher la souris pendant le jeu"
+msgstr "Скрывать мышь во время игры"
+
+msgid "Pas de pointeur de souris pendant la partie. Il revient quand ce lanceur\ns'ouvre (Échap) et disparaît de nouveau avec Reprendre."
+msgstr "Во время заезда указателя мыши нет. Он возвращается, когда открывается\nэтот лаунчер (Esc), и снова скрывается с Продолжить."
+
+msgid "Bureau (sans bordure)"
+msgstr "Рабочий стол (без рамки)"
+
+msgid "Mode plein écran"
+msgstr "Режим полного экрана"
+
+msgid "Bureau : plein écran à la résolution et à la fréquence du bureau.\nUn mode : plein écran exclusif à cette résolution et cette fréquence, par exemple\nun mode à 57,52 Hz créé dans les réglages du pilote graphique."
+msgstr "Рабочий стол: полный экран в разрешении и частоте рабочего стола.\nРежим: исключительный полный экран в этом разрешении и этой частоте, например\nрежим 57,52 Гц, созданный в настройках драйвера видеокарты."
+
+msgid "Cadence d'affichage"
+msgstr "Темп вывода"
+
+msgid "(tout décoché : la vitesse de la borne sur tout écran)"
+msgstr "(если ничего не отмечено: скорость автомата на любом экране)"
+
+msgid "Cadence fluide sur un écran à 57,52 Hz"
+msgstr "Плавный темп на экране 57,52 Гц"
+
+msgid "Sur un écran réglé à 57,52 Hz (ou 115,05 Hz), une image du jeu par rafraîchissement (ou deux) :\naucune image doublée ou sautée. La vitesse reste celle de la borne, à 1 %% près.\nSans effet aux autres fréquences."
+msgstr "На экране, настроенном на 57,52 Гц (или 115,05 Гц), один кадр игры на обновление (или два):\nни один кадр не удваивается и не пропускается. Скорость остаётся скоростью автомата, с точностью 1 %%.\nНа других частотах эффекта нет."
+
+msgid "Caler sur l'écran (change la vitesse du jeu)"
+msgstr "Привязать к экрану (меняет скорость игры)"
+
+msgid "Fait tourner le jeu à une cadence qui divise exactement celle de l'écran : chaque image\nreste affichée le même temps et le mouvement est parfaitement fluide. Sur un écran à\n60, 120, 180 ou 240 Hz, le jeu tourne à 60 images/s, environ 4 %% plus vite que la borne\n(57,52) ; avec le son de référence, le son est aussi un peu plus rapide. Sans effet\nsur un écran à 144 ou 165 Hz, qui ne peut pas caler une cadence proche de la borne :\nutilisez alors la cadence VRR si l'écran gère G-Sync ou FreeSync.\nDécoché : le jeu tourne toujours à la vitesse de la borne."
+msgstr "Запускает игру с частотой, которая точно делит частоту экрана: каждый кадр\nостаётся на экране одинаковое время, и движение совершенно плавное. На экране\n60, 120, 180 или 240 Гц игра идёт на 60 кадрах/с, примерно на 4 %% быстрее автомата\n(57,52); с эталонным звуком звук тоже чуть быстрее. Без эффекта\nна экране 144 или 165 Гц, который не может привязать частоту, близкую к автомату:\nтогда используйте темп VRR, если экран поддерживает G-Sync или FreeSync.\nСнято: игра всегда идёт со скоростью автомата."
+
+msgid "Cadence VRR (G-Sync / FreeSync)"
+msgstr "Темп VRR (G-Sync / FreeSync)"
+
+msgid "Pour un écran à fréquence variable : chaque image dure exactement 1/57,52 s, l'écran\nse rafraîchit au rythme du jeu et chaque image reste affichée le même temps.\nLe VRR doit être actif dans l'écran et le pilote graphique ; sur un écran à\nfréquence fixe, le résultat ressemble au réglage par défaut."
+msgstr "Для экрана с переменной частотой: каждый кадр длится ровно 1/57,52 с, экран\nобновляется в ритме игры, и каждый кадр остаётся на экране одинаковое время.\nVRR должен быть включён в экране и в драйвере; на экране с\nфиксированной частотой результат похож на настройку по умолчанию."
+
+msgid "Actuellement : %s."
+msgstr "Сейчас: %s."
+
+msgid "Double tampon"
+msgstr "Двойной буфер"
+
+msgid "Simple tampon"
+msgstr "Одинарный буфер"
+
+msgid "Une image sur trois"
+msgstr "Один кадр из трёх"
+
+msgid "Mode de dessin"
+msgstr "Режим отрисовки"
+
+msgid "Double tampon : chaque image est dessinée, comme dans le jeu. Simple tampon : une sur deux ;\nune image sur trois : une sur trois. Plus rapide ; le jeu lui-même n'est pas ralenti."
+msgstr "Двойной буфер: рисуется каждый кадр, как в игре. Одинарный буфер: один из двух;\nодин кадр из трёх: один из трёх. Быстрее; сама игра не замедляется."
+
+msgid "Natif 2x"
+msgstr "Натив 2x"
+
+msgid "Désactivé"
+msgstr "Выкл."
+
+msgid "Natif direct"
+msgstr "Натив прямой"
+
+msgid "Résolution du rendu"
+msgstr "Разрешение рендера"
+
+msgid "Les modes natifs suivent la fenêtre sous Direct3D 12.\n2x à 4x agrandissent la résolution d'origine."
+msgstr "Нативные режимы следуют за окном в Direct3D 12.\nОт 2x до 4x увеличивают исходное разрешение."
+
+msgid "Compteurs au bord de l'écran (expérimental)"
+msgstr "Счётчики у краёв экрана (эксперимент)"
+
+msgid "Étirer le fond du ciel (expérimental)"
+msgstr "Растянуть фон неба (эксперимент)"
+
+msgid "Montre davantage de la scène sur les côtés. Les compteurs restent en 4:3 au centre, ou bien\nles temps au tour, la position et les cartes passent sur les bords. En course, le ciel\ndes côtés est bleu uni, ou bien l'image du ciel du jeu étirée sur tout l'écran."
+msgstr "Показывает больше сцены по бокам. Счётчики остаются в 4:3 по центру, либо\nвремя круга, позиция и карты уходят к краям. В заезде небо\nпо бокам — сплошная синева, либо картинка неба игры растянута на весь экран."
+
+msgid "La plus courte"
+msgstr "Кратчайшая"
+
+msgid "Plus courte"
+msgstr "Короче"
+
+msgid "Par défaut"
+msgstr "По умолчанию"
+
+msgid "Plus loin"
+msgstr "Дальше"
+
+msgid "Le plus loin"
+msgstr "Дальше всех"
+
+msgid "Distance d'affichage"
+msgstr "Дальность отрисовки"
+
+msgid "Le décor autour du circuit. L'écran large ajoute aussi le décor sur les côtés.\nPlus court réduit la portée ; plus loin ajoute arbres et bâtiments, pas la route."
+msgstr "Декор вокруг трассы. Широкий экран добавляет декор и по бокам.\nКороче уменьшает дальность; дальше добавляет деревья и здания, не дорогу."
+
+msgid "Décor en volume"
+msgstr "Объёмный декор"
+
+msgid "Sapins en volume, tribunes pleines, piliers sous le pont de Dinosaur Canyon.\nPris en compte au prochain lancement du jeu."
+msgstr "Объёмные ели, полные трибуны, опоры под мостом Dinosaur Canyon.\nУчитывается при следующем запуске игры."
+
+msgid "Voitures adverses toujours détaillées"
+msgstr "Чужие машины всегда детально"
+
+msgid "Un seul modèle, le plus détaillé, à toutes les distances : plus de voitures\nqui changent d'aspect en approchant. Pris en compte au prochain lancement du jeu."
+msgstr "Одна модель, самая детальная, на любой дистанции: машины больше не\nменяют вид при приближении. Учитывается при следующем запуске игры."
+
+msgid "Ombres du soleil (ray tracing, expérimental)"
+msgstr "Солнечные тени (ray tracing, эксперимент)"
+
+msgid "Ombres projetées par le soleil du jeu (Direct3D 12, carte compatible ray tracing,\nrésolution native). Pris en compte au prochain lancement du jeu."
+msgstr "Тени от солнца игры (Direct3D 12, карта с ray tracing,\nнативное разрешение). Учитывается при следующем запуске игры."
+
+msgid "Lumière du ciel (expérimental)"
+msgstr "Свет неба (эксперимент)"
+
+msgid "Le ciel éclaire de partout : plus sombre sous les voitures, sous le portique,\nau pied des murs. Pris en compte au prochain lancement du jeu."
+msgstr "Небо освещает отовсюду: темнее под машинами, под порталом,\nу подножия стен. Учитывается при следующем запуске игры."
+
+msgid "%d degrés"
+msgstr "%d градусов"
+
+msgid "celle du jeu"
+msgstr "как в игре"
+
+msgid "Hauteur du soleil"
+msgstr "Высота солнца"
+
+msgid "La direction reste celle du soleil du jeu. Plus bas, les ombres s'allongent\n(comme en fin d'après-midi). Pris en compte au prochain lancement du jeu."
+msgstr "Направление остаётся направлением солнца игры. Ниже тени длиннее\n(как ближе к вечеру). Учитывается при следующем запуске игры."
+
+msgid "Lissage 120 images/s (expérimental)"
+msgstr "Сглаживание 120 кадров/с (эксперимент)"
+
+msgid "Images intermédiaires entre celles du jeu. Demande le rendu Matériel et le double\ntampon.\nPris en compte au prochain lancement du jeu."
+msgstr "Промежуточные кадры между кадрами игры. Нужны аппаратный рендер и двойной\nбуфер.\nУчитывается при следующем запуске игры."
+
+msgid "PC (sRGB)"
+msgstr "PC (sRGB)"
+
+msgid "Borne %d,%d"
+msgstr "Автомат %d,%d"
+
+msgid "Couleurs de l'écran (redémarrer le jeu)"
+msgstr "Цвета экрана (перезапуск игры)"
+
+msgid "Borne 2,2 à 2,6 : les couleurs du jeu comme sur l'écran à tube de la borne,\nplus profondes et moins délavées. Conseillé : 2,4 (réglage par défaut).\nPC : les mêmes couleurs avec la courbe d'un écran de PC, plus claires."
+msgstr "Автомат 2,2–2,6: цвета игры как на кинескопе автомата,\nглубже и менее выцветшие. Рекомендуется: 2,4 (значение по умолчанию).\nПК: те же цвета по кривой экрана ПК, светлее."
+
+msgid "Saturation des couleurs (redémarrer le jeu)"
+msgstr "Насыщенность (перезапуск игры)"
+
+msgid "100 %% (origine)"
+msgstr "100 %% (оригинал)"
+
+msgid "Plus de 100 %% : des couleurs plus vives. 100 %% : les couleurs du jeu telles quelles."
+msgstr "Выше 100 %%: цвета ярче. 100 %%: цвета игры как есть."
+
+msgid "Affichage HDR10"
+msgstr "Вывод HDR10"
+
+msgid "Sortie actuelle : %s"
+msgstr "Текущий вывод: %s"
+
+msgid "Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\nS'applique tout de suite ; le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."
+msgstr "Для экрана, включённого в HDR в Windows (аппаратный рендер). Игра переходит на Direct3D 12, если API автоматический.\nПрименяется сразу; меню игры справа внизу показывает, выходит ли изображение в HDR10 или в SDR."
+
+msgid "Intensité des couleurs RTX"
+msgstr "Интенсивность цветов RTX"
+
+msgid "Profondeur des noirs HDR10"
+msgstr "Глубина чёрного HDR10"
+
+msgid "En direct. 0 % retrouve les noirs d’origine. Maintenez F8 pour comparer en jeu."
+msgstr "Сразу. 0 % возвращает исходный чёрный. Удерживайте F8, чтобы сравнить в игре."
+
+msgid "Personnalisé"
+msgstr "Свой"
+
+msgid "Budget de polygones"
+msgstr "Бюджет полигонов"
+
+msgid "Allocation personnalisée"
+msgstr "Свой лимит"
+
+msgid "Remplace l'allocation automatique. De 1 à 1 000 000.\nTrop bas, du décor peut manquer ; trop haut, le jeu peut ralentir."
+msgstr "Заменяет автоматический лимит. От 1 до 1 000 000.\nСлишком мало — декора может не хватить; слишком много — игра может замедлиться."
+
+msgid "Allocation actuelle : %u. Elle suit l'écran large et la distance d'affichage.\nLa résolution et le suréchantillonnage ne la changent pas."
+msgstr "Текущий лимит: %u. Он следует за широким экраном и дальностью отрисовки.\nРазрешение и суперсэмплинг его не меняют."
+
+msgid "Course de nuit"
+msgstr "Ночной заезд"
+
+msgid "Courir de nuit"
+msgstr "Ехать ночью"
+
+msgid "Le même interrupteur que « Ambiance » sur l'accueil. Pris en compte à la prochaine course."
+msgstr "Тот же переключатель, что «Освещение заезда» на главном экране. Учитывается в следующем заезде."
+
+msgid "Ce que la nuit change"
+msgstr "Что меняет ночь"
+
+msgid "La nuit a son propre rendu : Matériel Direct3D 12, résolution Natif direct, double tampon, lissage 120 images/s et décor en volume."
+msgstr "У ночи свой рендер: аппаратный Direct3D 12, разрешение Натив прямой, двойной буфер, сглаживание 120 кадров/с и объёмный декор."
+
+msgid "Vos réglages de jour restent enregistrés : ils reviennent dès que vous repassez en Jour."
+msgstr "Дневные настройки остаются сохранёнными: они возвращаются, как только вы выбираете День."
+
+msgid "Rendu de nuit en cours ; réglages de jour gardés de côté."
+msgstr "Идёт ночной рендер; дневные настройки отложены."
+
+msgid "Lumière"
+msgstr "Свет"
+
+msgid "Les mêmes boutons que sur l'accueil ; ils valent de jour comme de nuit."
+msgstr "Те же кнопки, что на главном экране; они действуют и днём, и ночью."
+
+msgid "Ombres et lumière du ciel : version avec tracé de rayons seulement."
+msgstr "Тени и свет неба: только сборка с трассировкой лучей."
+
+msgid "Deux pilotes sur le même ordinateur, chacun sur son écran et avec sa propre manette ou son volant. Il faut deux écrans branchés. Lancez-le avec le bouton « Deux joueurs · deux écrans » de l'accueil."
+msgstr "Два водителя на одном компьютере, каждый на своём экране и со своим геймпадом или рулём. Нужны два подключённых экрана. Запускается кнопкой «Два игрока · два экрана» на главном экране."
+
+msgid "Trois pilotes : à l'étude, pas encore possible."
+msgstr "Три водителя: в проработке, пока невозможно."
+
+msgid "Jeu en réseau (expérimental, réinitialiser)"
+msgstr "Игра по связи (эксперимент, сброс)"
+
+msgid "Relier à d'autres bornes"
+msgstr "Связать с другими автоматами"
+
+msgid "Port de cette borne"
+msgstr "Порт этого автомата"
+
+msgid "Borne suivante (hôte:port)"
+msgstr "Следующий автомат (хост:порт)"
+
+msgid "Synchroniser les images (chaque borne attend la principale)"
+msgstr "Синхронизировать кадры (каждый автомат ждёт главный)"
+
+msgid "Réseau : %s"
+msgstr "Сеть: %s"
+
+msgid "Les bornes se relient en anneau par le réseau (Wi-Fi ou câble) : chacune écoute sur son\nport et se connecte à la suivante ; à deux, chacune a l'autre pour suivante. Tous les\nordinateurs peuvent prendre le même port, par exemple 15112, et Borne suivante =\nadresse de l'autre ordinateur:15112. En mode test (F2) > GAME SYSTEM, régler LINK ID\n(une MASTER, les autres SLAVE) et un CAR NUMBER différent sur chacune. Le jeu de 1994\n(révision A) permet le jeu en réseau."
+msgstr "Автоматы соединяются кольцом по сети (Wi-Fi или кабель): каждый слушает свой\nпорт и подключается к следующему; при двух каждый указывает другого. Все\nкомпьютеры могут взять один порт, например 15112, и Следующий автомат =\nадрес другого компьютера:15112. В тестовом режиме (F2) > GAME SYSTEM задайте LINK ID\n(один MASTER, остальные SLAVE) и разный CAR NUMBER на каждом. Игра 1994 года\n(ревизия A) поддерживает игру по сети."
+
+msgid "Manette : %s"
+msgstr "Геймпад: %s"
+
+msgid "aucune connectée"
+msgstr "ни один не подключён"
+
+msgid "Volants et joysticks : %s"
+msgstr "Рули и джойстики: %s"
+
+msgid "aucun connecté"
+msgstr "ни один не подключён"
+
+msgid "Direction"
+msgstr "Руль"
+
+msgid "Accélérateur"
+msgstr "Газ"
+
+msgid "Frein"
+msgstr "Тормоз"
+
+msgid "Zone morte"
+msgstr "Мёртвая зона"
+
+msgid "Inverser la direction"
+msgstr "Инвертировать руль"
+
+msgid "Zone morte du volant (expérimental)"
+msgstr "Мёртвая зона руля (эксперимент)"
+
+msgid "Sensibilité du volant"
+msgstr "Чувствительность руля"
+
+msgid "100 %% : linéaire. Plus bas : plus doux près du centre. Plus haut : plus vif.\nSeulement pour l'axe de direction d'un volant ou joystick ; le braquage complet est conservé."
+msgstr "100 %%: линейно. Ниже: мягче у центра. Выше: резче.\nТолько для оси руля или джойстика; полный поворот сохраняется."
+
+msgid "Sensibilité du stick (manette)"
+msgstr "Чувствительность стика (геймпад)"
+
+msgid "Vitesse de braquage (manette)"
+msgstr "Скорость поворота (геймпад)"
+
+msgid "Immédiate"
+msgstr "Сразу"
+
+msgid "Stick de la manette seulement. Sensibilité : plus bas, plus doux près du centre (braquage complet gardé).\nVitesse : à quelle vitesse le volant du jeu suit le stick, par image (100 %% : aussitôt)."
+msgstr "Только стик геймпада. Чувствительность: ниже — мягче у центра (полный поворот сохранён).\nСкорость: как быстро руль игры следует за стиком, за кадр (100 %%: сразу)."
+
+msgid "Gâchettes, sticks, volants et pédales sont analogiques. Pour affecter un axe de volant ou de pédale,\ncliquez sur son bouton, puis tournez le volant ou appuyez sur la pédale aussi loin que vous voulez\nle braquage ou la course complète, et relâchez : cela fixe sa plage."
+msgstr "Курки, стики, рули и педали аналоговые. Чтобы назначить ось руля или педали,\nнажмите её кнопку, затем поверните руль или нажмите педаль до желаемого\nполного поворота или полного хода и отпустите: так задаётся диапазон."
+
+msgid "Ancienne prise en charge des volants Logitech (redémarrer le jeu)"
+msgstr "Старая поддержка рулей Logitech (перезапуск игры)"
+
+msgid "Volants Logitech par le pilote du système : nécessaire pour un volant listé mais qui ne fait\nrien quand on l'affecte (le Driving Force d'origine). Décoché : le pilote de SDL, qui donne\nle retour de force aux volants récents sous macOS. Après un changement, redémarrez et\naffectez de nouveau les commandes du volant."
+msgstr "Рули Logitech через системный драйвер: нужно, если руль есть в списке, но ничего\nне делает при назначении (исходный Driving Force). Снято: драйвер SDL, который даёт\nотдачу новым рулям в macOS. После изменения перезапустите и\nснова назначьте команды руля."
+
+msgid "Retour de force (expérimental)"
+msgstr "Отдача (эксперимент)"
+
+msgid "Coupé"
+msgstr "Выкл."
+
+msgid "Inverser la force"
+msgstr "Инвертировать силу"
+
+msgid "Journal du retour de force"
+msgstr "Журнал отдачи"
+
+msgid "Centrage calculé par le jeu"
+msgstr "Центровка, считаемая игрой"
+
+msgid "Pour un volant qui pousse aux chocs mais ne se recentre pas dans les virages : son pilote\nLinux n'a pas d'effet de ressort (la 1re ligne du journal dit \"spring no\").\nLe recentrage du jeu est alors calculé ici d'après la position du volant et\nenvoyé comme une force constante. Laissez décoché si le volant se recentre déjà."
+msgstr "Для руля, который толкает при ударах, но не центрируется в поворотах: его драйвер\nLinux не имеет эффекта пружины (первая строка журнала говорит \"spring no\").\nТогда центровка игры считается здесь по положению руля и\nотправляется как постоянная сила. Оставьте снятым, если руль уже центрируется."
+
+msgid "Le moteur du volant de la borne (recentrage, résistance, volant qui tire), sur l'appareil\naffecté à la direction ; une manette vibre quand la voiture est poussée. Actuellement : %s.\nVolants et retour de force ne sont pas encore testés sur du vrai matériel : avis bienvenus.\nLe journal va dans daytona.log, à côté de launcher.ini sous Windows, sinon dans le terminal."
+msgstr "Мотор руля автомата (центровка, сопротивление, руль, который тянет) на устройстве,\nназначенном на направление; геймпад вибрирует, когда машину толкает. Сейчас: %s.\nРули и отдача ещё не проверены на настоящем оборудовании: отзывы приветствуются.\nЖурнал пишется в daytona.log, рядом с launcher.ini в Windows, иначе в терминал."
+
+msgid "Commande"
+msgstr "Команда"
+
+msgid "Clavier"
+msgstr "Клавиатура"
+
+msgid "Manette"
+msgstr "Геймпад"
+
+msgid "Volant / joystick (expérimental)"
+msgstr "Руль / джойстик (эксперимент)"
+
+msgid "Appuyez sur une touche..."
+msgstr "Нажмите клавишу..."
+
+msgid "Appuyez ou bougez..."
+msgstr "Нажмите или двигайте..."
+
+msgid "effacer"
+msgstr "очистить"
+
+msgid "Aussi loin que voulu, puis relâchez..."
+msgstr "До нужного предела, затем отпустите..."
+
+msgid "Appuyez, ou bougez à fond et relâchez..."
+msgstr "Нажмите или выжмите до конца и отпустите..."
+
+msgid "Échap annule une affectation ; Retour arrière efface une touche."
+msgstr "Esc отменяет назначение; Backspace стирает клавишу."
+
+msgid "Remettre les réglages par défaut"
+msgstr "Вернуть настройки по умолчанию"
+
+msgid "Effets"
+msgstr "Эффекты"
+
+msgid "L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n100 %% et 100 %% : le mélange de la carte son de la borne."
+msgstr "Баланс между музыкой и всем остальным (мотор, заносы, удары).\n100 %% и 100 %%: смесь звуковой платы автомата."
+
+msgid "Arcade"
+msgstr "Arcade"
+
+msgid "La musique de la borne, jouée par sa carte son. Toujours disponible."
+msgstr "Музыка автомата, её играет звуковая плата. Всегда доступна."
+
+msgid "Saturn / Windows (CD)"
+msgstr "Saturn / Windows (CD)"
+
+msgid "Les pistes du CD, en fichiers WAV que vous avez extraits de votre disque."
+msgstr "Дорожки CD, файлы WAV, извлечённые с вашего диска."
+
+msgid "Dreamcast"
+msgstr "Dreamcast"
+
+msgid "Les pistes de la version Dreamcast, en fichiers WAV extraits de votre disque."
+msgstr "Дорожки версии Dreamcast, файлы WAV, извлечённые с вашего диска."
+
+msgid "Dans la ROM"
+msgstr "В ROM"
+
+msgid "3 pistes sur 3 trouvées"
+msgstr "Найдено 3 дорожки из 3"
+
+msgid "%d pistes sur 3 trouvées"
+msgstr "Найдено %d дорожек из 3"
+
+msgid "Fichiers absents"
+msgstr "Файлы отсутствуют"
+
+msgid "Choisie"
+msgstr "Выбрана"
+
+msgid "Dossier des musiques (vide : musiques-locales, à côté du jeu)"
+msgstr "Папка музыки (пусто: musiques-locales, рядом с игрой)"
+
+msgid "Les fichiers restent sur ce PC : le jeu ne les copie ni ne les envoie. S'il manque une piste, la musique de la borne la remplace."
+msgstr "Файлы остаются на этом ПК: игра их не копирует и не отправляет. Если дорожки нет, её заменяет музыка автомата."
+
+msgid "Moteur du son"
+msgstr "Движок звука"
+
+msgid "Son natif (expérimental, réinitialiser)"
+msgstr "Нативный звук (эксперимент, сброс)"
+
+msgid "Séquenceur et mixeur natifs ; le son de référence reste disponible pour comparer."
+msgstr "Нативные секвенсор и микшер; эталонный звук остаётся для сравнения."
+
+msgid "Impossible de lancer la course."
+msgstr "Не удалось начать заезд."
+
+msgid "SÃ©lectionnez votre ROM et activez deux Ã©crans en bureau Ã©tendu."
+msgstr "Выберите ROM и включите два экрана в расширенном рабочем столе."
+
+msgid " sur un écran à %.2f Hz"
+msgstr " на экране %.2f Гц"
+
+msgid "vitesse de la borne, 57,52 images/s%s"
+msgstr "скорость автомата, 57,52 кадра/с%s"
+
+msgid "à chaque rafraîchissement"
+msgstr "при каждом обновлении"
+
+msgid "tous les %d rafraîchissements"
+msgstr "каждые %d обновлений"
+
+msgid ", vitesse %+.1f %%"
+msgstr ", скорость %+.1f %%"
+
+msgid "calé, %.2f images/s, une image %s%s%s"
+msgstr "привязка, %.2f кадра/с, один кадр %s%s%s"
+
+msgid "VRR, 57,52 images/s, chacune tenue 17,38 ms%s"
+msgstr "VRR, 57,52 кадра/с, каждый держится 17,38 мс%s"
+
+msgid "Volant générique"
+msgstr "Обычный руль"
+
+msgid "Pédalier générique"
+msgstr "Обычный педальный блок"
+
+msgid "Levier générique (H ou séquentiel)"
+msgstr "Обычный рычаг (H или секвентальный)"
+
+msgid "Frein à main générique"
+msgstr "Обычный ручник"
+
+msgid "Boîtier de boutons générique"
+msgstr "Обычный блок кнопок"
+
+msgid "Périphérique générique"
+msgstr "Обычное устройство"
+
+msgid "volant (mode compatibilité)"
+msgstr "руль (режим совместимости)"
+
+msgid "volant à retour de force"
+msgstr "руль с отдачей"
+
+msgid "base libre"
+msgstr "свободная база"
+
+msgid "Volant (base et jante)"
+msgstr "Руль (база и обод)"
+
+msgid "Pédalier"
+msgstr "Педальный блок"
+
+msgid "Levier de vitesses"
+msgstr "Рычаг передач"
+
+msgid "Frein à main"
+msgstr "Ручник"
+
+msgid "Boîtier de boutons"
+msgstr "Блок кнопок"
+
+msgid "Périphérique"
+msgstr "Устройство"
+
+msgid "aucune fonction"
+msgstr "нет функции"
+
+msgid "Volant"
+msgstr "Руль"
+
+msgid "Bouton %d"
+msgstr "Кнопка %d"
+
+msgid "Volants, pédaliers et leviers : identifier, tester et affecter. Les affectations sont celles de la course."
+msgstr "Рули, педали и рычаги: определить, проверить и назначить. Назначения — те, что в заезде."
+
+msgid "Périphériques connectés"
+msgstr "Подключённые устройства"
+
+msgid "Aucun. Branchez le volant, attendez quelques secondes ; sous Windows, vérifiez qu'il apparaît dans « Configurer les contrôleurs de jeu USB » (joy.cpl)."
+msgstr "Ни одного. Подключите руль, подождите несколько секунд; в Windows проверьте, что он есть в «Настройка игровых USB-контроллеров» (joy.cpl)."
+
+msgid "Choisissez un périphérique à gauche."
+msgstr "Выберите устройство слева."
+
+msgid "USB %04x:%04x, %d boutons, %d axes, %d croix%s"
+msgstr "USB %04x:%04x, %d кнопок, %d осей, %d крест.%s"
+
+msgid ", aussi vu comme manette"
+msgstr ", также виден как геймпад"
+
+msgid "Modèle non reconnu%s : profil générique. Choisissez le modèle ci-dessous s'il figure dans la liste."
+msgstr "Неизвестная модель%s: общий профиль. Выберите модель ниже, если она есть в списке."
+
+msgid "La jante envoie ses boutons par la base : SDL ne dit pas quelle jante est montée."
+msgstr "Обод шлёт кнопки через базу: SDL не сообщает, какой обод установлен."
+
+msgid "Automatique : "
+msgstr "Автоматически: "
+
+msgid "Modèle"
+msgstr "Модель"
+
+msgid " (conflit)"
+msgstr " (конфликт)"
+
+msgid "Axe %d"
+msgstr "Ось %d"
+
+msgid "Actuellement : %s"
+msgstr "Сейчас: %s"
+
+msgid "Aucune fonction"
+msgstr "Нет функции"
+
+msgid "Aussi loin que voulu, puis relâchez... (Échap : annuler)"
+msgstr "До нужного предела, затем отпустите... (Esc: отмена)"
+
+msgid "Bougez l'axe à fond puis relâchez (Échap : annuler)"
+msgstr "Выжмите ось до конца и отпустите (Esc: отмена)"
+
+msgid "Bouton %d%s : %s%s\n"
+msgstr "Кнопка %d%s: %s%s\n"
+
+msgid " (appuyé)"
+msgstr " (нажата)"
+
+msgid "Hors dessin : boutons %d à %d. Appuyez pour les voir ici."
+msgstr "Вне схемы: кнопки с %d по %d. Нажмите, чтобы увидеть их здесь."
+
+msgid "Conflit : %s et %s sur la même commande (%s)."
+msgstr "Конфликт: %s и %s на одной команде (%s)."
+
+msgid "Braquage"
+msgstr "Поворот"
+
+msgid "Levier : %s   Grille en H : %s   Séquentiel : %s%s"
+msgstr "Рычаг: %s   Решётка H: %s   Секвентальный: %s%s"
+
+msgid "affecté"
+msgstr "назначен"
+
+msgid "non affecté"
+msgstr "не назначен"
+
+msgid " (non affecté)"
+msgstr " (не назначено)"
+
+msgid "Retour de force et vibrations"
+msgstr "Отдача и вибрация"
+
+msgid "Avant un essai : mains hors du volant, rien autour. L'essai s'arrête seul à la fin."
+msgstr "Перед проверкой: руки с руля, вокруг пусто. Проверка сама остановится в конце."
+
+msgid "Intensité de l'essai"
+msgstr "Сила проверки"
+
+msgid "Forte intensité : une base directe peut tourner vivement."
+msgstr "Большая сила: прямая база может резко повернуться."
+
+msgid "Effet envoyé au périphérique."
+msgstr "Эффект отправлен устройству."
+
+msgid "Effet refusé : %s"
+msgstr "Эффект отклонён: %s"
+
+msgid "Non exposé par ce périphérique ou son pilote."
+msgstr "Устройство или его драйвер его не предоставляет."
+
+msgid "Tester le retour de force (impulsion vers la droite)"
+msgstr "Проверить отдачу (импульс вправо)"
+
+msgid "Vers la gauche"
+msgstr "Влево"
+
+msgid "Force constante (1,5 s)"
+msgstr "Постоянная сила (1,5 с)"
+
+msgid "Ressort (2 s)"
+msgstr "Пружина (2 с)"
+
+msgid "Friction (2 s)"
+msgstr "Трение (2 с)"
+
+msgid "Vibrations (0,5 s)"
+msgstr "Вибрация (0,5 с)"
+
+msgid "ARRÊT"
+msgstr "СТОП"
+
+msgid "Essai en cours..."
+msgstr "Идёт проверка..."
+
+msgid "Aucun essai en cours."
+msgstr "Проверка не идёт."
+
+msgid "Indisponible ici : %s."
+msgstr "Здесь недоступно: %s."
+
+msgid "Pilote du retour de force : %s"
+msgstr "Драйвер отдачи: %s"
+
+msgid "Vibreurs de pédales et pédales actives : pilotés par le logiciel de leur fabricant, pas par SDL ; non pris en charge pour l'instant. Les pédales restent utilisables pour conduire."
+msgstr "Вибромоторы педалей и активные педали управляются программой производителя, не SDL; пока не поддерживаются. Педали по-прежнему можно использовать для езды."
+
+msgid "L'avez-vous senti tirer vers la droite ?"
+msgstr "Вы почувствовали тягу вправо?"
+
+msgid "L'avez-vous senti tirer vers la gauche ?"
+msgstr "Вы почувствовали тягу влево?"
+
+msgid "Oui, dans ce sens"
+msgstr "Да, в эту сторону"
+
+msgid "Sens correct : rien à changer."
+msgstr "Направление верное: менять нечего."
+
+msgid "Non, dans l'autre sens"
+msgstr "Нет, в другую сторону"
+
+msgid "« Inverser la force » a été changé ; refaites l'essai pour vérifier."
+msgstr "«Инвертировать силу» изменено; повторите проверку."
+
+msgid "Rien senti"
+msgstr "Ничего не чувствую"
+
+msgid "Rien senti : augmentez un peu l'intensité, vérifiez le logiciel du fabricant (force globale, mode PC) et que le jeu est autorisé à piloter le volant."
+msgstr "Ничего не чувствуется: чуть поднимите силу, проверьте программу производителя (общая сила, режим PC) и что игре разрешено управлять рулём."
+
+msgid "Senti"
+msgstr "Чувствую"
+
+msgid "Effet senti."
+msgstr "Эффект ощущается."
+
+msgid "Rien senti : cet effet n'est peut-être pas rendu par ce pilote."
+msgstr "Ничего не чувствуется: этот драйвер, возможно, не воспроизводит эффект."
+
+msgid "En course : retour de force %d %%%s."
+msgstr "В заезде: отдача %d %%%s."
+
+msgid ", force inversée"
+msgstr ", сила инвертирована"
+
+msgid "Journal des commandes (diagnostic)"
+msgstr "Журнал команд (диагностика)"
+
+msgid "Écrit dans daytona.log chaque appui et relâchement, les affectations relues et les actions reçues en course. Utile pour un signalement."
+msgstr "Пишет в daytona.log каждое нажатие и отпускание, перечитанные назначения и действия, полученные в заезде. Полезно для отчёта."
+
+msgid "Joueurs sur ce PC"
+msgstr "Игроки на этом ПК"
+
+msgid "1 joueur (solo)"
+msgstr "1 игрок (соло)"
+
+msgid "2 joueurs en local"
+msgstr "2 игрока локально"
+
+msgid "3 joueurs en local (expérimental)"
+msgstr "3 игрока локально (эксперимент)"
+
+msgid "Joueur 3"
+msgstr "Игрок 3"
+
+msgid "Préparation de la course à trois…"
+msgstr "Подготовка заезда на троих…"
+
+msgid "Vérifiez la ROM et les écrans du multijoueur local."
+msgstr "Проверьте ROM и экраны местного мультиплеера."
+
+msgid "Sur l'accueil, choisissez deux ou trois joueurs puis Jouer. Course sur Beginner, de jour. J1 utilise le clavier ou un volant. J2 et J3 ont chacun une manette."
+msgstr "На главном экране выберите двух или трёх игроков, затем Играть. Заезд на Beginner, днём. И1 — клавиатура или руль. У И2 и И3 по геймпаду."
+
+msgid "Multijoueur local"
+msgstr "Местный мультиплеер"
+
+msgid "TROIS JOUEURS"
+msgstr "ТРИ ИГРОКА"
+
+msgid "Halos des feux"
+msgstr "Ореолы огней"
+
+msgid "Halo autour des lumières"
+msgstr "Ореол вокруг огней"
+
+msgid "Éclat en étoile"
+msgstr "Звёздный блик"
+
+msgid "Seuls les feux plus vifs que leurs alentours brillent : lampadaires, projecteurs, feux des voitures. La piste, le ciel et le HUD restent nets. Les deux à 0 : effet coupé, sans aucun coût. Se règle pendant la course."
+msgstr "Блестят только огни ярче окружения: фонари, прожекторы, фары машин. Трасса, небо и HUD остаются чёткими. Оба на 0: эффект выключен, без затрат. Настраивается во время заезда."
+
+msgid "Arrêt"
+msgstr "Выкл."
+
+msgid "Pénombre"
+msgstr "Потёмки"
+
+msgid "Pénombre sur Beginner"
+msgstr "Потёмки на Beginner"
+
+msgid "Origine"
+msgstr "Оригинал"
+
+msgid "Assombrit le clair de lune et le cumul des projecteurs au départ. 0 : éclairage d'origine."
+msgstr "Приглушает лунный свет и наложение прожекторов на старте. 0: исходный свет."
+
+msgid "Durée de course"
+msgstr "Длительность заезда"
+
+msgid "Normale (8, 4 et 2 tours)"
+msgstr "Обычная (8, 4 и 2 кр.)"
+
+msgid "Grand Prix (20, 10 et 5 tours)"
+msgstr "Гран-при (20, 10 и 5 кр.)"
+
+msgid "Endurance (80, 40 et 20 tours)"
+msgstr "Эндуранс (80, 40 и 20 кр.)"
+
+msgid "Partie en réseau"
+msgstr "Сетевая игра"
+
+msgid "Héberger une partie"
+msgstr "Создать игру"
+
+msgid "Partagez le code de la partie avec les autres joueurs."
+msgstr "Сообщите код игры другим игрокам."
+
+msgid "Tours sur Beginner, Advanced et Expert. En réseau, l’hôte choisit la durée de la course."
+msgstr "Круги на Beginner, Advanced и Expert. В сети длительность выбирает хост."
+
+msgid "Course terminée"
+msgstr "Заезд завершён"
+
+msgid "Rejoindre"
+msgstr "Войти"
+
+msgid "Collez le code de partie reçu de l'hôte, puis Rejoindre."
+msgstr "Вставьте код игры от хоста, затем Войти."
+
+msgid "Code de partie :"
+msgstr "Код игры:"
+
+msgid "Copier"
+msgstr "Копировать"
+
+msgid "Lancer la partie"
+msgstr "Начать игру"
+
+msgid "Quitter la partie"
+msgstr "Покинуть игру"
+
+msgid "Les joueurs sur un autre réseau ont besoin que ce port soit ouvert sur votre box."
+msgstr "Игрокам из другой сети нужно, чтобы этот порт был открыт на вашем роутере."
+
+msgid "Anneau de bornes (ancien mode, réglages à la main)"
+msgstr "Кольцо автоматов (старый режим, ручные настройки)"
+
+msgid "Connexion à l'hôte..."
+msgstr "Подключение к хосту…"
+
+msgid "En attente de joueurs : %d/%d"
+msgstr "Ожидание игроков: %d/%d"
+
+msgid "Dans la partie : %d joueurs. L'hôte lance la course."
+msgstr "В игре: %d игроков. Хост начинает заезд."
+
+msgid "Relié : borne %d sur %d"
+msgstr "Связь: автомат %d из %d"
+
+msgid "Borne %d sur %d : liaison en cours..."
+msgstr "Автомат %d из %d: идёт связь…"
+
+msgid "Versions du jeu différentes : l'hôte a la %s, vous la %s."
+msgstr "Разные версии игры: у хоста %s, у вас %s."
+
+msgid "Port déjà utilisé : impossible d'héberger."
+msgstr "Порт занят: нельзя создать игру."
+
+msgid "Code de partie illisible."
+msgstr "Код игры не читается."
+
+msgid "Adresse de l'hôte introuvable."
+msgstr "Адрес хоста не найден."
+
+msgid "L'hôte ne répond pas."
+msgstr "Хост не отвечает."
+
+msgid "Versions du jeu différentes."
+msgstr "Разные версии игры."
+
+msgid "La partie est complète (8 bornes)."
+msgstr "Игра заполнена (8 автоматов)."
+
+msgid "La course a déjà commencé."
+msgstr "Заезд уже начался."
+
+msgid "Version de liaison incompatible : mettez le jeu à jour."
+msgstr "Несовместимая версия связи: обновите игру."
+
+msgid "Un joueur a quitté la partie."
+msgstr "Игрок покинул игру."
+
+msgid "L'hôte a quitté la partie."
+msgstr "Хост покинул игру."
+
+msgid "Un joueur ne suit plus (réseau trop lent)."
+msgstr "Игрок не успевает (сеть слишком медленная)."
+
+msgid "Internet : ouverture du port sur la box..."
+msgstr "Интернет: открытие порта на роутере…"
+
+msgid "Internet : port %d ouvert sur la box (adresse publique %s). Le code marche aussi hors de chez vous."
+msgstr "Интернет: порт %d открыт на роутере (публичный адрес %s). Код работает и вне дома."
+
+msgid "Internet : la box n'a pas répondu (UPnP désactivé ?). Pour des joueurs hors de chez vous, ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "Интернет: роутер не ответил (UPnP выключен?). Для игроков вне дома перенаправьте порт TCP %d на этот ПК в настройках роутера."
+
+msgid "Internet : la box a refusé d'ouvrir le port. Ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "Интернет: роутер отказался открыть порт. Перенаправьте порт TCP %d на этот ПК в настройках роутера."
+
+msgid "Internet : la box n'a pas d'adresse publique (partagée par l'opérateur). Seuls les joueurs de votre réseau peuvent rejoindre."
+msgstr "Интернет: у роутера нет публичного адреса (его делит оператор). Войти могут только игроки вашей сети."
+
+msgid "Relais Internet"
+msgstr "Интернет-реле"
+
+msgid "Pour jouer avec des amis hors de chez vous sans régler la box. Tous les joueurs mettent la même adresse."
+msgstr "Чтобы играть с друзьями вне дома без настройки роутера. Все игроки вводят один адрес."
+
+msgid "Relais Internet : connexion..."
+msgstr "Интернет-реле: подключение…"
+
+msgid "Relais Internet : prêt. Les joueurs hors de chez vous passent par lui si besoin."
+msgstr "Интернет-реле: готово. Игроки вне дома идут через него, если нужно."
+
+msgid "Partie rejointe par le relais Internet."
+msgstr "Вход через интернет-реле."
+
+msgid "Relais Internet : en attente de la box..."
+msgstr "Интернет-реле: ожидание роутера…"
+
+msgid "Passage par le relais Internet..."
+msgstr "Переход через интернет-реле…"
+
+msgid "Relais Internet injoignable."
+msgstr "Интернет-реле недоступно."
+
+msgid "Le relais Internet a refusé la connexion."
+msgstr "Интернет-реле отказало в подключении."
+
+msgid "Adresse du relais Internet illisible."
+msgstr "Адрес интернет-реле не читается."
+
+msgid "Relais Internet : impossible d'ouvrir le pont local."
+msgstr "Интернет-реле: не удалось открыть местный мост."
+
+msgid "Le relais ne trouve pas cette partie (l'hôte n'y est pas)."
+msgstr "Реле не находит эту игру (хоста там нет)."
+
+msgid "Partie pleine sur le relais."
+msgstr "На реле игра заполнена."
+
+msgid "Ce code de partie est déjà utilisé sur le relais."
+msgstr "Этот код игры уже занят на реле."
+
+msgid "Liaison avec le relais Internet perdue."
+msgstr "Связь с интернет-реле потеряна."
+
+msgid "Relais Internet non disponible sur ce système."
+msgstr "Интернет-реле недоступно в этой системе."
+
+msgid "Course choisie par l'hôte : %s, %d tours"
+msgstr "Заезд хоста: %s, %d кр."
+
+msgid "Course terminée. En attente des autres joueurs : %d/%d"
+msgstr "Заезд окончен. Ожидание других игроков: %d/%d"
+
+msgid "Connexion aux autres joueurs..."
+msgstr "Подключение к другим игрокам…"
+
+msgid "Sur la ligne de départ : %d joueurs sur %d"
+msgstr "На старте: %d игроков из %d"
+
+msgid "Pilotes prêts : %d/%d"
+msgstr "Готовы пилоты: %d/%d"
+
+msgid "Je suis prêt"
+msgstr "Я готов"
+
+msgid "Copier le lien d’invitation"
+msgstr "Копировать ссылку-приглашение"
+
+msgid "Inviter sur Discord"
+msgstr "Пригласить в Discord"
+
+msgid "Envoi impossible. Réessayez ou copiez le lien."
+msgstr "Не удалось отправить. Повторите или скопируйте ссылку."
+
+msgid "Envoi sur Discord…"
+msgstr "Отправка в Discord…"
+
+msgid "Invitation publiée sur Discord."
+msgstr "Приглашение опубликовано в Discord."
+
+msgid "Créer une course et inviter sur Discord"
+msgstr "Создать заезд и пригласить в Discord"
+
+msgid "Annonce Discord indisponible. Partagez le code ou le lien."
+msgstr "Объявления Discord недоступны. Отправьте код или ссылку."
+
+msgid "Salle d’attente"
+msgstr "Комната ожидания"
+
+msgid "Prêt · Annuler"
+msgstr "Готов · Отмена"
+
+msgid "Joueurs dans la salle"
+msgstr "Игроки в комнате"
+
+msgid "Hôte"
+msgstr "Хост"
+
+msgid "Vous"
+msgstr "Вы"
+
+msgid "Autre pilote %d"
+msgstr "Другой пилот %d"
+
+msgid "Langue / Language"
+msgstr "Язык / Language"
+
+msgid "Pause"
+msgstr "Пауза"
+
+msgid "VOL"
+msgstr "ГР"

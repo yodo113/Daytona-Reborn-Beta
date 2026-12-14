@@ -12,6 +12,7 @@
 
 #include "runtime/geo.h"
 #include "runtime/cherry_layout.h"
+#include "runtime/course_surface.h"
 #include "runtime/pose_interp.h"
 #include "runtime/write_provenance.h"
 
@@ -1637,8 +1638,9 @@ void Geo::model2_3d_process_polygon(raster_state *raster, uint32_t attr)
 				}
 			}
 
-			// Local play build: volumetric trees (append_tree_star, above).
-			{
+			// The original object/texture identifiers have a different meaning
+			// in imported scenery. Apply the same rule to interpolated poses.
+			if (Geo::scenery_course() < 3) {
 				const uint32_t tex_key = uint32_t(object.texheader[2]) << 16 | object.texheader[3];
 				bool cherry_replaced = false;
 				int added = append_tree_star(polys, source_v, NumVerts, cur_matrix, cur_focus_x, cur_focus_y,
@@ -2044,7 +2046,7 @@ void Geo::replay_instance_reference(std::vector<GeoPoly> &output, bool recalcula
 		}
 		std::copy_n(verts, clipped, poly.v);
 		const size_t main_index = output.size() - 1;
-		if (entry.rom) { // the same volumetric trees in the replayed (interpolated) scene
+		if (entry.rom && Geo::scenery_course() < 3) {
 			float src[8][5];
 			for (int n = 0; n < count; ++n)
 				for (int c = 0; c < 5; ++c) src[n][c] = poly.source_v[n][c];
@@ -2092,17 +2094,14 @@ bool rigid_background_delta(const BackgroundTransform &m) {
 // Only these verified Revision A overlay groups use camera-space poses.
 // The matrix envelope also guards against a different use of the same mesh.
 bool is_camera_space_overlay(const BackgroundObject &object) {
-	constexpr std::array<uint32_t, 8> overlay_addresses = {
-		0x8d5da4u, 0x8d5efau, 0x8d5f4bu, 0x8d5f9cu,
-		0x8d60cdu, 0x8d61bfu, 0x8d65eeu, 0x94dd59u,
-	};
 	const auto address = object.geometry[0];
 	const auto &pose = object.model_view;
 	// The rev needle (0x8d6a0f) sits 0.3 in front of the eye and turns with the
 	// revs, so its rotation is not tiny: its depth is the guard. Taken as scenery
 	// it moved with the camera between ticks and bobbed off its arc (21/11/2026).
 	if (address == 0x8d6a0fu) return pose[11] > 0.25 && pose[11] < 0.35;
-	return std::binary_search(overlay_addresses.begin(), overlay_addresses.end(), address) &&
+	// Keep interpolation, the HUD editor and the depth pass on the same list.
+	return address <= 0x1ffffffu && Geo::hud_overlay_address(address) &&
 	       pose[11] > 0.0 && pose[11] <= 1.51 &&
 	       std::all_of(pose.begin(), pose.begin() + 9,
 	                   [](double v) { return std::abs(v) <= 0.03; });
@@ -2199,7 +2198,7 @@ void Geo::rotate_pose_frame() {
 	}
 	// Keep the finished pair (n-1, n) as the older one before it rotates.
 	if (background_motion_ && previous_stamp_ && current_stamp_) {
-		auto &older = older_pair_.emplace();
+		auto &older = older_pair_.emplace(PosePair{});
 		older.previous_scene = std::move(previous_scene_);
 		older.current_scene = std::move(spare_current);
 		older.current_scene.assign(current_scene_.begin(), current_scene_.end());
@@ -2605,6 +2604,7 @@ const std::vector<GeoPoly> *Geo::present_pose_pair(uint64_t now_ns, uint64_t del
 		cherries::presentation = std::lerp(double(previous_stamp_->tick), double(current_stamp_->tick), blend.alpha);
 	}
 	replay_instance_reference(presented_polys_, true, sampled_matrices_);
+	finish_course_scene(presented_polys_, presented_casters_);
 	replay_casters_ = nullptr;
 	return &presented_polys_;
 }
@@ -4430,6 +4430,7 @@ void Geo::parse(uint32_t read_start)
 		input = geo_process_command(&geo_, opcode, input, &end_code);
 	}
 	if (instance_reference_) replay_instance_reference();
+	finish_course_scene(polys, shadow_casters_);
 }
 
 /***********************************************************************************************/
