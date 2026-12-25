@@ -86,6 +86,50 @@ public:
     // The CPU and scheduler (free-run Lockstep) the board raises interrupts on.
     void attach(Cpu &cpu, Lockstep &ls);
 
+    // A network race: the program's traffic routine (0x129ec, every frame)
+    // reads the cabinet count (0x540027) and, with linked cabinets, stops
+    // there: the computer cars no longer keep their spacing nor overtake
+    // (state bits 0x20, 0x40-0x100), they run in a herd. Set, that one read
+    // finds a single cabinet, as in a solo race; every other read is the link's.
+    bool solo_traffic = false;
+    static constexpr uint32_t kTrafficCount = 0x00540027u, kTrafficAt = 0x000129ecu;
+    // where a computer car is given its way of driving: 0x12f84 linked (a
+    // cruise), 0x12fe8 alone (the arcade's own racing)
+    static constexpr uint32_t kDrivingAt = 0x00012e78u;
+    // 0x11304: each computer car's catch-up, once per car and tick. Linked,
+    // it is set from the gap between the car's track node (+0x138) and a
+    // mark +0x13a (here, and in what the link sends, 0x1a944, and takes in,
+    // 0x1ae08), with the seats 0x540028/0x540002; alone (0x113c8) from its
+    // gap to the player, by the
+    // difficulty (0x5014f7): read as one cabinet, the solo catch-up.
+    static constexpr uint32_t kPaceAt = 0x00011304u;
+    // And its livery choice (0xeb00, each car at its setup): linked, a car
+    // that is no cabinet's player gets the one shared livery (pink) of table
+    // 0x281ed94. Set, its read of the count (0xeb30) finds a single cabinet
+    // for those cars, which take their solo livery (table 0x281ec14, by car
+    // number: the same on every cabinet); a linked player's car keeps the
+    // colour its cabinet chose.
+    bool solo_liveries = false;
+    static constexpr uint32_t kLiveryAt = 0x0000eb30u, kSeatsPlaying = 0x00540030u;
+    uint8_t linked_count() { // the count as the link wrote it, past the reads above
+        const uint32_t ip = cpu_ ? cpu_->m_IP : 0;
+        if (cpu_) cpu_->m_IP = 0;
+        const uint8_t n = read_byte(kTrafficCount);
+        if (cpu_) cpu_->m_IP = ip;
+        return n;
+    }
+
+    // Cars pushed by other cars stay out of the walls, solo and linked alike
+    // (runtime/wall_guard.h). Off: the arcade's own pushes.
+    bool guard_walls = false;
+    bool walls_hold() const override { return guard_walls; }
+    // A computer car the player pins against a wall rolls, not the player.
+    bool roll_pinned = false;
+    bool pinned_roll() const override { return roll_pinned; }
+    // The program's ground query (0x11c28, TGP function 0x36) on the same
+    // tables, without disturbing the TGP: surface kind 5, or no ground.
+    bool wall_at(float x, float y, float z) override;
+
     // Bus
     uint32_t fetch(uint32_t addr) override;
     uint8_t read_byte(uint32_t addr) override;
@@ -123,8 +167,17 @@ public:
     void track_shaft_route(bool enable) { geo_->track_shaft_route(enable); }
     double shaft_route(bool presented) const { return geo_->shaft_route(presented); }
     void stamp_pose_scene(SnapshotStamp stamp) {
-        if (last_drawn_tick() == stamp.tick) geo_->stamp_pose_scene(stamp);
-        else geo_->discard_pose_history();
+        if (last_drawn_tick() != stamp.tick) return geo_->discard_pose_history();
+        // Only Canyon provides a verified world-to-view matrix. Revision A
+        // positions are sampled here, never during a presentation.
+        if (mobile_identity_ && geo_->fixed_scenery().camera_valid && read_byte(0x5010a0) == 22) {
+            const unsigned cars = read_dword(0x501080);
+            if (cars > 1) geo_->record_opponents(stamp, cars - 1, [this](unsigned i) {
+                const uint32_t p = 0x505480 + i * 0x300 + 0x1c;
+                return std::array{u2f(read_dword(p)), u2f(read_dword(p + 4)), u2f(read_dword(p + 8))};
+            });
+        }
+        geo_->stamp_pose_scene(stamp);
     }
     void discard_pose_history() { geo_->discard_pose_history(); }
     std::array<float, 3> light() const { return geo_->light(); } // Geo::light
@@ -136,6 +189,10 @@ public:
     Video &video() { return *video_; }
     // Widescreen (enhancement): pixels added to each side; 0 = the original screen.
     void set_wide_margin(int pixels);
+    void set_canyon_lens(int percent) {
+        scenery_.canyon_lens = percent;
+        geo_->set_canyon_lens(percent);
+    }
     void set_top_margin(int pixels) { geo_->set_top_margin(pixels); } // Geo::set_top_margin
     const std::vector<GeoPoly> &shadow_casters(bool presented) const { return geo_->shadow_casters(presented); }
     // Draw mode (enhancement): draw the screen every (1 + skip)th frame; the
@@ -159,6 +216,7 @@ public:
     void set_link(LinkTransport *transport, bool framesync = false);
     void set_cabinet(NetCabinet *cabinet); // network play without waiting (runtime/net_cabinet.h)
     const CommBoard *comm_board() const { return comm_board_.get(); }
+    bool local_multiplayer() const override { return comm_board_ && comm_board_->local_multiplayer(); }
 #ifdef M2_DC_SPIN_SKIP
     uint64_t spin_skipped() const { return spin_skipped_; } // instructions skipped in the frame wait (read_byte)
 #endif

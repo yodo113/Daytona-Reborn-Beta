@@ -211,9 +211,16 @@ std::unique_ptr<HubLink> HubLink::host(uint16_t port, const std::string &game_ve
     h->seat_ = 1;
     h->version_ = game_version;
     h->setup_.length = game_length;
+#ifdef M2_TEST_LOOPBACK_ONLY
+    native_socket s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    constexpr bool v6 = false;
+    constexpr auto bind4 = INADDR_LOOPBACK;
+#else
     native_socket s = ::socket(AF_INET6, SOCK_STREAM, IPPROTO_TCP);
     bool v6 = static_cast<long long>(s) >= 0;
     if (!v6) s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    constexpr auto bind4 = INADDR_ANY;
+#endif
     int one = 1, zero = 0;
 #ifdef _WIN32
     // Windows' SO_REUSEADDR would let a second host take the same port
@@ -232,7 +239,7 @@ std::unique_ptr<HubLink> HubLink::host(uint16_t port, const std::string &game_ve
     } else {
         sockaddr_in a{};
         a.sin_family = AF_INET;
-        a.sin_addr.s_addr = htonl(INADDR_ANY);
+        a.sin_addr.s_addr = htonl(bind4);
         a.sin_port = htons(port);
         bound = ::bind(s, reinterpret_cast<sockaddr *>(&a), sizeof a);
     }

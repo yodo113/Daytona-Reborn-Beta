@@ -1254,8 +1254,8 @@ msgstr "Rennen für drei wird vorbereitet …"
 msgid "Vérifiez la ROM et les écrans du multijoueur local."
 msgstr "Prüfe das ROM und die Bildschirme für den lokalen Mehrspielermodus."
 
-msgid "Sur l'accueil, choisissez deux ou trois joueurs puis Jouer. Course sur Beginner, de jour. J1 utilise le clavier ou un volant. J2 et J3 ont chacun une manette."
-msgstr "Wähle im Hauptmenü zwei oder drei Spieler und dann „Spielen“. Ihr fahrt tagsüber auf Beginner. Spieler 1 nutzt Tastatur oder Lenkrad, Spieler 2 und 3 je ein Gamepad."
+msgid "Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."
+msgstr "Wähle im Hauptmenü 2 oder 3 Spieler und dann „Spielen“. Ihr fahrt tagsüber auf Beginner. Zu zweit könnt ihr zwei Gamepads ohne angeschlossenes Lenkrad nutzen. Sonst fährt Spieler 1 mit Tastatur oder Lenkrad, die anderen mit je einem Gamepad."
 
 msgid "Multijoueur local"
 msgstr "Lokaler Mehrspieler"
@@ -1721,3 +1721,27 @@ msgstr "Pause"
 
 msgid "VOL"
 msgstr "VOL"
+
+msgid "Annonces de course"
+msgstr "Rennansagen"
+
+msgid "Départ, points de contrôle et dernier tour. Les autres voix restent audibles."
+msgstr "Start, Kontrollpunkte und letzte Runde. Andere Stimmen bleiben hörbar."
+
+msgid "Inviter sur WhatsApp"
+msgstr "Auf WhatsApp einladen"
+
+msgid "Créer une course et inviter sur WhatsApp"
+msgstr "Rennen erstellen und auf WhatsApp einladen"
+
+msgid "Viens courir avec moi sur Daytona Reborn !"
+msgstr "Fahr mit mir ein Rennen in Daytona Reborn!"
+
+msgid "Il te faut le jeu installé, dans la même version que moi : %s"
+msgstr "Du brauchst das installierte Spiel in derselben Version wie ich: %s"
+
+msgid "WhatsApp ne s’est pas ouvert. Copiez le lien."
+msgstr "WhatsApp wurde nicht geöffnet. Kopiere den Link."
+
+msgid "Mises à jour"
+msgstr "Updates"

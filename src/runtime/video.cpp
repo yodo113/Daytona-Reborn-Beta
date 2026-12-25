@@ -1096,7 +1096,10 @@ void Video::screen_update(const std::vector<GeoPoly> &polys, int windows, const 
 // frame as its letters pass. Rectangles in 496-wide coordinates.
 namespace {
 struct HudGroup { int x0, x1, y0, y1, side; };
-constexpr HudGroup kHudGroups[2] = {{0, 125, 0, 130, -1},   // lap, lap times
+// The list grows by one row each lap. Use the editor bounds for the
+// automatic layout too, or the entire blob jumps inward on lap five.
+constexpr auto kTimes = HudLayout::bounds[HudLayout::Times];
+constexpr HudGroup kHudGroups[2] = {{0, kTimes.w, 0, kTimes.h, -1},
                                     {352, 496, 0, 300, 1}}; // position ("40TH" reaches x 367), condition, course map
 constexpr int kHudJoin = 4;
 // The condition panel's frame, between the rank and the course map (it is not

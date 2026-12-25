@@ -1,5 +1,6 @@
 """Prepare local solo layouts and their C++ catalogue. No menu code or disc executable is imported."""
 import argparse
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from pathlib import Path
 import os
@@ -80,8 +81,8 @@ def staged_output(output, expected=None):
 def unpack_us(archive, temp):
     """Only read the US cue and data track. No names or paths supplied by the archive."""
     tar = Path(os.environ["SystemRoot"]) / "System32/tar.exe" if os.name == "nt" else "bsdtar"
-    cue = temp / "Daytona USA (USA).cue"
-    for name, limit in ((cue.name, 65536), ("Daytona USA (USA) (Track 3).bin", 1200000000)):
+
+    def extract(name, limit):
         with (temp / name).open("xb") as out, subprocess.Popen(
                 [tar, "-xOf", archive, name], stdout=subprocess.PIPE) as proc:
             try:
@@ -92,6 +93,14 @@ def unpack_us(archive, temp):
             finally:
                 if proc.poll() is None:
                     proc.kill()
+
+    cue = temp / "Daytona USA (USA).cue"
+    # Each member needs a full pass over the solid archive: read both at once.
+    with ThreadPoolExecutor(2) as pool:
+        members = [pool.submit(extract, name, limit) for name, limit in (
+            (cue.name, 65536), ("Daytona USA (USA) (Track 3).bin", 1200000000))]
+        for member in members:
+            member.result()
     return cue
 
 
@@ -127,65 +136,88 @@ def build(args):
         convert(args, cue, pack)
 
 
-def convert(args, cue, pack):
+def read_stock(args):
     from dtools.convert import build as b
-    if getattr(args, "from_import", False):
-        # m2import validates both ZIP and 7z sets. Only the populated prefixes
-        # of the five interleaved regions are inputs to the converter.
-        from dtools.arcade.romset import REGION_SIZES
-        images = {}
-        for name, field in REGIONS.items():
-            with (args.chips / (name + ".bin")).open("rb") as stream:
-                images[field] = stream.read(REGION_SIZES[field])
-        stock = b.RomSet(**images, extra={})
-    else:
-        stock = b.RomSet.from_zip(args.rom)
-    entries = []
-    for ident, (title, normal, passes, _) in TRACKS.items():
-        print("Preparing", title, flush=True)
-        # Longer races use the same multipliers as Beginner, Advanced and Expert.
-        lengths = (normal, normal * 5 // 2, normal * 10)
-        layout = None
-        if not args.cache:
-            with tempfile.TemporaryDirectory(dir=pack.parent) as cache, b.DcDisc.open(cue) as dc:
-                old_cache = os.environ.get("DAYTONA_OUT")
-                # Keep National Park's original dense road strips on this target.
-                old_eps = b.REMESH.pop(4, None)
-                try:
-                    os.environ["DAYTONA_OUT"] = cache
-                    layout = b.converted_set(stock, dc, ident, slot=0, scenery="model", road_copy=True)
-                finally:
-                    if old_eps is not None:
-                        b.REMESH[4] = old_eps
-                    if old_cache is None:
-                        os.environ.pop("DAYTONA_OUT", None)
-                    else:
-                        os.environ["DAYTONA_OUT"] = old_cache
-        dest = pack / f"cs{ident}"
-        dest.mkdir()
-        checks = []
-        for name, field in REGIONS.items():
-            filename = name + ".bin"
-            original = (args.chips / filename).read_bytes()
-            base = getattr(stock, field)
-            check(original.startswith(base), f"Wrong base for {name}")
-            if layout is not None:
-                region = getattr(layout, field)
-                check(len(region) == len(base), f"Wrong size for {name}")
-                raw = region + original[len(region):]
-            else:
-                raw = (args.cache / dest.name / filename).read_bytes()
-                check(len(raw) == len(original), f"Wrong size for cached {name}")
-            if name == "program":
-                verify_program(original, raw)
-            if name == "main_data":
-                raw = time_tables(b, raw, ident, lengths, passes)
-            (dest / filename).write_bytes(raw)
-            checks.append("0x%08xu" % crc32(raw))
-        if args.bench:
-            for name in UNCHANGED:
-                (dest / (name + ".bin")).write_bytes((args.chips / (name + ".bin")).read_bytes())
-        entries.append('    {"%s", {%s}, {%s}},' % (title, ", ".join(map(str, lengths)), ", ".join(checks)))
+    if not getattr(args, "from_import", False):
+        return b.RomSet.from_zip(args.rom)
+    # m2import validates both ZIP and 7z sets. Only the populated prefixes
+    # of the five interleaved regions are inputs to the converter.
+    from dtools.arcade.romset import REGION_SIZES
+    images = {}
+    for name, field in REGIONS.items():
+        with (args.chips / (name + ".bin")).open("rb") as stream:
+            images[field] = stream.read(REGION_SIZES[field])
+    return b.RomSet(**images, extra={})
+
+
+def convert_course(args, cue, pack, ident):
+    """One course, in its own process: returns its catalogue line."""
+    from dtools.convert import build as b
+    stock = read_stock(args)
+    title, normal, passes, _ = TRACKS[ident]
+    # Longer races use the same multipliers as Beginner, Advanced and Expert.
+    lengths = (normal, normal * 5 // 2, normal * 10)
+    layout = None
+    if not args.cache:
+        with tempfile.TemporaryDirectory(dir=pack.parent) as cache, b.DcDisc.open(cue) as dc:
+            old_cache = os.environ.get("DAYTONA_OUT")
+            # Keep National Park's original dense road strips on this target.
+            old_eps = b.REMESH.pop(4, None)
+            try:
+                os.environ["DAYTONA_OUT"] = cache
+                layout = b.converted_set(stock, dc, ident, slot=0, scenery="model", road_copy=True)
+            finally:
+                if old_eps is not None:
+                    b.REMESH[4] = old_eps
+                if old_cache is None:
+                    os.environ.pop("DAYTONA_OUT", None)
+                else:
+                    os.environ["DAYTONA_OUT"] = old_cache
+    dest = pack / f"cs{ident}"
+    dest.mkdir()
+    checks = []
+    for name, field in REGIONS.items():
+        filename = name + ".bin"
+        original = (args.chips / filename).read_bytes()
+        base = getattr(stock, field)
+        check(original.startswith(base), f"Wrong base for {name}")
+        if layout is not None:
+            region = getattr(layout, field)
+            check(len(region) == len(base), f"Wrong size for {name}")
+            raw = region + original[len(region):]
+        else:
+            raw = (args.cache / dest.name / filename).read_bytes()
+            check(len(raw) == len(original), f"Wrong size for cached {name}")
+        if name == "program":
+            verify_program(original, raw)
+        if name == "main_data":
+            raw = time_tables(b, raw, ident, lengths, passes)
+        (dest / filename).write_bytes(raw)
+        checks.append("0x%08xu" % crc32(raw))
+    if args.bench:
+        for name in UNCHANGED:
+            (dest / (name + ".bin")).write_bytes((args.chips / (name + ".bin")).read_bytes())
+    return '    {"%s", {%s}, {%s}},' % (title, ", ".join(map(str, lengths)), ", ".join(checks))
+
+
+def convert(args, cue, pack):
+    progress = getattr(args, "progress", None) or (lambda done: None)
+    jobs = max(1, min(len(TRACKS), getattr(args, "jobs", None) or 1))
+    # What a worker process needs: a callback cannot be sent to it.
+    plain = argparse.Namespace(**{k: v for k, v in vars(args).items() if k != "progress"})
+    print(f"Preparing {len(TRACKS)} courses, {jobs} at a time", flush=True)
+    progress(0)
+    with ProcessPoolExecutor(jobs) as pool:
+        work = {pool.submit(convert_course, plain, cue, pack, ident): ident for ident in TRACKS}
+        try:
+            for done, course in enumerate(as_completed(work), 1):
+                course.result()
+                print("Prepared", TRACKS[work[course]][0], flush=True)
+                progress(done)
+        except BaseException:
+            pool.shutdown(wait=True, cancel_futures=True)
+            raise
+    entries = [course.result() for course in work]  # in course order
     # Generate last, so the optional build cannot accept an unfinished pack.
     (pack / "reborn_courses.inc").write_text("\n".join(entries) + "\n", encoding="ascii")
 
@@ -197,4 +229,5 @@ if __name__ == "__main__":
     parser.add_argument("--cache", type=Path, help="Reuse local untimed converted cs3..cs7 sets")
     parser.add_argument("--expected-catalog", type=Path, help="Require an exact match for this private build")
     parser.add_argument("--bench", action="store_true", help="Include unmodified ROM regions for m2run")
+    parser.add_argument("--jobs", type=int, default=1, help="Courses converted at the same time")
     build(parser.parse_args())

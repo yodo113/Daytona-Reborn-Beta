@@ -19,8 +19,10 @@ internal static class Installer
     private const string CompleteMarker = "install-complete.txt";
     private const string ResultFile = "setup-result.txt";
     // setup.ps1 exit codes.
-    private const int CodeNoWinget = 10, CodeDownload = 11, CodeRestart = 12, CodeDisc = 13;
+    private const int CodeNoWinget = 10, CodeDownload = 11, CodeRestart = 12, CodeDisc = 13, CodeClosed = -100;
     private const string DiscChoice = "dreamcast-source.txt";
+    private const string PreviousInstall = "previous-install.txt";
+    private const string MusicFolder = "musiques-locales";
     private static readonly bool French = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr";
     private static string T(string fr, string en) { return French ? fr : en; }
     private static string T(string fr, string en, string de)
@@ -31,6 +33,7 @@ internal static class Installer
     [STAThread]
     private static int Main()
     {
+        SetupWindow.UseScreenDpi();
         Application.EnableVisualStyles();
         try
         {
@@ -39,11 +42,14 @@ internal static class Installer
             if (run != null)
             {
                 var answer = MessageBox.Show(
-                    T("Une installation de la version " + Version + " n'est pas terminée. La reprendre avec la ROM déjà choisie ?\n\nOui : reprendre.\nNon : recommencer avec une autre ROM.\nAnnuler : ne rien faire.",
+                    NeedsRefresh(run)
+                    ? T("Cette installation inachevée précède le correctif Windows. Reprendre avec la ROM déjà choisie dans un nouveau dossier ? Les anciens fichiers seront conservés.\n\nOui : reprendre.\nNon : choisir une autre ROM.\nAnnuler : quitter.",
+                        "This unfinished install predates the Windows fix. Use the same ROM in a new folder? The previous files will be kept.\n\nYes: resume.\nNo: choose another ROM.\nCancel: exit.")
+                    : T("Une installation de la version " + Version + " n'est pas terminée. La reprendre avec la ROM déjà choisie ?\n\nOui : reprendre.\nNon : recommencer avec une autre ROM.\nAnnuler : ne rien faire.",
                       "A setup of version " + Version + " is not finished. Resume it with the ROM already chosen?\n\nYes: resume.\nNo: start again with another ROM.\nCancel: do nothing."),
                     Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                 if (answer == DialogResult.Cancel) return 0;
-                if (answer == DialogResult.No) run = null;
+                run = answer == DialogResult.No ? null : Resume(root, run);
             }
             if (run == null)
             {
@@ -53,10 +59,17 @@ internal static class Installer
                 string rom = PickRom();
 #endif
                 if (rom == null) return 0;
-                string disc;
-                if (!PickDisc(out disc)) return 0;
+                string disc = null;
+#if UPDATE_EXISTING
+                string previous = Path.GetDirectoryName(Path.GetDirectoryName(rom));
+                disc = InstalledDisc(previous);
+#endif
+                if (disc == null && !PickDisc(out disc)) return 0;
                 run = Prepare(root, rom);
                 SaveDiscChoice(run, disc);
+#if UPDATE_EXISTING
+                File.WriteAllText(Path.Combine(run, "roms", PreviousInstall), previous);
+#endif
             }
             else if (!File.Exists(Path.Combine(run, "roms", DiscChoice)) &&
                      !File.Exists(Path.Combine(run, "roms", "arcade-only.txt")))
@@ -124,7 +137,7 @@ internal static class Installer
         File.WriteAllText(choice, Path.GetFullPath(disc));
     }
 
-    private static readonly string[] UpgradeVersions = { "0.16.5", "0.16.4", "0.16.3", "0.16.2", "0.16.1", "0.16", "0.15" };
+    private static readonly string[] UpgradeVersions = { "0.17", "0.16.5", "0.16.4", "0.16.3", "0.16.2", "0.16.1", "0.16", "0.15" };
 
     private static string InstalledRom(string folder)
     {
@@ -137,6 +150,49 @@ internal static class Installer
             !File.Exists(Path.Combine(folder, "build-daytona", "daytona.exe"))) return null;
         return new[] {"daytona.zip", "daytona.7z"}.Select(name => Path.Combine(folder, "roms", name))
             .FirstOrDefault(File.Exists);
+    }
+
+    // The Dreamcast disc of the installation being updated, when it is still there.
+    private static string InstalledDisc(string folder)
+    {
+        string choice = Path.Combine(folder, "roms", DiscChoice);
+        if (!File.Exists(choice)) return null;
+        string disc = File.ReadAllText(choice).Trim();
+        return File.Exists(disc) && new[] { ".7z", ".cue" }.Contains(Path.GetExtension(disc), StringComparer.OrdinalIgnoreCase) ? disc : null;
+    }
+
+    private static string GameFolder(string install)
+    {
+        string release = Path.Combine(install, "build-daytona", "Release");
+        return File.Exists(Path.Combine(release, "daytona.exe")) ? release : Path.Combine(install, "build-daytona");
+    }
+
+    // The player's own music sits beside the game: copied from the installation
+    // being updated, which is left as it was. Files already there are kept.
+    private static void KeepMusic(string run)
+    {
+        string record = Path.Combine(run, "roms", PreviousInstall);
+        if (!File.Exists(record)) return;
+        string from = Path.Combine(GameFolder(File.ReadAllText(record).Trim()), MusicFolder);
+        string to = Path.Combine(GameFolder(run), MusicFolder);
+        try
+        {
+            if (!Directory.Exists(from)) return;
+            foreach (string file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            {
+                string target = Path.Combine(to, file.Substring(from.Length + 1));
+                if (File.Exists(target)) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target);
+            }
+        }
+        catch (Exception e)
+        {
+            if (!(e is IOException) && !(e is UnauthorizedAccessException)) throw;
+            MessageBox.Show(T("Le jeu est prêt, mais vos musiques n'ont pas toutes été copiées. Elles restent dans :\n\n",
+                              "The game is ready, but some of your music was not copied. It is still in:\n\n") + from,
+                            Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private static string PickInstalledRom()
@@ -155,21 +211,21 @@ internal static class Installer
         {
             using (var picker = new FolderBrowserDialog())
             {
-                picker.Description = T("Choisissez le dossier de votre installation 0.15 à 0.16.5 contenant setup.ps1 et roms.",
-                                       "Select your installation folder (0.15 through 0.16.5) containing setup.ps1 and roms.");
+                picker.Description = T("Choisissez le dossier de votre installation 0.15 à 0.17 contenant setup.ps1 et roms.",
+                                       "Select your installation folder (0.15 through 0.17) containing setup.ps1 and roms.");
                 picker.ShowNewFolderButton = false;
                 if (Directory.Exists(oldRoot)) picker.SelectedPath = oldRoot;
                 if (picker.ShowDialog() != DialogResult.OK) return null;
                 rom = InstalledRom(picker.SelectedPath);
             }
             if (rom == null && MessageBox.Show(T("Installation précédente complète introuvable. Choisir un autre dossier ?",
-                                                  "A complete installation (0.15 through 0.16.5) was not found. Choose another folder?"),
+                                                  "A complete installation (0.15 through 0.17) was not found. Choose another folder?"),
                     Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return null;
         }
         string question = T("Mettre à jour cette installation vers la ", "Update this installation to ") + Version +
             "?\n\n" + Path.GetDirectoryName(Path.GetDirectoryName(rom)) + "\n\n" +
-            T("Le jeu sera reconstruit avec votre ROM. Votre profil et vos sauvegardes seront réutilisés.",
-              "The game will be rebuilt using your ROM. Your existing profile and saves will be reused.");
+            T("Le jeu sera reconstruit avec votre ROM. Vos réglages, vos sauvegardes et vos musiques seront gardés.",
+              "The game will be rebuilt using your ROM. Your settings, saves and music will be kept.");
         return MessageBox.Show(question, Title, MessageBoxButtons.OKCancel) == DialogResult.OK ? rom : null;
     }
 
@@ -177,10 +233,44 @@ internal static class Installer
     private static string FindUnfinished(string root)
     {
         if (!Directory.Exists(root)) return null;
-        return Directory.GetDirectories(root, "setup-*")
-            .Where(d => File.Exists(Path.Combine(d, "setup.ps1")) && HasRom(d) && !File.Exists(Path.Combine(d, CompleteMarker)))
-            .OrderByDescending(d => Directory.GetCreationTimeUtc(d))
-            .FirstOrDefault();
+        foreach (string d in Directory.GetDirectories(root, "setup-*").OrderByDescending(Directory.GetCreationTimeUtc))
+        {
+            // A successful replacement supersedes older failed attempts.
+            if (File.Exists(Path.Combine(d, CompleteMarker)))
+            {
+                if (!NeedsRefresh(d)) return null;
+                continue;
+            }
+            if (File.Exists(Path.Combine(d, "setup.ps1")) && HasRom(d)) return d;
+        }
+        return null;
+    }
+
+    // Setup 0.17 originally resumed the old script even when relaunched
+    // from a corrected installer. Only pre-fix copies need fresh sources.
+    private static bool NeedsRefresh(string run)
+    {
+        return !File.Exists(Path.Combine(run, "assets", "windows", "utf8.manifest"));
+    }
+
+    private static string Resume(string root, string run)
+    {
+        if (!NeedsRefresh(run)) return run;
+        string dir = Path.Combine(run, "roms");
+        string rom = new[] { "daytona.zip", "daytona.7z" }.Select(name => Path.Combine(dir, name)).First(File.Exists);
+        string fresh = Prepare(root, rom);
+        string choice = Path.Combine(dir, DiscChoice);
+        if (File.Exists(choice))
+        {
+            string disc = File.ReadAllText(choice).Trim();
+            if (File.Exists(disc) && new[] { ".7z", ".cue" }.Contains(Path.GetExtension(disc), StringComparer.OrdinalIgnoreCase))
+                SaveDiscChoice(fresh, disc);
+            // Otherwise the normal disc question is shown before building.
+        }
+        else if (File.Exists(Path.Combine(dir, "arcade-only.txt"))) SaveDiscChoice(fresh, null);
+        string previous = Path.Combine(dir, PreviousInstall);
+        if (File.Exists(previous)) File.Copy(previous, Path.Combine(fresh, "roms", PreviousInstall));
+        return fresh;
     }
 
     private static bool HasRom(string run)
@@ -210,11 +300,17 @@ internal static class Installer
         start.WorkingDirectory = run;
         start.Arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(run, "setup.ps1") + "\"";
         start.UseShellExecute = false;
+        start.CreateNoWindow = true; // SetupWindow shows the steps
         // The reason of a stop is shown here, so the console does not wait.
         start.EnvironmentVariables["DAYTONA_SETUP_PAUSE"] = "0";
         start.EnvironmentVariables["DAYTONA_VERSION"] = Version;
+        start.EnvironmentVariables["DAYTONA_PROGRESS"] = "1";
+        File.Delete(Path.Combine(run, SetupWindow.ProgressFile));
         using (var process = Process.Start(start))
+        using (var window = new SetupWindow(Title, run, process, T))
         {
+            window.ShowDialog();
+            if (window.StoppedByPlayer) return CodeClosed;
             process.WaitForExit();
             return process.ExitCode;
         }
@@ -235,9 +331,13 @@ internal static class Installer
             int code = RunSetup(run);
             if (code == 0 && File.Exists(Path.Combine(run, CompleteMarker)))
             {
-                MessageBox.Show(T("Le jeu est prêt. Lancez le raccourci « " + Title + " » sur votre bureau.", "The game is ready. Open the \"" + Title + "\" shortcut on your desktop."), Title);
+                KeepMusic(run);
+                MessageBox.Show(T("Installation terminée. Pour lancer le jeu, ouvrez le raccourci « " + Title + " » sur votre bureau.",
+                                  "Installation complete. To start the game, open the \"" + Title + "\" shortcut on your desktop.",
+                                  "Installation abgeschlossen. Öffnen Sie zum Spielen die Verknüpfung „" + Title + "“ auf dem Desktop."), Title);
                 return true;
             }
+            if (code == CodeClosed) return Stopped(run);
             string log = Path.Combine(run, "setup.log");
             if (code == CodeDisc)
             {

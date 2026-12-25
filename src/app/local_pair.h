@@ -1,5 +1,6 @@
 #pragma once
 #include "app/controls.h"
+#include "app/local_duo.h"
 #ifdef _WIN32
 #include "local_cable.h"
 #endif
@@ -41,7 +42,8 @@ struct LocalPair {
     prev_end = end;
   }
   int seat = 0, seats = 2;
-  SDL_JoystickID selected_pad = 0;
+  app::LocalDuoPads duo_pads;
+  SDL_JoystickID menu_pad = 0;
   bool test = false;
   bool raced = false, finished = false;
   void after_frame(rt::M2Board &board) {
@@ -185,24 +187,22 @@ struct LocalPair {
             (!test || joy == pad || joy == pad3))
           candidates.push_back(p);
       }
-      if (!selected_pad && candidates.size() >= 2) {
-        std::sort(candidates.begin(), candidates.end(), [](auto *a, auto *b) {
-          const char *pa = SDL_GetGamepadPath(a), *pb = SDL_GetGamepadPath(b);
-          int order = std::strcmp(pa ? pa : "", pb ? pb : "");
-          return order ? order < 0 : SDL_GetGamepadID(a) < SDL_GetGamepadID(b);
-        });
-        selected_pad = SDL_GetGamepadID(candidates[seat - 2]);
-      }
-      for (auto p : candidates)
-        if (SDL_GetGamepadID(p) == selected_pad) own.add_pad(p);
-    } else {
-      for (auto p : devices.pads) {
-        const auto id = SDL_GetGamepadID(p);
-        if (SDL_GetJoystickTypeForID(id) != SDL_JOYSTICK_TYPE_WHEEL &&
-            (!test || SDL_GetGamepadJoystick(p) == pad))
-          own.add_pad(p);
-      }
+      own.add_pad(duo_pads.choose_trio(seat, std::move(candidates)));
     }
+    if (seats == 2) {
+      app::Devices simulated;
+      if (test) {
+        simulated.joys.push_back(wheel);
+        for (auto *p : devices.pads)
+          if (SDL_GetGamepadJoystick(p) == pad) simulated.add_pad(p);
+      }
+      const auto &available = test ? simulated : devices;
+      bool has_wheel = false;
+      for (auto *j : available.joys)
+        if (SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL) has_wheel = true;
+      own.add_pad(duo_pads.choose(seat, available, has_wheel));
+    }
+    menu_pad = own.pad ? SDL_GetGamepadID(own.pad) : 0;
     auto result = c.sample(
         seat == 1 && !test ? SDL_GetKeyboardState(nullptr) : nullptr, own);
     // Local PC players share the cabinet transport, not its maintenance menu.

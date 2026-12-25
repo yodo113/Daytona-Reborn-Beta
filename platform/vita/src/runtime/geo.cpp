@@ -224,6 +224,8 @@ void Geo::parse(uint32_t read_start) {
     std::memcpy(snapshot_.get(), live_, kBufferWords * sizeof(uint32_t));
     const uint64_t t1 = now();
     stats_.snapshot_ticks += t1 - t0;
+    core_.set_tick(next_tick_);
+    core_.skip_objects = skip_objects;
     job_read_start_ = read_start;
     job_zclip_ = zclip_;
     job_start_ = t1;

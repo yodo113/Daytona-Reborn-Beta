@@ -57,6 +57,7 @@ public:
     Result draw(bool game_running, const Devices &devices, bool from_home = false);
 
     void set_song_count(int count) { song_count_ = count; }
+    void set_circuit_track_count(int count) { circuit_track_count_ = count; }
     bool refresh_music() { return std::exchange(refresh_music_,false); }
     void set_hud_preview(SDL_GPUTexture *texture) { hud_preview_ = texture; }
     bool rom_ok() const { return rom_ok_; }
@@ -78,7 +79,7 @@ public:
         bool lobby = false, relay_ready = false;
         bool can_start = false, failed = false, internet_failed = false, relay_failed = false;
     };
-    enum class PartyRequest { None, Host, HostAndInvite, Join, InviteDiscord, ToggleReady, Start, Leave };
+    enum class PartyRequest { None, Host, HostAndInvite, HostAndInviteWhatsApp, Join, InviteDiscord, InviteWhatsApp, ToggleReady, Start, Leave };
     void ask_party(PartyRequest r) { party_request_ = r; } // as its button (tests)
     void set_party(Party p) { party_ = std::move(p); }
     // The host's race (length: Config::game_length, course 0..2) and this
@@ -143,7 +144,7 @@ private:
         std::string result;
     };
     std::shared_ptr<FolderPicker> picker_ = std::make_shared<FolderPicker>();
-    int music_key_ = -1, song_count_ = -1;
+    int music_key_ = -1, song_count_ = -1, circuit_track_count_ = -1;
     bool key_conflict_ = false, refresh_music_ = false;
     std::mutex dialog_mutex_;
     std::string dialog_result_;

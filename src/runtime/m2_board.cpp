@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -796,7 +797,64 @@ uint32_t M2Board::fetch(uint32_t addr) {
     return v;
 }
 
+bool M2Board::wall_at(float x, float y, float z) {
+    if (!std::isfinite(x) || !std::isfinite(z) || std::abs(x) > 1e6f || std::abs(z) > 1e6f) return false;
+    const uint32_t grid = read_dword(0x501428), kinds = read_dword(0x50142c); // set as the course loads
+    const auto rom = [](uint32_t a) { return a >= 0x02000000 && a < 0x04000000; };
+    if (!rom(grid) || !rom(kinds)) return false;
+    const auto cell = [](float v) { return uint32_t(int(std::nearbyint(v)) + 1024) >> 4 & 0x7f; };
+    const uint32_t offset = read_word(grid + 2 * (cell(z) << 7 | cell(x)));
+    if (!offset) return true;
+    const auto word = [this](uint32_t w) { return tgp_.mem_r(w | 0x800000); };
+    const auto real = [&](uint32_t w) { return u2f(word(w)); };
+    const uint32_t course = read_byte(0x501460) & 15;
+    const uint32_t list = word(0x10 + course) + offset, pool = word(0x20 + course);
+    const uint32_t count = word(list);
+    if (count > 256) return false; // not a list: no opinion
+    float best = 0;
+    uint32_t found = ~0u;
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint32_t index = word(list + 1 + i), at = pool + 16 * index;
+        float px[4], py[4], pz[4];
+        for (uint32_t k = 0; k < 4; ++k) px[k] = real(at + 3 * k), py[k] = real(at + 3 * k + 1), pz[k] = real(at + 3 * k + 2);
+        bool inside = true;
+        for (int k = 0; k < 4 && inside; ++k) {
+            const int n = (k + 1) & 3;
+            inside = (z - pz[k]) * (px[k] - px[n]) - (x - px[k]) * (pz[k] - pz[n]) >= 0;
+        }
+        if (!inside) continue;
+        // the height there, on the side of the 0-2 diagonal the point is
+        const float side = (px[2] - px[0]) * (z - pz[0]) - (pz[2] - pz[0]) * (x - px[0]);
+        const float corner1 = (px[2] - px[0]) * (pz[1] - pz[0]) - (pz[2] - pz[0]) * (px[1] - px[0]);
+        const int c = side * corner1 > 0 ? 1 : 3;
+        const float ux = px[c] - px[0], uz = pz[c] - pz[0], vx = px[2] - px[0], vz = pz[2] - pz[0];
+        const float det = ux * vz - uz * vx;
+        float height = py[0];
+        if (std::abs(det) > 1e-6f) {
+            const float sx = x - px[0], sz = z - pz[0];
+            height += ((sx * vz - sz * vx) * (py[c] - py[0]) + (ux * sz - uz * sx) * (py[2] - py[0])) / det;
+        }
+        // roads over roads: the level nearest the car's, as the TGP chooses
+        const float gap = std::abs(std::abs(height) - y);
+        if (found == ~0u || gap <= best) best = gap, found = index;
+    }
+    if (found == ~0u) return true;
+    return (read_byte(kinds + found) & 15) == 5;
+}
+
 uint8_t M2Board::read_byte(uint32_t addr) {
+    if (addr == kTrafficCount && cpu_) {
+        if (solo_traffic && (cpu_->m_IP == kTrafficAt || cpu_->m_IP == kDrivingAt || cpu_->m_IP == kPaceAt)) return 1;
+        if (solo_liveries && cpu_->m_IP == kLiveryAt) {
+            // g13: the car. A player's car is one of the cabinets really
+            // there (number below the count): the seat mask the link gives
+            // marks every seat of a group of eight, present or not
+            const unsigned id = read_byte(cpu_->m_r[16 + 13] + 4);
+            const unsigned count = linked_count();
+            if (!(id < 7 && id < count && (read_dword(kSeatsPlaying) >> id & 1))) return 1;
+            return uint8_t(count);
+        }
+    }
     if (addr == 0x00501710u && cpu_ && cpu_->m_IP == 0x00009974u && bool(camera_lineage_))
         camera_lineage_->read_mode(work_[5904]);
 

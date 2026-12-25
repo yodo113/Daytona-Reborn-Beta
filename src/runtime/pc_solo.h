@@ -113,6 +113,7 @@ public:
             board.read_dword(demo_task + 12) != demo_handler) return {};
         const uint32_t flags = board.read_dword(demo_task);
         if (!(flags & active)) return {};
+        if (course_ != Course::Beginner && !upload_course_atlas(board)) return {};
 
         board.write_dword(demo_task, flags & ~active);
         board.write_byte(0x5fe5cc, 1); // session bookkeeping normally started at 0x2c70
@@ -150,6 +151,35 @@ public:
     template <class Board> static bool in_race(Board &board) { return board.read_byte(mode_address) == race; }
 
 private:
+    // Direct start skips the course-select upload. The boot sheet already
+    // covers Beginner (also used by imported layouts). Replace only the
+    // selected course's words, preserving the common sheet and GPU tracking.
+    template <class Board> bool upload_course_atlas(Board &board) const {
+        const auto course = unsigned(course_);
+        const uint32_t source = board.read_dword(0x15a0 + 4 * guest_course[course]);
+        if (source != 0x02200000u + course * 0x100000u) return false;
+
+        // Revision A packs 512 words per row. The first 768 rows are on
+        // sheet 0. The bottom quarter alternates between sheets along
+        // successively narrower mip strips, starting on sheet 1.
+        uint32_t index = 0;
+        const auto copy_words = [&](unsigned count, unsigned sheet) {
+            const uint32_t base = sheet ? 0x12400000u : 0x12000000u;
+            for (const auto end = index + count; index < end; ++index)
+                board.write_dword(base + 4 * index, board.read_word(source + 2 * index));
+        };
+        copy_words(768 * 512, 0);
+        for (unsigned level = 0; level <= 8; ++level) {
+            const unsigned height = std::max(1u, 128u >> level);
+            for (unsigned row = 0; row < height; ++row) {
+                for (unsigned strip = 0; strip < level; ++strip)
+                    copy_words(256u >> strip, 1 - (strip & 1));
+                copy_words(512u >> level, 1 - (level & 1));
+            }
+        }
+        return true;
+    }
+
     static uint16_t crc(const std::array<uint8_t, 128> &settings) {
         uint16_t value = 0;
         for (size_t i = 10; i < settings.size(); ++i) {

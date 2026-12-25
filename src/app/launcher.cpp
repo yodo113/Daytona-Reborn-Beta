@@ -136,6 +136,8 @@ namespace {
 // The settings' colours, the home's (app/home_menu.cpp): ice, cream and mint
 // on a deep blue-green night.
 const ImVec4 kIce{0.63f, 0.83f, 0.93f, 1}, kCream{0.96f, 0.98f, 1, 1}, kMint{0.48f, 0.98f, 0.79f, 1};
+// Under a slider's white text (5:1), still plain on the dark track.
+const ImVec4 kGrab{0.08f, 0.48f, 0.42f, 1};
 const ImVec4 kSubdued{0.74f, 0.82f, 0.87f, 1}, kAmber{1, 0.79f, 0.39f, 1};
 const ImVec4 kPanel{0.055f, 0.12f, 0.17f, 0.94f}, kField{0.09f, 0.19f, 0.26f, 1}, kFieldHover{0.14f, 0.30f, 0.38f, 1};
 constexpr const char *courses[] = {"Beginner", "Advanced", "Expert"};
@@ -321,10 +323,10 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
     if (SDL_GetWindowSafeArea(window_, &safe) && safe.w > 0 && safe.h > 0)
         pos = ImVec2(vp->Pos.x + safe.x, vp->Pos.y + safe.y), size = ImVec2(float(safe.w), float(safe.h));
 #endif
-    // Everything follows the window: at 1080p the text is 26 px, twice the
-    // old launcher's.
+    // Everything follows the window: at 1080p the text is 32 px (26 until
+    // 25/12: still too small for players without their glasses).
     const float s = scale_ = std::clamp(std::min(size.y / 900.f, size.x / 1300.f), 0.7f, 4.f);
-    const float body = 21.6f * s, u = body / 15.f;
+    const float body = 26.5f * s, u = body / 15.f;
     const float margin = std::max(24.f * s, size.x * 0.035f);
     const auto at = [&](float x, float y) { return ImVec2(pos.x + x, pos.y + y); };
     const ImU32 ice = ImGui::GetColorU32(kIce), cream = ImGui::GetColorU32(kCream), mint = ImGui::GetColorU32(kMint);
@@ -362,32 +364,32 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
     // The title, and the language at the right.
     const float top = std::max(18.f * s, size.y * 0.03f);
     dl->AddRectFilled(at(margin, top + 10 * s), at(margin + 31 * s, top + 13 * s), mint);
-    ImGui::PushFont(body_, 15 * s);
-    dl->AddText(at(margin + 43 * s, top + 3 * s), ice, TX("D A Y T O N A   U S A    /    M O D E L   2"));
+    ImGui::PushFont(body_, 22 * s);
+    dl->AddText(at(margin + 43 * s, top), ice, TX("D A Y T O N A   U S A    /    M O D E L   2"));
 #ifdef M2_GAME_VERSION
-    {   // la version, apres le titre (demande de Mel, 07/12)
+    {   // la version, apres le titre (07/12)
         const float w = ImGui::CalcTextSize(TX("D A Y T O N A   U S A    /    M O D E L   2")).x;
-        dl->AddText(at(margin + 43 * s + w, top + 3 * s), ImGui::GetColorU32(ImVec4(0.55f, 0.68f, 0.74f, 1)),
-                    "    /    V E R S I O N   " M2_GAME_VERSION);
+        dl->AddText(at(margin + 43 * s + w, top), ImGui::GetColorU32(ImVec4(0.55f, 0.68f, 0.74f, 1)),
+                    "    /    V E R S I O N   " M2_SHOWN_VERSION);
     }
 #endif
     ImGui::PopFont();
     ImGui::PushFont(display_, 52 * s);
-    dl->AddText(at(margin - 2 * s, top + 22 * s), cream, TX("RÉGLAGES"));
+    dl->AddText(at(margin - 2 * s, top + 29 * s), cream, TX("RÉGLAGES")); // room for the accents under the line above
     ImGui::PopFont();
     {   // the interface language, each in its own script (app/i18n.h)
         const auto &langs = i18n::languages();
         size_t sel = 0;
         for (size_t i = 0; i < langs.size(); ++i)
             if (i18n::current() == langs[i].code) sel = i;
-        ImGui::PushFont(body_, 18 * s);
+        ImGui::PushFont(body_, 24 * s);
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(12 * s, 8 * s));
         ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6 * s);
         ImGui::PushStyleColor(ImGuiCol_FrameBg, kField);
         ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, kFieldHover);
         ImGui::PushStyleColor(ImGuiCol_NavCursor, kAmber);
-        const float width = 230 * s;
-        ImGui::SetCursorScreenPos(at(size.x - margin - width, top + 30 * s));
+        const float width = 270 * s;
+        ImGui::SetCursorScreenPos(at(size.x - margin - width, top + 32 * s));
         ImGui::SetNextItemWidth(width);
         if (ImGui::BeginCombo("##language", langs[sel].name, ImGuiComboFlags_HeightLarge)) {
             for (size_t i = 0; i < langs.size(); ++i)
@@ -400,28 +402,35 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
             ImGui::EndCombo();
         }
         ImGui::SetItemTooltip("%s", TX("Langue / Language"));
-        dl->AddText(at(size.x - margin - width, top + 6 * s), ice, TX("Langue / Language"));
+        dl->AddText(at(size.x - margin - width, top), ice, TX("Langue / Language"));
         ImGui::PopStyleColor(3);
         ImGui::PopStyleVar(2);
         ImGui::PopFont();
     }
 
     // The tabs: L at the left, R at the right, the pages between.
-    const float strip_y = top + 100 * s, strip_h = 50 * s;
+    const float strip_y = top + 100 * s, strip_h = 56 * s;
     {
-        float label_size = 23 * s;
-        const float badge = 46 * s, gap = 8 * s, pad = 24 * s;
-        float total = 0;
+        float label_size = 28 * s;
+        const float badge = 46 * s, gap = 6 * s;
+        float pad = 22 * s;
+        float total = 0, words = 0;
         auto measure = [&] {
-            total = 0;
+            total = words = 0;
             ImGui::PushFont(body_, label_size);
             for (int p = 0; p < kNumPages; p++)
-                if (page_shown(p)) total += ImGui::CalcTextSize(page_name(Page(p))).x + 2 * pad + gap;
+                if (page_shown(p)) {
+                    const float word = ImGui::CalcTextSize(page_name(Page(p))).x;
+                    words += word, total += word + 2 * pad + gap;
+                }
             ImGui::PopFont();
         };
         measure();
         const float room = size.x - 2 * margin - 2 * (badge + 14 * s);
-        if (total > room) label_size *= room / total, measure(); // a long translation, a narrow window
+        if (total > room) { // a long translation, a narrow window: less space around, then smaller
+            pad = 12 * s, measure();
+            if (total > room) label_size *= std::max(0.4f, (room - total + words) / words), measure();
+        }
         float x = margin;
         auto shoulder = [&](const char *letter, int step) {
             ImGui::SetCursorScreenPos(at(x, strip_y));
@@ -469,9 +478,9 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
     }
 
     // The footer: how to change the tab, how to leave; the game's buttons.
-    const float button_h = 54 * s, footer_y = size.y - top - button_h;
+    const float button_h = 58 * s, footer_y = size.y - top - button_h;
     {
-        ImGui::PushFont(body_, 20 * s);
+        ImGui::PushFont(body_, 25 * s);
         ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8 * s);
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(18 * s, 10 * s));
         ImGui::PushStyleColor(ImGuiCol_NavCursor, kAmber);
@@ -507,10 +516,10 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
         {   // how to change the tab, in the room the buttons leave (smaller, then on two lines)
             const std::string hint = TXF("Onglet : L / R, %s / %s ou les palettes du volant", key_label(SDL_SCANCODE_Q).c_str(),
                                          key_label(SDL_SCANCODE_E).c_str());
-            const float room = right - margin - (from_home ? 140 * s : 20 * s);
+            const float room = right - margin - (from_home ? ImGui::CalcTextSize(TX("Échap / B")).x + 40 * s : 20 * s);
             float size_px = ImGui::GetFontSize();
             const float wide = ImGui::CalcTextSize(hint.c_str()).x;
-            if (wide > room) size_px = std::max(size_px * room / wide, 15 * s);
+            if (wide > room) size_px = std::max(size_px * room / wide, 20 * s);
             ImGui::PushFont(nullptr, size_px);
             const ImVec2 t = ImGui::CalcTextSize(hint.c_str(), nullptr, false, room);
             dl->AddText(nullptr, 0, at(margin, footer_y + (button_h - t.y) / 2), ice, hint.c_str(), nullptr, room);
@@ -548,14 +557,14 @@ Launcher::Result Launcher::draw(bool game_running, const Devices &devices, bool 
     ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, kFieldHover);
     ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0.18f, 0.38f, 0.46f, 1));
     ImGui::PushStyleColor(ImGuiCol_CheckMark, kMint);
-    ImGui::PushStyleColor(ImGuiCol_SliderGrab, kMint);
-    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ImVec4(0.78f, 1, 0.90f, 1));
+    ImGui::PushStyleColor(ImGuiCol_SliderGrab, kGrab);
+    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ImVec4(0.13f, 0.44f, 0.62f, 1));
     ImGui::PushStyleColor(ImGuiCol_Button, kField);
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kFieldHover);
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.34f, 0.70f, 0.64f, 1));
     ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.14f, 0.30f, 0.38f, 1));
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, kFieldHover);
-    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, kMint);
+    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, kGrab);
     ImGui::PushStyleColor(ImGuiCol_Separator, ImVec4(0.63f, 0.83f, 0.93f, 0.22f));
     ImGui::PushStyleColor(ImGuiCol_NavCursor, kAmber);
     ImGui::PushStyleColor(ImGuiCol_TableRowBgAlt, ImVec4(1, 1, 1, 0.03f));
@@ -601,7 +610,7 @@ void Launcher::page_game(bool game_running, bool from_home, float u) {
 #ifdef SDL_PLATFORM_ANDROID
             ImGui::TextWrapped(TX("Parcourir donne accès à votre ZIP/7z. Une copie vérifiée est gardée dans l'application."));
 #endif
-            ImGui::SetNextItemWidth(-200 * u);
+            ImGui::SetNextItemWidth(-(190 * u + 2 * ImGui::GetStyle().ItemSpacing.x));
             if (ImGui::InputText("##rom", path_buf_, sizeof path_buf_, ImGuiInputTextFlags_EnterReturnsTrue)) {
                 cfg_.rom_path = path_buf_;
                 cfg_.save();
@@ -664,6 +673,27 @@ void Launcher::page_game(bool game_running, bool from_home, float u) {
             }
             ImGui::TextWrapped("%s", TX("Tours sur Beginner, Advanced et Expert. En réseau, l’hôte choisit la durée de la course."));
     }
+#ifdef _WIN32
+    heading(TX("Mises à jour"));
+    {
+            static SDL_Process *checker = nullptr;
+            if (checker && SDL_WaitProcess(checker, false, nullptr)) {
+                SDL_DestroyProcess(checker);
+                checker = nullptr;
+            }
+            ImGui::BeginDisabled(checker != nullptr || game_running);
+            if (ImGui::Button(TX("Rechercher les mises à jour"))) {
+                if (const char *base = SDL_GetBasePath()) {
+                    const std::string exe = std::string(base) + "Daytona-CheckUpdate.exe";
+                    const char *args[] = {exe.c_str(), i18n::current().c_str(), nullptr};
+                    checker = SDL_CreateProcess(args, false);
+                }
+                if (!checker) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Daytona Reborn",
+                    TX("Impossible de lancer la recherche de mises à jour."), nullptr);
+            }
+            ImGui::EndDisabled();
+    }
+#endif
     if (from_home) return; // PC races always begin from our own home or an invitation
     heading(TX("Démarrage"));
     if (ImGui::Checkbox(TX("Passer le lanceur"), &cfg_.skip_launcher)) cfg_.save();
@@ -921,7 +951,7 @@ void Launcher::page_night(float u) {
     if (ImGui::Checkbox(TX("Courir de nuit"), &cfg_.night_mode)) cfg_.save();
     ImGui::TextDisabled("%s", TX("Le même interrupteur que « Ambiance » sur l'accueil. Pris en compte à la prochaine course."));
     heading(TX("Ce que la nuit change"));
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 760 * u);
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(760 * u, ImGui::GetContentRegionAvail().x));
     ImGui::TextWrapped("%s", TX("La nuit a son propre rendu : Matériel Direct3D 12, résolution Natif direct, "
                                 "double tampon, lissage 120 images/s et décor en volume."));
     ImGui::TextWrapped("%s", TX("Vos réglages de jour restent enregistrés : ils reviennent dès que vous repassez en Jour."));
@@ -949,7 +979,7 @@ void Launcher::page_night(float u) {
     ImGui::SetNextItemWidth(260 * u);
     if (ImGui::SliderInt(TX("Éclat en étoile"), &cfg_.night_star, 0, 100,
                          cfg_.night_star ? "%d %%" : TX("Arrêt"), ImGuiSliderFlags_AlwaysClamp)) cfg_.save();
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 760 * u);
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(760 * u, ImGui::GetContentRegionAvail().x));
     ImGui::TextDisabled("%s", TX("Seuls les feux plus vifs que leurs alentours brillent : lampadaires, projecteurs, "
                                  "feux des voitures. La piste, le ciel et le HUD restent nets. Les deux à 0 : effet coupé, "
                                  "sans aucun coût. Se règle pendant la course."));
@@ -962,14 +992,14 @@ void Launcher::set_join_code(const std::string &code) {
 
 void Launcher::draw_invitation_lobby(float s) {
     const ImVec2 size = ImGui::GetWindowSize();
-    const float width = std::min(750.f * s, size.x - 24.f * s);
+    const float width = std::min(920.f * s, size.x - 24.f * s);
     ImGui::SetCursorPos({(size.x - width) * .5f, 20.f * s});
     ImGui::PushStyleColor(ImGuiCol_ChildBg, kPanel);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {22.f * s, 16.f * s});
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 10.f * s);
     ImGui::BeginChild("invitation-lobby", {width, size.y - 40.f * s},
                       ImGuiChildFlags_AlwaysUseWindowPadding);
-    ImGui::PushFont(body_, 21.f * s);
+    ImGui::PushFont(body_, 26.5f * s);
     ImGui::PushStyleColor(ImGuiCol_Text, kCream);
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.f * s);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {12.f * s, 7.f * s});
@@ -980,12 +1010,12 @@ void Launcher::draw_invitation_lobby(float s) {
     if (party_.lobby) {
         const int course = std::clamp(party_.course, 0, 2);
         const int length = std::clamp(party_.length, 0, 2);
-        ImGui::PushFont(display_, 31.f * s);
+        ImGui::PushFont(display_, 38.f * s);
         ImGui::TextWrapped("%s", TXF("%s · %d tours", courses[course], laps[length][course]).c_str());
         ImGui::PopFont();
         ImGui::TextUnformatted(TXF("Pilotes prêts : %d/%d", party_.ready_count, party_.players).c_str());
         ImGui::PushStyleColor(ImGuiCol_Button, kFieldHover);
-        if (ImGui::Button(party_.ready ? TX("Prêt · Annuler") : TX("Je suis prêt"), {0, 46.f * s}))
+        if (ImGui::Button(party_.ready ? TX("Prêt · Annuler") : TX("Je suis prêt"), {0, 56.f * s}))
             party_request_ = PartyRequest::ToggleReady;
         ImGui::SetItemDefaultFocus();
         ImGui::PopStyleColor();
@@ -1016,11 +1046,14 @@ void Launcher::draw_invitation_lobby(float s) {
 
 void Launcher::page_network(bool from_home, float u) {
     heading(TX("Partie en réseau"));
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 760 * u);
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(760 * u, ImGui::GetContentRegionAvail().x));
     if (party_.mode == Party::None) {
         if (ImGui::Button(TX("Héberger une partie"))) party_request_ = PartyRequest::Host;
-        if (!cfg_.relay_url.empty() && ImGui::Button(TX("Créer une course et inviter sur Discord")))
-            party_request_ = PartyRequest::HostAndInvite;
+        if (!cfg_.relay_url.empty()) { // one per line: these labels are long in most languages
+            if (ImGui::Button(TX("Créer une course et inviter sur Discord"))) party_request_ = PartyRequest::HostAndInvite;
+            if (ImGui::Button(TX("Créer une course et inviter sur WhatsApp")))
+                party_request_ = PartyRequest::HostAndInviteWhatsApp;
+        }
         ImGui::TextDisabled("%s", TX("Partagez le code de la partie avec les autres joueurs."));
         ImGui::Spacing();
         ImGui::SetNextItemWidth(320 * u);
@@ -1045,17 +1078,28 @@ void Launcher::page_network(bool from_home, float u) {
             if (ImGui::Button(TX("Copier"))) SDL_SetClipboardText(party_.code.c_str());
         }
         if (!party_.invite_url.empty()) {
-            if (ImGui::Button(TX("Copier le lien d’invitation"))) SDL_SetClipboardText(party_.invite_url.c_str());
-            if (party_.can_announce) {
+            // on the same line while there is room, else below
+            const auto next_button = [](const char *label) {
+                const ImGuiStyle &style = ImGui::GetStyle();
+                const float width = ImGui::CalcTextSize(label, nullptr, true).x + style.FramePadding.x * 2;
                 ImGui::SameLine();
+                if (ImGui::GetContentRegionAvail().x < width) ImGui::NewLine();
+                return ImGui::Button(label);
+            };
+            bool first = true;
+            if (party_.can_announce) {
                 if (ImGui::Button(TX("Inviter sur Discord"))) party_request_ = PartyRequest::InviteDiscord;
+                first = false;
             }
+            const char *whatsapp = TX("Inviter sur WhatsApp");
+            if (first ? ImGui::Button(whatsapp) : next_button(whatsapp)) party_request_ = PartyRequest::InviteWhatsApp;
+            if (next_button(TX("Copier le lien d’invitation"))) SDL_SetClipboardText(party_.invite_url.c_str());
             if (!party_.invite_status.empty()) ImGui::TextWrapped("%s", party_.invite_status.c_str());
         }
         if (party_.failed) ImGui::TextColored(ImVec4(1.f, .45f, .4f, 1.f), "%s", party_.status.c_str());
         else ImGui::TextWrapped("%s", party_.status.c_str());
         if (party_.lobby) { // what will be raced: the host's choice, everyone's own gearbox
-            const char *lengths[] = {TX("Normale"), "Grand Prix", TX("Endurance")};
+            const char *lengths[] = {TXL("Normale"), "Grand Prix", TXL("Endurance")};
             const int shown = std::clamp(party_.mode == Party::Host ? party_course_ : party_.course, 0, 2);
             const int length = std::clamp(party_.mode == Party::Host ? party_length_ : party_.length, 0, 2);
             ImGui::Spacing();
@@ -1104,8 +1148,8 @@ void Launcher::page_network(bool from_home, float u) {
     ImGui::PopTextWrapPos();
 #ifdef _WIN32
     heading(TX("Joueurs sur ce PC"));
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 760 * u);
-    ImGui::TextWrapped("%s", TX("Sur l'accueil, choisissez deux ou trois joueurs puis Jouer. Course sur Beginner, de jour. J1 utilise le clavier ou un volant. J2 et J3 ont chacun une manette."));
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(760 * u, ImGui::GetContentRegionAvail().x));
+    ImGui::TextWrapped("%s", TX("Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."));
     ImGui::PopTextWrapPos();
 #endif
     if (from_home) return; // manual cabinet wiring belongs to --arcade
@@ -1125,7 +1169,7 @@ void Launcher::page_network(bool from_home, float u) {
     if (ImGui::Checkbox(TX("Synchroniser les images (chaque borne attend la principale)"), &cfg_.link_framesync)) cfg_.save();
     ImGui::EndDisabled();
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 640 * u);
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(640 * u, ImGui::GetContentRegionAvail().x));
     ImGui::TextWrapped("%s", TXF("Réseau : %s", link_status_.c_str()).c_str());
     ImGui::PopTextWrapPos();
     ImGui::PopStyleColor();
@@ -1135,6 +1179,14 @@ void Launcher::page_network(bool from_home, float u) {
                         "adresse de l'autre ordinateur:15112. En mode test (F2) > GAME SYSTEM, régler LINK ID\n"
                         "(une MASTER, les autres SLAVE) et un CAR NUMBER différent sur chacune. Le jeu de 1994\n"
                         "(révision A) permet le jeu en réseau."));
+}
+
+// The next checkbox on the same line when it fits there, else on its own.
+static void same_line_checkbox(const char *label) {
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+    const float need = style.ItemSpacing.x + ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + ImGui::CalcTextSize(label, nullptr, true).x;
+    if (ImGui::GetItemRectMax().x + need <= right) ImGui::SameLine();
 }
 
 void Launcher::page_controls(const Devices &devices, bool from_home, float u) {
@@ -1166,7 +1218,7 @@ void Launcher::page_controls(const Devices &devices, bool from_home, float u) {
             ImGui::TextUnformatted(TX("Frein"));
             ImGui::SetNextItemWidth(200 * u);
             if (ImGui::SliderFloat(TX("Zone morte"), &c.deadzone, 0.0f, 0.4f, "%.2f")) cfg_.save();
-            ImGui::SameLine();
+            same_line_checkbox(TX("Inverser la direction"));
             if (ImGui::Checkbox(TX("Inverser la direction"), &c.steer_invert)) cfg_.save();
             ImGui::SetNextItemWidth(200 * u);
             if (ImGui::SliderFloat(TX("Zone morte du volant (expérimental)"), &c.joy_deadzone, 0.0f, 0.4f, "%.2f")) cfg_.save();
@@ -1209,9 +1261,9 @@ void Launcher::page_controls(const Devices &devices, bool from_home, float u) {
                 cfg_.ffb_strength = float(ffb) / 100.0f;
                 cfg_.save();
             }
-            ImGui::SameLine();
+            same_line_checkbox(TX("Inverser la force"));
             if (ImGui::Checkbox(TX("Inverser la force"), &cfg_.ffb_invert)) cfg_.save();
-            ImGui::SameLine();
+            same_line_checkbox(TX("Journal du retour de force"));
             if (ImGui::Checkbox(TX("Journal du retour de force"), &cfg_.ffb_log)) cfg_.save();
 #ifdef __linux__ // for Linux drivers without a spring effect (the kernel's Logitech driver)
             if (ImGui::Checkbox(TX("Centrage calculé par le jeu"), &cfg_.ffb_centring_override)) cfg_.save();
@@ -1283,18 +1335,22 @@ void Launcher::page_sound(float u) {
         }
     };
     percent(TX("Volume"), cfg_.volume);
-    ImGui::SameLine();
+    same_line_checkbox(TX("Muet"));
     if (ImGui::Checkbox(TX("Muet"), &cfg_.mute)) cfg_.save();
     percent(TX("Musique"), cfg_.music_volume);
     percent(TX("Effets"), cfg_.effects_volume);
     ImGui::TextDisabled(TX("L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n"
                         "100 %% et 100 %% : le mélange de la carte son de la borne."));
 #ifndef M2_MOBILE
+    if (std::strcmp(rt::rom_set_name(), "daytona") == 0) {
+        if (ImGui::Checkbox(TX("Annonces de course"), &cfg_.race_announcements)) cfg_.save();
+        ImGui::TextWrapped("%s", TX("Départ, points de contrôle et dernier tour. Les autres voix restent audibles."));
+    }
     heading(TX("Lecteur en course"));
     auto &player = cfg_.player;
     const auto &music_folder = player.folder(cfg_.music_directory);
     if (ImGui::Checkbox(TX("Ma liste de lecture"), &player.enabled)) cfg_.save();
-    ImGui::SameLine();
+    same_line_checkbox(TX("Afficher dans le HUD"));
     if (ImGui::Checkbox(TX("Afficher dans le HUD"), &player.visible)) cfg_.save();
     const char *mode_text = player.mode == MusicMode::Shuffle ? TX("Aléatoire") :
                             player.mode == MusicMode::One ? TX("Un morceau en boucle") : TX("Boucle complète");
@@ -1400,17 +1456,19 @@ void Launcher::page_sound(float u) {
         const bool row = ImGui::GetContentRegionAvail().x >= 3 * card_w; // else one under the other
         for (int k = 0; k < 3; k++) {
             const Card &c = cards[k];
+            const bool chosen = cfg_.music_version == c.version;
+            const bool decoded = chosen && c.version != MusicVersion::Arcade && circuit_track_count_ >= 0;
             int found = 3;
-            if (c.version != MusicVersion::Arcade) {
+            if (decoded) found = circuit_track_count_;
+            else if (c.version != MusicVersion::Arcade) {
                 found = 0;
                 for (int slot = 0; slot < 3; slot++)
                     for (const char *name : music_paths(c.version, slot)) {
                         if (!name) break;
                         std::error_code ec;
-                        if (std::filesystem::exists(std::filesystem::u8path(root + name), ec)) { ++found; break; }
+                        if (std::filesystem::is_regular_file(std::filesystem::u8path(root + name), ec)) { ++found; break; }
                     }
             }
-            const bool chosen = cfg_.music_version == c.version;
             if (k && row) ImGui::SameLine();
             ImGui::PushID(k);
             const ImVec2 a = ImGui::GetCursorScreenPos();
@@ -1433,6 +1491,7 @@ void Launcher::page_sound(float u) {
                         c.about, nullptr, b.x - a.x - 2 * pad);
             const std::string state = c.version == MusicVersion::Arcade ? std::string(TX("Dans la ROM"))
                                     : found == 3 ? std::string(TX("3 pistes sur 3 trouvées"))
+                                    : decoded ? TXF("Morceaux disponibles : %d", found)
                                     : found ? TXF("%d pistes sur 3 trouvées", found) : std::string(TX("Fichiers absents"));
             dl->AddText(ImVec2(a.x + pad, b.y - pad - ImGui::GetFontSize()),
                         ImGui::GetColorU32(found == 3 ? kMint : found ? kAmber : ImVec4(1, 0.55f, 0.45f, 1)),

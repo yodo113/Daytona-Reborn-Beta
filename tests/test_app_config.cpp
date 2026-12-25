@@ -1,3 +1,4 @@
+#include "runtime/race_announcements.h"
 // Persisted scenery settings round-trip through the same format as launcher.ini.
 // Streams keep tests isolated from the user's live profile.
 #include "app/config.h"
@@ -16,6 +17,32 @@ int main() {
         app::Config c;
         using P = app::MusicPanel;
         check(!c.player.enabled, "old profiles never opt into folder playback");
+        {
+            app::Config before;
+            std::istringstream old("mute=0\nmusic_volume=0.5\neffects_volume=0.75\n");
+            before.read(old);
+            check(c.race_announcements && before.race_announcements && snd::play_race_calls(),
+                  "race calls default on, including existing profiles");
+            for (bool enable : {false, true}) {
+                before.race_announcements = enable;
+                std::ostringstream written;
+                before.write(written);
+                app::Config after;
+                after.race_announcements = !enable;
+                std::istringstream file(written.str());
+                after.read(file);
+                check(after.race_announcements == enable && !after.mute &&
+                      after.music_volume == 0.5f && after.effects_volume == 0.75f,
+                      "race calls persist independently of music, effects and mute");
+            }
+            for (unsigned sample = 0; sample < 512; ++sample) {
+                const bool fixed = sample >= 22 && sample <= 24;
+                const bool banked = sample >= 55 && sample <= 59;
+                check(!snd::race_call(0,1,sample) && snd::race_call(1,0,sample)==fixed &&
+                      snd::race_call(1,2,sample)==fixed && snd::race_call(1,1,sample)==(fixed||banked),
+                      "only spoken race cues on PCM2");
+            }
+        }
         check(c.player.mode==app::MusicMode::All && c.player.keys[P::CycleMode]==SDL_SCANCODE_R,
               "existing playlists default to repeat all with R");
         check(app::next_mode(app::MusicMode::Shuffle)==app::MusicMode::All &&
@@ -248,6 +275,33 @@ int main() {
     for (auto value : {"nan:9", "21:inf", "21:0", "-21:9"}) {
         loaded.aspect = value;
         check(loaded.aspect_ratio() == 0, "non-finite and invalid aspect rejected");
+    }
+    {   // A 4:3 cabinet can have four individually wired view switches.
+        app::Config fixture;
+        fixture.aspect = "4:3";
+        fixture.controls.set_defaults();
+        constexpr SDL_Scancode custom[] = {SDL_SCANCODE_J, SDL_SCANCODE_K, SDL_SCANCODE_L, SDL_SCANCODE_H};
+        constexpr app::Action views[] = {app::View1, app::View2, app::View3, app::View4};
+        for (int i = 0; i < 4; ++i) fixture.controls.bind[views[i]].key = custom[i];
+        std::ostringstream saved;
+        fixture.write(saved);
+        std::istringstream profile(saved.str());
+        app::Config loaded;
+        loaded.read(profile);
+        check(loaded.aspect == "4:3", "cabinet aspect restored");
+        bool keys[SDL_SCANCODE_COUNT]{};
+        app::Devices none;
+        const auto neutral = loaded.controls.sample(keys, none);
+        for (int i = 0; i < 4; ++i) {
+            check(loaded.controls.bind[views[i]].key == custom[i], "custom view key restored");
+            keys[custom[i]] = true;
+            const auto down = loaded.controls.sample(keys, none);
+            check((neutral.in0 ^ down.in0) == (i < 3 ? (0x20 << i) : 0) &&
+                  (neutral.in1 ^ down.in1) == (i == 3 ? 1 : 0), "custom view port after reload");
+            keys[custom[i]] = false;
+            const auto up = loaded.controls.sample(keys, none);
+            check(up.in0 == neutral.in0 && up.in1 == neutral.in1, "custom view released after reload");
+        }
     }
     {   // A wheel button's binding, the trace and the chosen wheel survive a restart.
         app::Config wheel;

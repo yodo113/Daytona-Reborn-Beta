@@ -63,8 +63,11 @@ public:
     CloseHandle(mapping_);
   }
   // Limit boot skew when the three renderers finish warming up at different times.
-  void pace_three(unsigned frame) {
+  void pace_three(unsigned frame, bool board_paces) {
     store(channels_[mine_].frame, frame);
+    // Keep advertising progress to peers still booting. Once the board waits
+    // for VSYNC, a second barrier here can block the very sender it needs.
+    if (board_paces) return;
     const auto deadline = GetTickCount64() + 30000;
     for (int seat = 0; seat < seats_; ++seat) {
       while (load(channels_[seat].frame) + 12 < frame) {
@@ -75,6 +78,7 @@ public:
     }
   }
   void poll() override {}
+  bool local_multiplayer() const override { return true; }
   bool rx_open() const override {
     return load(channels_[previous_].ready) == 1;
   }

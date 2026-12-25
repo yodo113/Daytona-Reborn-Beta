@@ -5,6 +5,8 @@
 // --hooks: "ADDRESS name" lines; the generated code calls rt::hook_<name>(c)
 // just before the instruction at ADDRESS (enhancements: see
 // src/runtime/enhance.h). A hook that is off does nothing.
+// Optional third field "skip_call=HEX": a bool hook may bypass this direct
+// call only. Check its destination before emitting any conditional code.
 //
 // Decodes every instruction reachable from the boot record plus the seed
 // addresses (src/i960/reach) and emits native C++: each instruction's
@@ -139,7 +141,11 @@ inline bool block_boundary(rt::Lockstep &ls) {
 )";
 
 // Enhancement hooks: address -> name (rt::hook_<name>), from --hooks.
-std::map<uint32_t, std::string> g_hooks;
+struct Hook {
+    std::string name;
+    std::optional<uint32_t> skip_call;
+};
+std::map<uint32_t, Hook> g_hooks;
 
 struct Emitter {
     const std::set<uint32_t> *chunk_addrs; // instructions emitted in this chunk
@@ -177,7 +183,13 @@ struct Emitter {
         if (leader) {
             line("c.m_IP = " + hex(pc) + ";");
             line(blocks ? "if (block_boundary(ls)) goto dispatch;" : "if (ls.boundary()) goto dispatch;");
-            if (const auto h = g_hooks.find(pc); h != g_hooks.end()) line("rt::hook_" + h->second + "(c);");
+            if (const auto h = g_hooks.find(pc); h != g_hooks.end()) {
+                const std::string hook = "rt::hook_" + h->second.name + "(c)";
+                // A hooked call is a one-instruction block even in block mode.
+                // Skipping it consumes one instruction, without a call frame.
+                if (h->second.skip_call) line("if (" + hook + ") { ++ls.count; " + jump(next) + " }");
+                else line(hook + ";");
+            }
         }
 
         std::string body, exit;   // body runs before ++count; exit transfers control
@@ -408,7 +420,18 @@ void load_hooks(const std::string &path) {
         if (line.empty() || line[0] == '#') continue;
         std::istringstream ls(line);
         std::string addr, name;
-        if (ls >> addr >> name) g_hooks[uint32_t(std::strtoul(addr.c_str(), nullptr, 16))] = name;
+        if (!(ls >> addr >> name)) continue;
+        Hook hook{name, std::nullopt};
+        std::string option;
+        if (ls >> option && option.rfind("skip_call=", 0) == 0) {
+            const auto target = option.substr(10);
+            if (target.empty() || target.size() > 8 || target.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) {
+                std::fprintf(stderr, "m2recomp: invalid skip_call target at %s\n", addr.c_str());
+                std::exit(2);
+            }
+            hook.skip_call = uint32_t(std::strtoul(target.c_str(), nullptr, 16));
+        }
+        g_hooks[uint32_t(std::strtoul(addr.c_str(), nullptr, 16))] = hook;
     }
 }
 
@@ -474,6 +497,17 @@ int main(int argc, char **argv) {
     std::vector<uint32_t> all = i960::boot_seeds(read).all();
     all.insert(all.end(), seeds.begin(), seeds.end());
     const i960::ReachResult r = i960::reach(all, read);
+    for (const auto &[pc, hook] : g_hooks) {
+        if (!hook.skip_call) continue;
+        const auto it = r.insns.find(pc);
+        if (it == r.insns.end() || it->second.fmt != i960::Format::Ctrl ||
+            (it->second.word >> 24) != 0x09 || it->second.target != *hook.skip_call ||
+            !r.insns.count(pc + it->second.length)) {
+            std::fprintf(stderr, "m2recomp: expected direct call at %08x to %08x with reachable return\n",
+                         pc, *hook.skip_call);
+            return 2;
+        }
+    }
 
     std::vector<const Insn *> insns;
     for (const auto &[a, in] : r.insns) insns.push_back(&in);

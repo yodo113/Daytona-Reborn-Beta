@@ -1,46 +1,116 @@
-# Daytona Reborn 0.16.5 bêta pour Windows
+# Daytona Reborn 0.18 bêta pour Windows
 
-## Nouveautés de la 0.16.5
+[English](#english)
 
-**Nuit.** Les vraies lumières (lampes, néons, lentilles, fenêtres éclairées) s’entourent d’un halo doux, avec un éclat en étoile. Les voitures, les pare-brises, le HUD et les surfaces simplement claires n’en ont pas. Réglages → « Halos des feux » règle le halo et l’éclat, « Pénombre sur Beginner » assombrit le clair de lune et le cumul des projecteurs au départ. Sur Beginner, les deux projecteurs du carrousel balaient maintenant le ciel et se croisent. Sur Expert, les faisceaux du phare sont plus larges et bien visibles, avec un éclat quand ils passent vers vous.
+## Nouveautés de la 0.18
 
-**Durée de course.** Réglages → Jeu propose la durée de la borne : Normale (8, 4 ou 2 tours selon le circuit), Grand Prix (20, 10 ou 5) et Endurance (80, 40 ou 20). Comme sur la borne, changer de durée remet à zéro les records du profil.
+**L’installation est environ trois fois plus rapide** : 3 min 49 au lieu de 11 min 23, ou 5 min 37 avec les cinq circuits Dreamcast. Ces temps sont mesurés sur un PC rapide, avec les outils déjà installés. Comptez bien plus sur un PC lent ou neuf.
 
-**Distance d’affichage.** Le préréglage Performance affiche maintenant le décor au plus loin. Les profils déjà réglés en Performance en profitent aussi. Les arches proches ne disparaissent plus à l’horizon, et la tour d’Expert est visible dès le virage d’approche. Un nouveau profil démarre en Performance. Aucun préréglage n’active G-SYNC ou FreeSync : ce choix reste au joueur.
+### Jeu en ligne
 
-**Corrections signalées par les joueurs.** Le retour de force d’un volant Logitech G Pro ne disparaît plus après la première course. Au format 16:9, déplacer la minicarte n’abandonne plus de morceaux de la carte ou du cadre d’état. En affectant une commande, l’appui sur le bouton choisi n’est plus pris pour l’affectation suivante.
+- Les voitures de l’ordinateur roulent à leur allure normale et se dépassent de nouveau. Avant, elles ralentissaient dès qu’on jouait à deux.
+- Elles ont des couleurs différentes.
+- Les chocs donnés par le joueur invité comptent aussi chez l’hôte.
+- La voiture adverse ne saute plus à l’arrivée.
+- Nouveau bouton « Inviter sur WhatsApp ». Le message, le lien et la version à avoir sont déjà écrits.
+- Tous les joueurs doivent avoir la même version. Une 0.17 ne peut pas rejoindre une 0.18.
 
-La version du jeu s’affiche en bas à gauche de l’accueil.
+### Collisions
 
-## Nouveautés à essayer
+- Une voiture poussée contre un mur s’y enfonce beaucoup moins souvent sur Beginner et Dinosaur Canyon : elle glisse le long du mur. Il reste des essais à faire sur Expert.
+- Quand vous plaquez une voiture de l’ordinateur contre un mur, c’est elle qui peut se retourner, pas la vôtre. Cela reste à confirmer en ligne.
 
-L’accueil propose le choix Jour/Nuit et la boîte automatique ou manuelle. Dans Réglages → Image et HUD, choisissez le panorama 32:9 ou 48:9 et placez la minicarte, les temps et la position sur l’aperçu. Le profil mémorise ces positions. Le menu musique propose les créations de Retro Upgrade Atelier. Les balises de nuit guident l’entrée des stands.
+### Menus
 
-Dans « Joueurs sur ce PC », choisissez le nombre de pilotes puis « Jouer ». À deux ou à trois, la course se déroule sur Beginner de jour. J1 utilise le clavier ou un volant. J2 et J3 utilisent chacun leur manette. Le mode à trois est expérimental. Avec moins de trois écrans, ses trois fenêtres se partagent l’écran principal.
+- Les textes sont plus gros, surtout dans le choix des courses.
+- À l’accueil, « Jouer » et « Multijoueur » sont côte à côte.
+- « Jouer » répond de nouveau après une course, au clavier et à la manette.
+- Le menu en arabe est corrigé et des textes manquants sont ajoutés dans d’autres langues.
 
-## Mesures des versions précédentes
+### Image et circuits
 
-**Mode Nuit.** Le préréglage respecte le choix VRR du joueur. G-SYNC et FreeSync sont facultatifs. Sur écran à fréquence fixe, laisser l’option VRR décochée. [Annonce Nightona sur GitHub](https://github.com/yodo113/Daytona-Reborn-Beta/issues/10).
+- De nuit, sur Expert et Dinosaur Canyon : une nouvelle Lune, plus grosse, avec des cratères. Elle éclaire les nuages.
+- De nuit : les halos les plus vifs sont adoucis.
+- Expert : les quatre arches du pont et la base de la tour s’affichent. Les adversaires et la minicarte restent visibles en 21:9, 32:9 et 48:9.
+- Dinosaur Canyon : les textures du départ direct sont corrigées et le ciel est centré en 21:9.
+- Circuits Dreamcast : le damier et les bandes jaunes sont dessinés au départ, et la caméra d’introduction ne se relance plus pendant la course.
+- Les chronos restent à leur place à partir du 5e tour.
 
-Sur le PC d’essai, en Natif direct, HDR10, ombres par lancer de rayons et lissage 120 FPS, les deux passages d’une minute sur Expert ont donné 104,2 et 119,5 FPS affichés en moyenne avec l’option VRR décochée, puis 119,0 et 119,3 FPS sur les deux essais avec l’option cochée. Ces mesures concernent l’option du jeu sur un seul écran.
+### Son
 
-Sur Expert de nuit, un essai en solo a donné **75,1 images affichées par seconde en moyenne sur une minute** sur le PC de test, en HDR10 avec lissage 120 FPS et ombres par lancer de rayons. Le lissage vise 120 FPS. La cadence effective dépend de la configuration et du passage. Ce rendu est conservé pour la mise à jour.
+- Les coupures de son à 44,1 kHz sont supprimées et la liste des musiques est corrigée.
+- Les annonces de course ont leur propre réglage. Celle du dernier tour arrive au bon moment sur les circuits Dreamcast.
 
-Sur Beginner à deux, chaque joueur voit l’accueil PC pendant la connexion, puis la course au format paysage de son écran. Le lissage vise jusqu’à 120 images/s par écran. Sur le PC d’essai, un passage de quinze secondes avec commandes simulées a donné 114 images/s sur l’écran large HDR10 et 116 sur l’écran SDR en orientation portrait.
+### Jeu à deux ou trois sur le même PC
 
-## Downloads and feedback
+- Les départs sont synchronisés et le chrono n’avance plus en double.
+- Une manette débranchée peut être rebranchée pendant la course.
 
-### English notice for the release page
+### Installation et mise à jour
 
-**Daytona Reborn 0.16.5 beta for Windows is in testing.** Did everything work on your PC? We’d love to hear that too. A quick “Setup worked on Windows 11” tells us which setups are working for players. Thanks for taking a moment to let us know.
+- La fenêtre montre les étapes, une barre de progression et le temps passé. Un bouton permet d’arrêter, puis l’installation reprend avec la même ROM.
+- Les dossiers avec des accents ou des espaces sont acceptés.
+- **Update** accepte les versions 0.15 à 0.17. Il garde votre ROM, vos réglages, vos sauvegardes, vos musiques ajoutées et votre disque Dreamcast s’il est toujours au même endroit.
 
-Choose **Setup** for a first installation or **Update** if you already have Daytona Reborn 0.15, 0.16, 0.16.1, 0.16.2, 0.16.3 or 0.16.4.
+[Guide d’installation](INSTALLATION-FR.md)
 
-**New in 0.16.5.** At night, real lights (lamps, neon, lenses, lit windows) glow with a soft halo and a star flare; cars, windscreens, the HUD and merely bright surfaces do not. Settings → “Light halos” adjusts both, and “Darkness on Beginner” darkens the moonlight and the stacked floodlights at the start. On Beginner, the two searchlights by the carousel now sweep the sky and cross. On Expert, the lighthouse beams are wider and clearly visible, with a flash as they sweep past you. Settings → Game offers the cabinet’s race length: Normal (8, 4 or 2 laps depending on the course), Grand Prix (20, 10 or 5) and Endurance (80, 40 or 20); as on the cabinet, changing it resets the profile’s records. The Performance preset now draws the scenery at the longest distance, existing Performance profiles included; nearby arches no longer drop out at the horizon, Expert’s tower shows from the approach bend, and new profiles start in Performance; no preset turns on G-SYNC or FreeSync. Fixes from player reports: force feedback on a Logitech G Pro no longer stops after the first race; at 16:9, moving the minimap no longer leaves pieces of the map or condition frame behind; when binding a control, the button you pressed is no longer taken for the next binding. The game version is shown at the bottom left of the home screen.
+## English
+
+**Setup is about three times faster**: 3 min 49 s instead of 11 min 23 s, or 5 min 37 s with the five Dreamcast tracks. These times were measured on a fast PC with the tools already installed. Allow much longer on a slow or new PC.
+
+### Online play
+
+- Computer cars drive at their normal pace and overtake each other again. They used to slow down as soon as two people played.
+- They have different colours.
+- Hits made by the guest player also count on the host’s side.
+- The other player’s car no longer jumps at the finish.
+- New “Invite on WhatsApp” button. The message, the link and the version needed are already written.
+- Every player needs the same version. 0.17 cannot join 0.18.
+
+### Collisions
+
+- A car pushed against a wall sinks into it much less often on Beginner and Dinosaur Canyon: it slides along the wall. Expert still needs more testing.
+- When you pin a computer car against a wall, that car can roll over instead of yours. This is still to be confirmed online.
+
+### Menus
+
+- Text is larger, especially when choosing a race.
+- “Play” and “Multiplayer” are side by side on the home screen.
+- “Play” responds again after a race, with keyboard and controller.
+- The Arabic menu is fixed, and missing text was added in other languages.
+
+### Picture and tracks
+
+- At night, on Expert and Dinosaur Canyon: a new, larger Moon with craters. It lights the clouds.
+- At night: the brightest halos are softer.
+- Expert: all four bridge arches and the base of the tower are drawn. Opponents and the minimap stay visible in 21:9, 32:9 and 48:9.
+- Dinosaur Canyon: textures are fixed when starting directly, and the sky is centred in 21:9.
+- Dreamcast tracks: the chequered line and yellow stripes are drawn at the start, and the intro camera no longer restarts during the race.
+- Lap times stay in place from lap 5 onwards.
+
+### Sound
+
+- Sound dropouts at 44.1 kHz are gone, and the music list is fixed.
+- Race announcements have their own setting. The final lap call comes at the right time on the Dreamcast tracks.
+
+### Two or three players on one PC
+
+- Starts are synchronised, and the timer no longer counts twice.
+- An unplugged controller can be plugged back in during a race.
+
+### Setup and updates
+
+- The window shows the steps, a progress bar and the elapsed time. A button lets you stop, and setup then resumes with the same ROM.
+- Folders with accents or spaces are accepted.
+- **Update** accepts versions 0.15 through 0.17. It keeps your ROM, settings, saves and added music, and your Dreamcast disc if it is still in the same place.
+
+[Installation guide](INSTALLATION-EN.md)
+
+### Feedback
 
 Please tell us which file you used, your Windows version, and whether the desktop shortcut launched the game. If you used **Update**, did it keep your saves, language, display settings (including HDR and frame smoothing), and audio settings?
 
-If you use a wheel, pedals, a shifter, or a gamepad, please include the make and model. Take a lap and tell us whether steering, braking, shifting, and buttons still work as you set them up. After an update, did your bindings, calibration, and force feedback still feel the same? If something changed, tell us which setting you had to redo. If everything worked, a short “Updated from 0.15, my wheel settings and saves carried over” helps too. If installation stopped, tell us at which step and include the error message if one appeared.
+If you use a wheel, pedals, a shifter, or a gamepad, please include the make and model. Take a lap and tell us whether steering, braking, shifting, and buttons still work as you set them up. After an update, did your bindings, calibration, and force feedback still feel the same? If something changed, tell us which setting you had to redo. If everything worked, a short “Updated from 0.17, my wheel settings and saves carried over” helps too. If installation stopped, tell us at which step and include the error message if one appeared.
 
 ### Playing the beta
 
@@ -50,7 +120,7 @@ Under **Players on this PC**, choose one, two or three players, then **Play**. L
 
 In **Picture & HUD**, preview a 32:9 or 48:9 panorama, move the minimap, position and lap times, then return to the race with your layout. The separate projection experiment for one driver with three angled monitors currently produces offline comparison frames.
 
-Use **Check for updates** on the home screen to check GitHub for newer Windows betas. If one is available, the game offers to open its official download page.
+Use **Check for updates** in Settings to check GitHub for newer Windows betas. If one is available, the game offers to open its official download page.
 
 For the offline three-view experiment on Windows, install Pillow for Python and run the following from the source directory. Use the path to your own ROM. The output is one PNG. An optional recorded input file can be supplied with `--inputs`.
 

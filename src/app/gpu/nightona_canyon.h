@@ -92,7 +92,7 @@ inline int material(const rt::GeoPoly &p) {
     if (page==0x1a1c && p.texheader[3]==0x8c40) return 28; // existing rail markers
     return 26;
 }
-// Moored boats at the start, on the right (Mel, 07/12): the group is one
+// Moored boats at the start, on the right (07/12): the group is one
 // moving object whose address changes each frame. Its sails (0x0a30) find it;
 // every face of that object is boat (hull, cabin, masts, sails).
 inline bool sail(const rt::GeoPoly &p) {

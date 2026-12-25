@@ -120,5 +120,8 @@ float4 ps_glow_add(Quad i) : SV_Target {
     const float3 light = source.SampleLevel(linear_clamp, i.uv, 0).rgb;
     // Compression douce puis retour aux niveaux de l'image (gamma 2,2).
     const float3 soft = light / (1.0 + light);
-    return float4(pow(soft, 1.0 / 2.2), 1);
+    // Roll back only the optical overlay. Keep small signals and the base exposure.
+    const float peak = smoothstep(0.010, 0.110, luma(soft));
+    const float gain = 1.0 - 0.12 * peak;
+    return float4(pow(soft, 1.0 / 2.2) * gain, 1);
 }

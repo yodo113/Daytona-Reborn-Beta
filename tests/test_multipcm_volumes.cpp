@@ -49,7 +49,7 @@ void key_on(snd::MultiPcm &pcm, uint8_t slot, uint8_t pan, uint8_t octave, bool 
     reg(1, sample);
     reg(2, 0), reg(3, uint8_t(octave << 4)); // pitch
     reg(5, 0x01);                            // full level, no interpolation
-    pcm.set_effect(effect);
+    pcm.set_effect(effect, 0);
     reg(4, 0x80);
 }
 

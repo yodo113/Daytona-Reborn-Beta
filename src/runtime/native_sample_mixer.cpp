@@ -1,3 +1,4 @@
+#include "race_announcements.h"
 #include "native_sample_mixer.h"
 
 #include <algorithm>
@@ -181,6 +182,7 @@ bool NativeSampleMixer::note_on(unsigned slot, const NativeSampleBank& bank,
     v.active = true;
     v.gain = p.gain;
     v.effect = p.effect;
+    v.call = p.call;
     v.pan = p.pan;
     gains(v);
     v.sustain = p.envelope.sustain;
@@ -263,11 +265,12 @@ void NativeSampleMixer::set_peak_limiter(bool enabled) noexcept {
 void NativeSampleMixer::render(float* out, size_t frames) noexcept {
     if (!out || frames > std::numeric_limits<size_t>::max() / 2) return;
     std::fill_n(out, frames * 2, 0.0f);
+    const bool calls = play_race_calls();
     for (Voice& v : voices_) {
         if (!v.active) continue;
         const uint64_t end = uint64_t(v.end) << 32;
         const uint64_t loop = uint64_t(v.loop_start) << 32;
-        const float volume = volumes_[v.effect];
+        const float volume = (!calls && v.call) ? 0.f : volumes_[v.effect];
         for (size_t frame = 0; frame < frames && v.active; ++frame) {
             advance_envelope(v);
             if (!v.active) break;

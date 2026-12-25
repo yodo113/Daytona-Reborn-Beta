@@ -25,6 +25,8 @@
 #include "masque.h"
 #include "poster_bytecode.h"
 #include "cache_blob.h"
+#include "grid_dxil.h"
+#include "grid_paint.h"
 #include "wall_cache.h"
 #include "app/rua.h"
 #include <cstdio>
@@ -259,7 +261,7 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
     for (int i = 0; i < 256; i++) // the rasterizer's gamma (MAME video_start)
         gamma_[i] = uint8_t(std::max((double(i) - 64.0) * 255.0 / 191.0, 0.0));
 
-    SDL_GPUShader *vs_poly = shader(k_vs_poly_spv, sizeof k_vs_poly_spv, k_vs_poly_dxil, sizeof k_vs_poly_dxil,
+    SDL_GPUShader *vs_poly = shader(k_vs_poly_spv, sizeof k_vs_poly_spv, night ? k_vs_poly_dxil : paint_vs, night ? sizeof k_vs_poly_dxil : sizeof paint_vs,
                                     k_vs_poly_msl, "vs_poly", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
     auto polygon_shader = [&](const unsigned char *code, size_t bytes) {
         return shader(k_ps_poly_spv, sizeof k_ps_poly_spv, code, bytes, k_ps_poly_msl, "ps_poly",
@@ -272,7 +274,7 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
     }
     if (!ps_poly) {
         if (night) ps_poly = polygon_shader(night_ps_poly, sizeof night_ps_poly);
-        else if (wall_mips::buffer) ps_poly = polygon_shader(cache_shader, sizeof cache_shader);
+        else if (wall_mips::buffer) ps_poly = polygon_shader(paint_ps, sizeof paint_ps);
         else ps_poly = polygon_shader(filtered_dxil, sizeof filtered_dxil);
     }
     SDL_GPUShader *vs_quad = shader(k_vs_quad_spv, sizeof k_vs_quad_spv, k_vs_quad_dxil, sizeof k_vs_quad_dxil,
@@ -624,9 +626,23 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         reference();
     }
     const float depth_step = 1.0f / float(order_.size() + 2);
-    const bool imported = rt::Geo::scenery_course() >= 3;
+    const int course_id=rt::Geo::scenery_course();
+    const bool imported = course_id >= 3;
+    const bool paint_grid = imported && wall_mips::buffer && !nightona::requested();
     const bool protect_driver = imported && chase_contact(polys);
-    uint32_t drawn = 0;
+    // Expert day, 21:9 / 32:9 / 48:9. A bridge face can sort ahead of the relocated HUD.
+    // Reserve consecutive ranks for these widgets, preserving painter order
+    // within both groups, also on D16. No extra draw or per-frame allocation.
+    const bool edge_hud = (margin == 200 || margin == 435 || margin == 776) &&
+                          hud_dx == margin &&
+                          rt::Geo::scenery_course() == 2 && !nightona::requested();
+    const bool edge_map = edge_hud && video.map_offset().x == margin;
+    const auto widget = [edge_map](rt::Geo::HudObject id) {
+        return id == rt::Geo::HudObject::Condition || (edge_map && id == rt::Geo::HudObject::Map);
+    };
+    uint32_t drawn = 0, widgets = 0;
+    if (edge_hud)
+        for (const auto &p : polys) drawn += widget(rt::Geo::hud_object(p.object_oba));
     for (size_t i : order_) {
         const rt::GeoPoly &poly = polygon(i);
         if (i < polys.size() && cherry_grove_.replaces(poly)) continue;
@@ -728,7 +744,8 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         const float r = gamma_[le16(mem.colorxlat, 0x0000 / 2 + (((color >> 0) & 0x1f) << 8) + luma) & 0xff] / 255.0f;
         const float g = gamma_[le16(mem.colorxlat, 0x4000 / 2 + (((color >> 5) & 0x1f) << 8) + luma) & 0xff] / 255.0f;
         const float b = gamma_[le16(mem.colorxlat, 0x8000 / 2 + (((color >> 10) & 0x1f) << 8) + luma) & 0xff] / 255.0f;
-        const float depth = float(++drawn) * depth_step;
+        const bool front = edge_hud && i < polys.size() && widget(hud_object);
+        const float depth = float(front ? ++widgets : ++drawn) * depth_step;
 
         // texture state, decoded as render_one (m2.hlsl PolyIn)
         auto material = m2gpu::pack_polygon_material(
@@ -791,13 +808,15 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
                     r, g, b, texture_slot, {material.info[0], material.info[1], material.info[2], material.info[3]},
                     {material.more[0], material.more[1]}};
         }
+        if (paint_grid && !actor && !overlay && renderer>=2)
+            grid_paint::bind(poly,v,course_id);
         const bool bulb=i>=polys.size() && i<first_blossom && poly.local_solid_palette==nightona::lamp_bulb;
         if(lit_expert && i>=polys.size() && i<first_blossom && poly.local_solid_palette==nightona::expert::cable_lens)
             for(int k=0;k<poly.num_vertices;++k) v[k].a=-46.f;
         if (lit_expert && i>=polys.size() && i<first_blossom &&
             poly.local_solid_palette>=0x76e1 && poly.local_solid_palette<=0x76e4)
             for(int k=0;k<poly.num_vertices;++k) v[k].a=-float(19+poly.local_solid_palette-0x76e1);
-        // Le grand panneau d'affichage du depart de Beginner (Mel, 07/12) :
+        // Le grand panneau d'affichage du depart de Beginner (07/12) :
         // de nuit il s'allume, comme un ecran a ampoules (nightona.hlsl, bit 11).
         const bool start_board =
             // Panneau a ampoules au-dessus du depart, ses cinq cases (1st a 5th) :
@@ -1177,7 +1196,7 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
 
 bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int w, int h,
                          const rt::Video &video, int scale, int pixel_w, int pixel_h,
-                         bool sharp_textures, const std::vector<rt::GeoPoly> *pose_polys) {
+                         bool sharp_textures, const std::vector<rt::GeoPoly> *pose_polys, int canyon_lens) {
     if (!ok()) return false;
     scale = std::clamp(scale, 1, 4);
     if (pixel_w <= 0 || pixel_h <= 0) {
@@ -1237,7 +1256,16 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
         at = layer_bytes;
     }
     const float fw = float(w), fh = float(h);
-    const QuadVertex quad[6] = {{0, 0, 0, 0}, {fw, 0, 1, 0}, {0, fh, 0, 1}, {fw, 0, 1, 0}, {fw, fh, 1, 1}, {0, fh, 0, 1}};
+    // The centered tile shader samples floor(pixel * logical / raster).
+    // Nearest sampling the relocated HUD at pixel + 0.5 instead can pick
+    // the next texel. Aim halfway inside the smallest step of that grid.
+    const auto phase = [](int logical, int raster) {
+        return (float(std::gcd(logical, raster)) / logical - 1.f) * .5f / raster;
+    };
+    const float u = cpu_front ? phase(w, pixel_w) : 0.f;
+    const float v = cpu_front ? phase(h, pixel_h) : 0.f;
+    const QuadVertex quad[6] = {{0, 0, u, v}, {fw, 0, 1+u, v}, {0, fh, u, 1+v},
+                                {fw, 0, 1+u, v}, {fw, fh, 1+u, 1+v}, {0, fh, u, 1+v}};
     const uint32_t quad_at = at;
     std::memcpy(p + quad_at, quad, sizeof quad);
     const uint32_t verts_at = quad_at + uint32_t(sizeof quad);
@@ -1291,6 +1319,15 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
     tiledata_words_[3] = uint32_t(pixel_w);
     tiledata_words_[4] = uint32_t(pixel_h);
     tiledata_words_[5] = uint32_t(video.sky_origin());
+    // Read the actual terrain viewport for this presentation, including
+    // the transition between VR views. The HUD uses its own center.
+    if (video.margin() == 200 && (canyon_lens == 95 || canyon_lens == 105)) {
+        if (const auto *cam = nightona::canyon::camera(original)) {
+            tiledata_words_[6] = uint32_t(canyon_lens);
+            tiledata_words_[7] = uint32_t(video.crtc_x() + cam->center[0]);
+            tiledata_words_[8] = uint32_t(384 + video.crtc_y() - cam->center[1]);
+        }
+    }
     std::memcpy(&tiledata_words_[kTileHeader], video.gpu_pens(), rt::Video::kGpuPens * 4);
     std::memcpy(&tiledata_words_[kTileHeader + rt::Video::kGpuPens], video.gpu_tile_words(), rt::Video::kGpuTileWords * 2);
     const uint32_t tiledata_at = at;

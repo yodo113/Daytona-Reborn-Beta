@@ -75,8 +75,8 @@ struct Screen {
     }
     const char *focus() const {
         auto *home = ImGui::FindWindowByName("Daytona accueil");
-        if (home) for (auto label : {"Jouer", "Reprendre", "Retour", "##gearbox", "##daynight", "01", "02", "03", "##solo-course",
-                                     "Réglages", "Quitter", "Nouvelle course", "##local-players", "##playlist-mode", "##music-folder", "##race-music"})
+        if (home) for (auto label : {"###play", "Reprendre", "Retour", "##gearbox", "##daynight", "01", "02", "03", "##solo-course",
+                                     "Multijoueur", "Réglages", "Quitter", "Nouvelle course", "##local-players", "##playlist-mode", "##music-folder", "##race-music"})
             if (home->GetID(label) == ImGui::GetCurrentContext()->NavId) return label;
         return "(none)";
     }
@@ -105,9 +105,15 @@ int main() try {
             require(screen.press(key, button) == app::HomeMenu::Stay, "navigation launched an action");
         };
         auto confirm = [&]() { return screen.press(SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_SOUTH); };
-        require(std::string_view(screen.focus()) == "Jouer", "home default action is not Play");
+        require(std::string_view(screen.focus()) == "###play", "home default action is not Play");
+        // multiplayer is right beside Play, and opens its own page
+        expect_move(SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+        require(std::string_view(screen.focus()) == "Multijoueur", "multiplayer is not beside Play");
+        require(confirm() == app::HomeMenu::Multiplayer, "multiplayer did not open");
 #ifdef _WIN32
-        expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        // the music comes last
+        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "##playlist-mode"; ++i)
+            expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
         require(std::string_view(screen.focus())=="##playlist-mode","cannot focus the cassette mode switch");
         for (auto expected : {app::MusicMode::One,app::MusicMode::Shuffle,app::MusicMode::All}) {
             require(confirm()==app::HomeMenu::MusicChanged && screen.config.player.mode==expected,
@@ -120,15 +126,15 @@ int main() try {
         require(std::string_view(screen.focus())=="##race-music", "cannot focus the music selector");
 #endif
         // the gearbox is one switch now: focus it, a press turns Automatic into Manual
-        for (int i = 0; i < 4 && std::string_view(screen.focus()) != "##gearbox"; ++i)
+        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "##gearbox"; ++i)
             expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
         require(std::string_view(screen.focus()) == "##gearbox", "cannot focus the gearbox switch");
         require(confirm() == app::HomeMenu::Stay && screen.menu.request().transmission == rt::RaceTransmission::Manual,
                 "Manual choice not applied");
-        for (int i = 0; i < 4 && std::string_view(screen.focus()) != "Jouer"; ++i)
+        for (int i = 0; i < 4 && std::string_view(screen.focus()) != "###play"; ++i)
             expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-        require(std::string_view(screen.focus()) == "Jouer", "cannot return to Play");
-        expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        require(std::string_view(screen.focus()) == "###play", "cannot return to Play");
+        expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP); // the course is right above Play
 #ifdef M2_EXTRA_COURSES
         auto pick = [&](unsigned index) {
             require(std::string_view(screen.focus()) == "##solo-course", "cannot focus course list");
@@ -142,9 +148,9 @@ int main() try {
         };
         for (unsigned i = 1; i < app::courses::count; ++i) {
             pick(i);
-            expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
-            require(confirm() == app::HomeMenu::Play && screen.menu.layout() == i, "wrong Play layout");
             expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+            require(confirm() == app::HomeMenu::Play && screen.menu.layout() == i, "wrong Play layout");
+            expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
         }
         pick(2);
 #else
@@ -154,7 +160,12 @@ int main() try {
         require(confirm() == app::HomeMenu::Stay && screen.menu.request().course == rt::RaceCourse::Expert,
                 "Expert choice not applied");
 #endif
-        expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+#ifndef M2_EXTRA_COURSES
+        // "03" is on the right: what is below it is Multiplayer, Play is beside
+        require(std::string_view(screen.focus()) == "Multijoueur", "multiplayer is not below Expert");
+        expect_move(SDL_SCANCODE_LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+#endif
         require(confirm() == app::HomeMenu::Play, "Expert Manual did not request Play");
 #ifdef _WIN32
         for (int i = 0; i < 12 && std::string_view(screen.focus()) != "##local-players"; ++i)
@@ -164,7 +175,7 @@ int main() try {
         expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
         expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
         require(confirm() == app::HomeMenu::Stay && screen.menu.local_players() == 3, "three-player choice missing");
-        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "Jouer"; ++i)
+        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "###play"; ++i)
             expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
         require(confirm() == app::HomeMenu::DualScreen, "Play did not request the selected local race");
         for (int i = 0; i < 12 && std::string_view(screen.focus()) != "##local-players"; ++i)
@@ -193,6 +204,28 @@ int main() try {
         require(confirm() == app::HomeMenu::Resume, "default paused action did not resume");
         std::printf("%s: Expert Manual, cancel, play and resume passed\n", input ? "gamepad" : "keyboard");
 
+    }
+    // A finished race returns to Ready after the loading screen was hidden.
+    // Having keyboard focus alone does not make the primary button activatable.
+    for (SDL_Gamepad *input : {static_cast<SDL_Gamepad *>(nullptr), pad}) {
+        for (unsigned layout : {0u, 6u}) {
+            if (layout >= app::courses::count) continue;
+            Screen screen(window, input);
+            screen.menu.select(screen.menu.request(), layout);
+            screen.loading = true;
+            for (int i = 0; i < 3; ++i) screen.frame();
+            screen.shown = screen.loading = false;
+            for (int i = 0; i < 8; ++i) screen.frame();
+            ImGui::SetNavCursorVisible(false);
+            screen.shown = true;
+            for (int i = 0; i < 3; ++i)
+                require(screen.frame() == app::HomeMenu::Stay, "return from race started a new race");
+            require(std::string_view(screen.focus()) == "###play", "return from race lost Play focus");
+            require(screen.press(SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_SOUTH) == app::HomeMenu::Play,
+                    "cannot play again after returning from a race");
+            require(screen.menu.layout() == layout, "restart changed the selected track");
+            std::printf("%s: return to Play on layout %u passed\n", input ? "gamepad" : "keyboard", layout + 1);
+        }
     }
     {
         Screen screen(window, nullptr);

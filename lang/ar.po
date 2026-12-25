@@ -1643,3 +1643,54 @@ msgstr "إيقاف مؤقت"
 
 msgid "VOL"
 msgstr "صوت"
+
+msgid "Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."
+msgstr "اختر لاعبين أو ثلاثة من الشاشة الرئيسية ثم اضغط على زر اللعب. السباق نهاري على حلبة Beginner. يمكن للاعبين استخدام وحدتي تحكم دون توصيل مقود. في الحالات الأخرى يستخدم اللاعب الأول لوحة المفاتيح أو المقود ويستخدم كل لاعب آخر وحدة تحكم."
+
+msgid "Annonces de course"
+msgstr "إعلانات السباق"
+
+msgid "Départ, points de contrôle et dernier tour. Les autres voix restent audibles."
+msgstr "الانطلاق ونقاط التفتيش واللفة الأخيرة. تبقى الأصوات الأخرى مسموعة."
+
+msgid "Mode de jeu (cliquer à nouveau : durée)"
+msgstr "نمط اللعب (اضغط مجددا لتغيير عدد اللفات)"
+
+msgid "Normale"
+msgstr "عادي"
+
+msgid "%s · %d tours"
+msgstr "%s · عدد اللفات %d"
+
+msgid "Endurance"
+msgstr "تحمل"
+
+msgid "Durée de course"
+msgstr "عدد اللفات"
+
+msgid "Normale (8, 4 et 2 tours)"
+msgstr "عادي (8 و4 و2)"
+
+msgid "Grand Prix (20, 10 et 5 tours)"
+msgstr "الجائزة الكبرى (20 و10 و5)"
+
+msgid "Endurance (80, 40 et 20 tours)"
+msgstr "تحمل (80 و40 و20)"
+
+msgid "Inviter sur WhatsApp"
+msgstr "الدعوة على WhatsApp"
+
+msgid "Créer une course et inviter sur WhatsApp"
+msgstr "إنشاء سباق والدعوة على WhatsApp"
+
+msgid "Viens courir avec moi sur Daytona Reborn !"
+msgstr "تعال نتسابق معًا في Daytona Reborn!"
+
+msgid "Il te faut le jeu installé, dans la même version que moi : %s"
+msgstr "يجب أن تكون اللعبة مثبتة لديك بنفس إصداري: %s"
+
+msgid "WhatsApp ne s’est pas ouvert. Copiez le lien."
+msgstr "لم يُفتح WhatsApp. انسخ الرابط."
+
+msgid "Mises à jour"
+msgstr "التحديثات"

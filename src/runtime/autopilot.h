@@ -32,6 +32,7 @@ public:
         float brake_speed = 0.9f;    // ... only above this speed
         float gain_speed = 0.f;      // the gain divided by 1 + this x speed (less wheel when fast)
         bool facing = false;         // steer from the car's facing (+0x1c6) rather than its velocity
+        float ram = 0.f;             // tests only: leave the trail to push cars nearer than this sideways, toward the wall
         int steer_sign = -1;         // the wheel below 0x80 turns the car counter-clockwise (x, z)
     };
 
@@ -74,7 +75,24 @@ public:
         }
         // the target: lookahead units along the trail (pure pursuit)
         const size_t at = along(*nearest_, t_.lookahead + t_.lookahead_speed * speed);
-        const Vec to = trail_[at] - p;
+        Vec to = trail_[at] - p;
+        if (t_.ram > 0 && speed > 0.3f) {
+            const Vec right = {-heading_.z, heading_.x};
+            float best = t_.ram;
+            for (unsigned k = 0; k < max_opponents; ++k) {
+                const Vec c = position(board, first_opponent + k * stride);
+                if (!sane(c)) continue;
+                const Vec d = c - p;
+                const float ahead = d.x * heading_.x + d.z * heading_.z, side = d.x * right.x + d.z * right.z;
+                const float far = std::hypot(ahead, side);
+                if (ahead < -2.5f || far >= best || std::fabs(side) > 10) continue;
+                best = far;
+                // come up beside it first, then lean on it from there
+                const float beside = std::fabs(ahead) < 4 ? side : side - (side > 0 ? 2.2f : -2.2f);
+                const float reach = std::max(ahead + 6.f, 10.f);
+                to = {heading_.x * reach + right.x * beside, heading_.z * reach + right.z * beside};
+            }
+        }
         const float angle = std::atan2(heading_.x * to.z - heading_.z * to.x, heading_.x * to.x + heading_.z * to.z);
         last_angle_ = angle;
         const float steer = 128.f + float(t_.steer_sign) * angle * (180.f / 3.14159265f) * t_.steer_gain /

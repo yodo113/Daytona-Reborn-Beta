@@ -20,6 +20,9 @@
 #undef private
 #include "../platform/vita/gpu_fast.cpp"
 
+// This isolated raster fixture exercises the original Beginner HUD without geo.cpp.
+int rt::Geo::scenery_course() { return 0; }
+
 namespace mock {
 void require(bool condition, const char *message) {
     if (!condition) { std::fprintf(stderr, "Contract failure: %s\n", message); throw std::runtime_error(message); }

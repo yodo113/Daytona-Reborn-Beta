@@ -142,6 +142,7 @@ void Config::read(std::istream &f) {
         }
         else if (k == "volume") volume = std::clamp(std::strtof(v.c_str(), nullptr), 0.0f, 1.0f);
         else if (k == "mute") mute = v == "1";
+        else if (k == "race_announcements") race_announcements = v != "0";
         else if (k == "fullscreen_mode") fullscreen_mode = v;
         else if (k == "hide_cursor") hide_cursor = v == "1";
         else if (k == "pace_smooth") pace_smooth = v == "1";
@@ -290,6 +291,7 @@ void Config::write(std::ostream &f) const {
     else f << supersampling << '\n';
     f << "volume=" << volume << "\n";
     f << "mute=" << (mute ? 1 : 0) << "\n";
+    f << "race_announcements=" << int(race_announcements) << "\n";
     f << "fullscreen_mode=" << fullscreen_mode << "\n";
     f << "hide_cursor=" << (hide_cursor ? 1 : 0) << "\n";
     f << "pace_smooth=" << (pace_smooth ? 1 : 0) << "\n";

@@ -9,6 +9,10 @@
 
 namespace rt {
 
+// Revision A, 0x42e4. The local cabinets already advanced both timers at
+// 0x4058 and 0x406c. Only the Windows shared-memory cable opts in.
+inline bool hook_local_finish_clock(const Cpu &c) { return c.bus->local_multiplayer(); }
+
 struct Enhance {
     // Draw distance (see hook_draw_list): 0 = the game's own; -1 one cell
     // around the car, -2 the car's cell only; +1 the whole 5x5, +2 7x7.
@@ -25,6 +29,8 @@ void hook_draw_list(Cpu &c);
 // Never alter registers, RAM, conditions or control flow.
 void hook_scenery_cost(Cpu &c);
 void hook_scenery_budget_check(Cpu &c);
+// Revision A, before the two announcement table lookups. Only for imported courses.
+void hook_imported_announcement(Cpu &c);
 void hook_mobile_slot_reset(Cpu &c);
 // 0x9658 (Revision A), in the routine that lists the cars to draw: the TGP
 // has returned the car's view position (0x1a1a); g0 = int(|x|) - 5 and r10 =
@@ -33,6 +39,8 @@ void hook_mobile_slot_reset(Cpu &c);
 // by 496 / width so cars stay listed across the whole wider view instead of
 // vanishing at the sides when overtaken. Off with M2_WIDE_CAR_CULL=0.
 void hook_car_view_cone(Cpu &c);
+// Revision A, 0x9674. Allow the remaining nose to clip against the screen.
+void hook_car_near_plane(Cpu &c);
 // Keep the race identical with the wider car list: 0x95a0 (list start)
 // resets the count of cars listed only thanks to the wider cone, 0x96b8 counts
 // those given a level of detail, 0x8400 removes them from the drawn-car count
@@ -58,5 +66,27 @@ void hook_car_lod_budget(Cpu &c);
 // for levels 1..4), which 0x942c turns into per-model quotas: all go to level
 // 4, and the budget is lifted. A listed car stays listed.
 void hook_car_lod_counts(Cpu &c);
+
+// Cars pushed into a wall (runtime/wall_guard.h), Revision A. Off unless the
+// board asks (M2Board::guard_walls).
+// 0x150d4 and 0x151ac: two touching cars are about to be parted. One gets
+// (r8, r7), the other (r6, r9): g8 then g9 at the first, g9 then g8 at the second.
+void hook_part_cars_a(Cpu &c);
+void hook_part_cars_b(Cpu &c);
+// 0x158f8 (the player's car) and 0x159d0 (the others): a knock moves the car
+// g13 by (r6, r7), and what is left there goes on, weaker, the next frame.
+void hook_knock_on(Cpu &c);
+// 0x11780 and 0x11934: a computer car drives on to (r5, r6), along its heading.
+// Pushed off its line it can head into the wall, which it never looks at.
+void hook_drive_on(Cpu &c);
+// Who rolls when the player pins a computer car against a wall (0x501088: the
+// player's car number). The arcade never looks at the wall: a hard shock rolls
+// both, and touching the wall at speed rolls the player only.
+// 0x15634: a contact between g9 and g8 is about to be weighed.
+void hook_pin_contact(Cpu &c);
+// 0x157b4: hard shock, the player g9 rolls if r3 (a roll in progress) is 0.
+void hook_pin_shock(Cpu &c);
+// 0x17158: the player g13 touched the wall, rolls if its speed r3 reaches r4 or r5.
+void hook_pin_wall(Cpu &c);
 
 } // namespace rt

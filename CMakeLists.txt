@@ -219,6 +219,12 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/extern/sdl3/CMakeLists.txt)
         get_directory_property(M2_COMPILE_OPTIONS COMPILE_OPTIONS)
         set_directory_properties(PROPERTIES COMPILE_OPTIONS "")
         add_subdirectory(${CMAKE_SOURCE_DIR}/extern/sdl3 ${CMAKE_BINARY_DIR}/sdl3 EXCLUDE_FROM_ALL SYSTEM)
+        # Visual Studio can write the absolute SDL include in the local ANSI
+        # code page. clang-cl reads it as UTF-8 and rejects accented paths.
+        if(WIN32 AND CMAKE_GENERATOR MATCHES "^Visual Studio" AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
+           AND CMAKE_SOURCE_DIR MATCHES "[^ -~]" AND TARGET SDL3-static)
+            set_property(TARGET SDL3-static PROPERTY DISABLE_PRECOMPILE_HEADERS ON)
+        endif()
         set_directory_properties(PROPERTIES COMPILE_OPTIONS "${M2_COMPILE_OPTIONS}")
     endif()
 
@@ -315,6 +321,14 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/extern/sdl3/CMakeLists.txt)
                  "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows-installer/ReleaseVersion.cs")
     if(M2_GAME_VERSION)
         target_compile_definitions(daytona_app PRIVATE M2_GAME_VERSION="${M2_GAME_VERSION}")
+        # Copie d'essai : etiquette-essai.txt remplace le numero a l'ecran seulement.
+        # Celui echange en ligne (M2_GAME_VERSION) ne change pas. Fichier a retirer pour publier.
+        set(M2_SHOWN_VERSION "${M2_GAME_VERSION}")
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/etiquette-essai.txt")
+            file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/etiquette-essai.txt" M2_SHOWN_VERSION LIMIT_COUNT 1)
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/etiquette-essai.txt")
+        endif()
+        target_compile_definitions(daytona_app PRIVATE M2_SHOWN_VERSION="${M2_SHOWN_VERSION}")
     endif()
     if(WIN32)
         target_link_libraries(daytona_app PUBLIC ws2_32) # link play's sockets
@@ -507,6 +521,11 @@ target_link_libraries(traceinfo PRIVATE trace)
 
 enable_testing()
 
+add_executable(test_hud_laps tests/test_hud_laps.cpp)
+target_link_libraries(test_hud_laps PRIVATE runtime)
+target_include_directories(test_hud_laps PRIVATE src)
+add_test(NAME hud_laps COMMAND test_hud_laps)
+
 add_executable(test_scenery tests/test_scenery.cpp src/runtime/enhance.cpp)
 target_include_directories(test_scenery PRIVATE src)
 add_test(NAME scenery COMMAND test_scenery)
@@ -666,6 +685,11 @@ add_executable(test_comm_board tests/test_comm_board.cpp src/runtime/comm_board.
 target_include_directories(test_comm_board PRIVATE src)
 add_test(NAME comm_board COMMAND test_comm_board)
 
+# One local race update per simulated frame, even with queued messages.
+add_executable(test_local_framesync tests/test_local_framesync.cpp)
+target_link_libraries(test_local_framesync PRIVATE runtime)
+add_test(NAME local_framesync COMMAND test_local_framesync)
+
 # Link play in a star (host relays the ring): three cabinets over local TCP.
 add_executable(test_hub_link tests/test_hub_link.cpp src/app/hub_link.cpp src/runtime/comm_board.cpp src/runtime/net_cabinet.cpp)
 target_include_directories(test_hub_link PRIVATE src)
@@ -676,6 +700,11 @@ add_executable(test_net_cabinet tests/test_net_cabinet.cpp src/runtime/net_cabin
 target_include_directories(test_net_cabinet PRIVATE src)
 add_test(NAME net_cabinet COMMAND test_net_cabinet)
 
+# Cars pushed by other cars stay out of the walls (no game data).
+add_executable(test_wall_guard tests/test_wall_guard.cpp)
+target_include_directories(test_wall_guard PRIVATE src)
+add_test(NAME wall_guard COMMAND test_wall_guard)
+
 # The router port opening (UPnP) against a fake router on 127.0.0.1.
 add_executable(test_upnp tests/test_upnp.cpp src/app/upnp.cpp src/app/hub_link.cpp src/runtime/comm_board.cpp src/runtime/net_cabinet.cpp)
 target_include_directories(test_upnp PRIVATE src)
@@ -685,6 +714,14 @@ add_executable(test_relay tests/test_relay.cpp src/app/relay_bridge.cpp src/app/
 target_include_directories(test_relay PRIVATE src)
 add_test(NAME relay COMMAND test_relay)
 add_test(NAME relay_3_frames COMMAND test_relay 3)
+add_executable(test_share_link tests/test_share_link.cpp)
+target_include_directories(test_share_link PRIVATE src)
+add_test(NAME share_link COMMAND test_share_link)
+# These tests use only 127.0.0.1. Do not expose their temporary listeners
+# on LAN interfaces or require inbound access for the installer.
+foreach(local_test IN ITEMS test_hub_link test_upnp test_relay)
+    target_compile_definitions(${local_test} PRIVATE M2_TEST_LOOPBACK_ONLY=1)
+endforeach()
 
 # Wheel and pedal bindings against SDL virtual joysticks.
 if(TARGET SDL3::SDL3-static)
@@ -747,6 +784,17 @@ if(TARGET imgui AND WIN32 AND NOT M2_MOBILE)
     if(TARGET test_music_hud)
         add_dependencies(test_music_hud daytona_languages)
     endif()
+endif()
+
+# SDL passes UTF-8 paths to the game and to the UI tests. Win32's narrow
+# file APIs must use that encoding as well. Keep the system code page and
+# the console import tools (which receive ANSI argv) unchanged.
+if(WIN32 AND (MSVC OR CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC"))
+    foreach(ui_target IN ITEMS daytona test_i18n test_music_hud)
+        if(TARGET ${ui_target})
+            target_sources(${ui_target} PRIVATE assets/windows/utf8.manifest)
+        endif()
+    endforeach()
 endif()
 
 if(EXISTS ${CMAKE_SOURCE_DIR}/extern/sdl3/include/SDL3/SDL_audio.h)

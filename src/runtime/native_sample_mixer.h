@@ -87,7 +87,7 @@ public:
         uint32_t loop_start = kHeaderLoop;
         uint32_t loop_end = 0; // exclusive; zero uses the sample header end
         Envelope envelope{};
-        bool effect = false; // an effect's voice, else music's: which of the two volumes scales it
+        bool effect = false, call = false; // an effect's voice, else music's: which of the two volumes scales it
     };
     struct Stats {
         uint64_t rendered_frames = 0;
@@ -132,7 +132,7 @@ private:
         const NativeSampleBank::Sample* sample = nullptr;
         uint64_t phase = 0, step = 0;
         uint32_t loop_start = 0, end = 0;
-        bool loop = false, active = false, effect = false;
+        bool loop = false, active = false, effect = false, call = false;
         float gain = 0, pan = 0, left = 0, right = 0;
         float level = 0, stage_start = 0, stage_end = 0, sustain = 1;
         uint32_t stage_elapsed = 0, stage_frames = 0;

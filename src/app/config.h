@@ -41,6 +41,7 @@ struct Config {
     bool hold_test = false;
     float volume = 0.8f;      // 0..1
     bool mute = false;
+    bool race_announcements = true; // independent of music, effects and master mute
     float music_volume = 1.0f;   // 0..1: the music against the effects (both 1: as the arcade mixes them)
     float effects_volume = 1.0f; // 0..1
     int original_track = 0;
@@ -143,7 +144,7 @@ struct Config {
     // when Windows is not in HDR: choose_hdr10), fir trees and stands in
     // volume, ray-traced sun shadows (skipped when the GPU has no DXR), the
     // screen's own resolution. Never variable refresh (pace_vrr): it upsets
-    // the draw distance (Mel, 05/12). Basique: the cabinet's original image.
+    // the draw distance (05/12). Basique: the cabinet's original image.
     // Only the graphics keys change; controls, sound and the HUD stay.
     void apply_display_preset(bool performance);
     // True when the current graphics keys match the Performance preset.

@@ -2169,6 +2169,7 @@ void Geo::stamp_pose_scene(SnapshotStamp stamp) {
 }
 
 void Geo::discard_pose_history() {
+	for (auto &sample : opponents_) sample.count = 0;
 	if (camera_lineage_) camera_lineage_->discard_draw_history();
 	previous_stamp_.reset();
 	current_stamp_.reset();
@@ -2249,6 +2250,35 @@ const std::vector<GeoPoly> *Geo::present_pose_scene(uint64_t now_ns, uint64_t de
 		return polys;
 	}
 	return present_pose_pair(now_ns, delay_ns);
+}
+
+// A chassis entering the view may have no earlier mesh. Use only an
+// observed translation. Validate the one-tick delay against this exact
+// model origin, and keep the normal fallback on cuts, jumps or stale data.
+std::optional<std::array<double, 3>> Geo::reentry_step(const SceneObject &object) const {
+	const auto slot = MobileIdentity::slot_index(object.key.slot);
+	const auto tick = current_stamp_->tick;
+	if (!slot || tick < 2 || !is_opponent_body_part(object.key.part)) return {};
+	for (unsigned i = 0; i <= 2; ++i) {
+		const auto &s = opponents_[(tick - i) % opponents_.size()];
+		if (*slot >= s.count || s.stamp.tick != tick - i ||
+		    s.stamp.session_id != current_stamp_->session_id ||
+		    (i < 2 && s.stamp.discontinuity_before)) return {};
+	}
+	const auto &camera = opponents_[tick % opponents_.size()].view;
+	const auto &a = opponents_[(tick - 2) % opponents_.size()].xyz[*slot];
+	const auto &b = opponents_[(tick - 1) % opponents_.size()].xyz[*slot];
+	std::array<double, 3> step{};
+	for (unsigned r = 0; r < 3; ++r) {
+		double origin = camera[9 + r];
+		for (unsigned j = 0; j < 3; ++j) {
+			origin += double(camera[3*j+r]) * b[j];
+			step[r] += double(camera[3*j+r]) * (double(b[j]) - a[j]);
+		}
+		if (!(std::abs(origin - object.geometry.model_view[9+r]) < 0.001)) return {};
+	}
+	if (!(std::hypot(step[0], step[1], step[2]) <= 2.0)) return {};
+	return step;
 }
 
 const std::vector<GeoPoly> *Geo::present_pose_pair(uint64_t now_ns, uint64_t delay_ns) {
@@ -2405,8 +2435,16 @@ const std::vector<GeoPoly> *Geo::present_pose_pair(uint64_t now_ns, uint64_t del
 			pose = displacement <= 2.0 ? mobile_pose(d, lod->model_view, latest, blend.alpha) : latest;
 			pose_branch_[i] = displacement <= 2.0 ? 3 : 4;
 		} else if (previous == previous_keys.end()) {
-			pose = scenery_pose(d, latest, blend.alpha);
+			Pose entry = latest;
 			pose_branch_[i] = 1;
+			if (blend.alpha < 1 && object.key.part &&
+			    !previous_chassis_by_car.contains({object.key.slot, object.key.generation})) {
+				if (auto step = reentry_step(object)) {
+					for (int r = 0; r < 3; ++r) entry[9+r] -= (1 - blend.alpha) * (*step)[r];
+					pose_branch_[i] = 3;
+				}
+			}
+			pose = scenery_pose(d, entry, blend.alpha);
 		} else if (!previous->second || previous->second->geometry != object.geometry.geometry) {
 			pose = latest;
 			pose_branch_[i] = 2;
@@ -3760,6 +3798,13 @@ GeoPtr Geo::geo_object_data(geo_state *geo, uint32_t opcode, GeoPtr input)
 			current_mobile_key_.generation) < 0)
 		throw GeoFatal("mobile key trace write failed");
 	std::memcpy(cur_matrix, geo->matrix, sizeof cur_matrix);
+    // Scale the world before clipping. Preserve HUD and restore the geometry
+    // registers for every command, including the next cabinet overlay.
+    const float saved_x = geo->focus.x, saved_y = geo->focus.y;
+    if (canyon_zoom_ != 1.f && wide_margin_ == 200 && !hud_overlay_address(oba)) {
+        geo->focus.x *= canyon_zoom_;
+        geo->focus.y *= canyon_zoom_;
+    }
 	cur_focus_x = geo->focus.x; cur_focus_y = geo->focus.y;
 
 	if (pose_presentation_ || (track_shaft_route_ && !current_mobile_key_.part &&
@@ -3810,6 +3855,8 @@ GeoPtr Geo::geo_object_data(geo_state *geo, uint32_t opcode, GeoPtr input)
 		if (rom_object_sink_) rom_object_sink_(rom_object_context_, rom_object_);
 	}
 
+    geo->focus.x = saved_x;
+    geo->focus.y = saved_y;
 	/* move by 4 parameters */
 	return input;
 }

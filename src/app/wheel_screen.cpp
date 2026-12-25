@@ -106,15 +106,15 @@ bool WheelScreen::draw_preview(const Config &cfg, const Devices &devices) {
 
     const auto view = ImGui::GetMainViewport();
     const float s = std::min(view->Size.x / 980.f, view->Size.y / 900.f);
-    const ImVec2 origin(view->Pos.x + view->Size.x - 375*s, view->Pos.y + 36*s);
+    const ImVec2 origin(view->Pos.x + view->Size.x - 475*s, view->Pos.y + 30*s);
     auto pos = [&](float x, float y) { return ImVec2(origin.x+x*s, origin.y+y*s); };
     ImGui::SetCursorScreenPos(origin);
-    const bool clicked = ImGui::InvisibleButton("##controller-preview", {340*s,82*s}, ImGuiButtonFlags_EnableNav);
+    const bool clicked = ImGui::InvisibleButton("##controller-preview", {440*s,90*s}, ImGuiButtonFlags_EnableNav);
     if (clicked) selected_ = id;
     auto *d = ImGui::GetWindowDrawList();
     const auto mint = IM_COL32(133,251,205,255), white = IM_COL32(226,240,246,255);
-    d->AddRectFilled(origin,pos(340,82),IM_COL32(15,32,42,235),8*s);
-    d->AddRect(origin,pos(340,82),ImGui::IsItemHovered() || ImGui::IsItemFocused() ? mint : IM_COL32(82,111,125,255),8*s);
+    d->AddRectFilled(origin,pos(440,90),IM_COL32(15,32,42,235),8*s);
+    d->AddRect(origin,pos(440,90),ImGui::IsItemHovered() || ImGui::IsItemFocused() ? mint : IM_COL32(82,111,125,255),8*s);
     int pressed = -1;
     for (int i=0; i<SDL_GetNumJoystickButtons(j); ++i) {
         if (SDL_GetJoystickButton(j,i)) { pressed=i; break; }
@@ -154,9 +154,12 @@ bool WheelScreen::draw_preview(const Config &cfg, const Devices &devices) {
     const char *family = wheel ? TX("Volant") : ps ? "PlayStation" : xbox ? "Xbox" : pad ? TX("Manette") : TX("Périphérique");
     std::string status = family;
     if (pressed>=0) status += "  /  " + TXF("Bouton %d",pressed+1);
-    d->PushClipRect(pos(79,0),pos(330,82),true);
-    d->AddText(ImGui::GetFont(),16*s,pos(80,19),white,name ? name : family);
-    d->AddText(ImGui::GetFont(),14*s,pos(80,46),mint,status.c_str());
+    d->PushClipRect(pos(83,0),pos(430,90),true);
+    const char *shown = name ? name : family;
+    const float wide = ImGui::GetFont()->CalcTextSizeA(24*s,FLT_MAX,0,shown).x;
+    const float size = std::clamp(24*s*342*s/std::max(wide,1.f),17*s,24*s);
+    d->AddText(ImGui::GetFont(),size,pos(84,14+(24-size/s)/2),white,shown);
+    d->AddText(ImGui::GetFont(),22*s,pos(84,50),mint,status.c_str());
     d->PopClipRect();
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s",name ? name : family);
     return clicked;
@@ -186,7 +189,7 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
     Result result = Stay;
     // Embedded in the settings' Wheels page: their window, their large text;
     // the sizes follow it (k is 1 at the 13 px text of the screen alone).
-    const float k = embedded ? std::max(1.f, ImGui::GetFontSize() / 15.f) : 1.f, z = k;
+    const float k = embedded ? std::max(1.f, ImGui::GetFontSize() / 15.f) : 1.f;
     if (!embedded) {
         const auto *view = ImGui::GetMainViewport();
         ImGui::SetNextWindowPos(view->Pos);
@@ -199,7 +202,8 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
 
     // The devices: SDL's list (a gamepad is also a joystick).
     if (!joystick(devices, selected_)) selected_ = devices.joys.empty() ? 0 : SDL_GetJoystickID(devices.joys.front());
-    ImGui::BeginChild("devices", ImVec2((embedded ? 420 : 330) * k, embedded ? ImGui::GetContentRegionAvail().y : 0), ImGuiChildFlags_Borders);
+    ImGui::BeginChild("devices", ImVec2(embedded ? std::min(420 * k, ImGui::GetContentRegionAvail().x * 0.36f) : 330.f, embedded ? ImGui::GetContentRegionAvail().y : 0), ImGuiChildFlags_Borders);
+    ImGui::PushTextWrapPos(0);
     ImGui::TextUnformatted(TX("Périphériques connectés"));
     ImGui::Separator();
     if (devices.joys.empty()) ImGui::TextWrapped("%s", TX("Aucun. Branchez le volant, attendez quelques secondes ; sous Windows, vérifiez qu'il apparaît dans « Configurer les contrôleurs de jeu USB » (joy.cpl)."));
@@ -218,13 +222,25 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
         ImGui::TextDisabled("%s - %s", wheels::role_name(m.role), name ? name : "?");
         ImGui::PopID();
     }
+    ImGui::PopTextWrapPos();
     ImGui::EndChild();
     ImGui::SameLine();
 
     ImGui::BeginChild("detail", ImVec2(0, embedded ? ImGui::GetContentRegionAvail().y : 0));
+    ImGui::PushTextWrapPos(0);
+    // The diagram and the bars keep to the column when large text leaves it narrow.
+    const float column = ImGui::GetContentRegionAvail().x;
+    const float z = embedded ? std::min(k, column / 575.f) : k;
+    // The next button on the same line when it fits there.
+    auto beside = [&](const char *label) {
+        const ImGuiStyle &style = ImGui::GetStyle();
+        const float need = style.ItemSpacing.x + ImGui::CalcTextSize(label, nullptr, true).x + 2 * style.FramePadding.x;
+        if (ImGui::GetItemRectMax().x + need <= ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x) ImGui::SameLine();
+    };
     SDL_Joystick *j = joystick(devices, selected_);
     if (!j) {
         ImGui::TextUnformatted(TX("Choisissez un périphérique à gauche."));
+        ImGui::PopTextWrapPos();
         ImGui::EndChild();
         if (!embedded) ImGui::End();
         return result;
@@ -246,7 +262,7 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
                                      *wheels::brand_of_vendor(vid) ? (std::string(" (") + wheels::brand_of_vendor(vid) + ")").c_str() : "").c_str());
     if (model.role == wheels::Role::Base)
         ImGui::TextDisabled("%s", TX("La jante envoie ses boutons par la base : SDL ne dit pas quelle jante est montée."));
-    ImGui::SetNextItemWidth(380 * k);
+    ImGui::SetNextItemWidth(std::min(380 * k, column - ImGui::CalcTextSize(TX("Modèle")).x - 24 * z));
     const std::string current = chosen.empty() ? std::string(TX("Automatique : ")) + (*auto_model.brand ? std::string(auto_model.brand) + " " : "") + i18n::tx(auto_model.name)
                                                : (*model.brand ? std::string(model.brand) + " " : "") + i18n::tx(model.name);
     if (ImGui::BeginCombo(TX("Modèle"), current.c_str())) {
@@ -473,14 +489,14 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
         if (!caps_.effect[e]) ImGui::SetItemTooltip("%s", TX("Non exposé par ce périphérique ou son pilote."));
     };
     test(HapticTest::Pulse, 1, 300, TX("Tester le retour de force (impulsion vers la droite)"));
-    ImGui::SameLine();
+    beside(TX("Vers la gauche"));
     test(HapticTest::Pulse, -1, 300, TX("Vers la gauche"));
     test(HapticTest::Constant, 1, 1500, TX("Force constante (1,5 s)"));
-    ImGui::SameLine();
+    beside(TX("Ressort (2 s)"));
     test(HapticTest::Spring, 1, 2000, TX("Ressort (2 s)"));
-    ImGui::SameLine();
+    beside(TX("Friction (2 s)"));
     test(HapticTest::Friction, 1, 2000, TX("Friction (2 s)"));
-    ImGui::SameLine();
+    beside(TX("Vibrations (0,5 s)"));
     test(HapticTest::Rumble, 1, 500, TX("Vibrations (0,5 s)"));
     if (ImGui::Button(TX("ARRÊT"), ImVec2(160 * k, 34 * k))) haptic_.stop();
     ImGui::SameLine();
@@ -500,20 +516,20 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
         if (last_effect_ == HapticTest::Pulse || last_effect_ == HapticTest::Constant) {
             ImGui::TextUnformatted(last_direction_ > 0 ? TX("L'avez-vous senti tirer vers la droite ?") : TX("L'avez-vous senti tirer vers la gauche ?"));
             if (ImGui::Button(TX("Oui, dans ce sens"))) answer_ = TX("Sens correct : rien à changer."), last_effect_ = -1;
-            ImGui::SameLine();
+            beside(TX("Non, dans l'autre sens"));
             if (ImGui::Button(TX("Non, dans l'autre sens"))) {
                 cfg.ffb_invert = !cfg.ffb_invert;
                 cfg.save();
                 answer_ = TX("« Inverser la force » a été changé ; refaites l'essai pour vérifier.");
                 last_effect_ = -1;
             }
-            ImGui::SameLine();
+            beside(TX("Rien senti"));
             if (ImGui::Button(TX("Rien senti")))
                 answer_ = TX("Rien senti : augmentez un peu l'intensité, vérifiez le logiciel du fabricant (force globale, "
                              "mode PC) et que le jeu est autorisé à piloter le volant."), last_effect_ = -1;
         } else {
             if (ImGui::Button(TX("Senti"))) answer_ = TX("Effet senti."), last_effect_ = -1;
-            ImGui::SameLine();
+            beside(TX("Rien senti##other"));
             if (ImGui::Button(TX("Rien senti##other"))) answer_ = TX("Rien senti : cet effet n'est peut-être pas rendu par ce pilote."), last_effect_ = -1;
         }
     } else if (!answer_.empty()) {
@@ -527,6 +543,7 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
     if (ImGui::Checkbox(TX("Journal des commandes (diagnostic)"), &cfg.input_log)) cfg.save();
     ImGui::SetItemTooltip("%s", TX("Écrit dans daytona.log chaque appui et relâchement, les affectations relues et les "
                                    "actions reçues en course. Utile pour un signalement."));
+    ImGui::PopTextWrapPos();
     ImGui::EndChild();
     if (!embedded) ImGui::End();
     return result;

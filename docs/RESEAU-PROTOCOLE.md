@@ -24,7 +24,7 @@ Une voiture à 300 km/h fait environ 1,3 unité par image. Les images calculées
 - **Voiture distante.** Elle est recopiée de la dernière trame, puis avancée d'une image (0x1a9e8, 0x1ab94). Trame reçue :
   âge médian 65 à 77 ms, 5 % au-delà de 140 ms, maximum 270 ms. Le calcul étant ralenti, le décalage reste petit (au plus 4,9 unités).
   Un saut de 50 à 63 unités a lieu au moment où l'autre PC entre en course (entrées décalées de 1,9 à 2,3 s).
-  **La disparition en pleine course vue par Mel n'a pas été reproduite au banc** : le dessin n'y est pas mesuré.
+  **La disparition en pleine course signalée n'a pas été reproduite au banc** : le dessin n'y est pas mesuré.
 
 ## 2. La trame arcade
 

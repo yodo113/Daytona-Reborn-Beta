@@ -9,7 +9,7 @@ Pour jouer en réseau avec des amis hors de chez soi, même quand la box n'ouvre
 
 ## En ligne depuis le 10/12/2026
 
-Adresse : `https://daytona-relais.daytona-relais.workers.dev` (compte Cloudflare gratuit de Mel), **réglée par défaut dans le jeu**
+Adresse : `https://daytona-relais.daytona-relais.workers.dev` (compte Cloudflare gratuit), **réglée par défaut dans le jeu**
 (`relay_url` du profil ; champ vide dans Réglages > Multijoueur : pas de relais). Tous les joueurs gardent la même.
 
 Essai sur le vrai relais : `test_relay 1 https://daytona-relais.daytona-relais.workers.dev` (troisième argument : secondes
@@ -18,7 +18,7 @@ d'attente au salon ; 150 s essayées, liaison tenue).
 Pour mettre à jour le relais (Node portable dans `outils\node`, à ajouter au PATH de la commande) :
 ```
 cd relais
-npx wrangler login --scopes account:read user:read workers_scripts:write      (Mel autorise dans son navigateur)
+npx wrangler login --scopes account:read user:read workers_scripts:write      (à autoriser dans le navigateur)
 npx wrangler deploy
 ```
 

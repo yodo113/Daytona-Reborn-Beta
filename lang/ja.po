@@ -1643,3 +1643,54 @@ msgstr "一時停止"
 
 msgid "VOL"
 msgstr "音量"
+
+msgid "Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."
+msgstr "ホームで2人または3人を選び、プレイを押します。コースは昼のBeginnerです。2人ならハンドルを接続せずにゲームパッドを2台使えます。それ以外は1Pがキーボードかハンドル、ほかのプレイヤーは各自ゲームパッドを使います。"
+
+msgid "Annonces de course"
+msgstr "レースアナウンス"
+
+msgid "Départ, points de contrôle et dernier tour. Les autres voix restent audibles."
+msgstr "スタート、チェックポイント、最終ラップのアナウンスを切り替えます。その他の音声は流れます。"
+
+msgid "Mode de jeu (cliquer à nouveau : durée)"
+msgstr "ゲームモード（もう一度押すと周回数を変更）"
+
+msgid "Normale"
+msgstr "通常"
+
+msgid "%s · %d tours"
+msgstr "%s · %d周"
+
+msgid "Endurance"
+msgstr "耐久"
+
+msgid "Durée de course"
+msgstr "周回数"
+
+msgid "Normale (8, 4 et 2 tours)"
+msgstr "通常（8、4、2周）"
+
+msgid "Grand Prix (20, 10 et 5 tours)"
+msgstr "グランプリ（20、10、5周）"
+
+msgid "Endurance (80, 40 et 20 tours)"
+msgstr "耐久（80、40、20周）"
+
+msgid "Inviter sur WhatsApp"
+msgstr "WhatsApp で招待"
+
+msgid "Créer une course et inviter sur WhatsApp"
+msgstr "レースを作成して WhatsApp で招待"
+
+msgid "Viens courir avec moi sur Daytona Reborn !"
+msgstr "Daytona Reborn で一緒にレースしよう！"
+
+msgid "Il te faut le jeu installé, dans la même version que moi : %s"
+msgstr "同じバージョンのゲームのインストールが必要です：%s"
+
+msgid "WhatsApp ne s’est pas ouvert. Copiez le lien."
+msgstr "WhatsApp を開けませんでした。リンクをコピーしてください。"
+
+msgid "Mises à jour"
+msgstr "アップデート"

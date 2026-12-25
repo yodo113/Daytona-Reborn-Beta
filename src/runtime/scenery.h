@@ -41,6 +41,11 @@ struct SceneryMeasurements {
 // Owned by a board: changing one cabinet's aspect/budget must not affect another.
 struct SceneryState {
     int width = 496;
+    int canyon_lens = 0; // percentage, 0 preserves the standard car list
+    bool canyon_view() const {
+        return width == 896 && !imported_course &&
+            (canyon_lens == 95 || canyon_lens == 100 || canyon_lens == 105);
+    }
     uint32_t custom_budget = 0; // zero = Automatic
     bool budget_changed = false;
     bool diagnostics = false;

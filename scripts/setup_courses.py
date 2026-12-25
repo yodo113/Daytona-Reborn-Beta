@@ -1,6 +1,7 @@
 """Optional solo courses for Windows setup. Only the local player supplies game data."""
 from argparse import Namespace
 import hashlib
+import os
 from pathlib import Path
 import re
 import shutil
@@ -58,7 +59,7 @@ def dependencies(build):
     return repo
 
 
-def prepare(build, disc):
+def prepare(build, disc, jobs=1, progress=None):
     if not disc.is_file() or disc.suffix.lower() not in (".cue", ".7z"):
         raise ValueError("Choose your local US Dreamcast .cue or .7z file.")
     if sys.version_info < (3, 12):
@@ -79,7 +80,8 @@ def prepare(build, disc):
         with tempfile.TemporaryDirectory(dir=build) as scratch:
             stage = Path(scratch) / "pack"
             pack_courses.build(Namespace(cue=disc, output=stage, chips=chips, cache=None,
-                                         from_import=True, bench=False, expected_catalog=None))
+                                         from_import=True, bench=False, expected_catalog=None,
+                                         jobs=min(jobs, os.cpu_count() or 1), progress=progress))
             verify(stage)
             shutil.copyfile(repo / "LICENSE", stage / "LICENSE-converter.txt")
             stage.rename(folder)

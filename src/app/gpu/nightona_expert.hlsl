@@ -44,7 +44,7 @@ float3 expertAir(float3 view,float depth) {
     if(distance(eye,lantern)<1700.) {
         float3 axis=beaconDirection();
         // Wider, denser beams than the first version, so they read from the
-        // track across the bay (Mel, 07/12): a cone of light that sweeps.
+        // track across the bay (07/12): a cone of light that sweeps.
         light+=float3(1.,.90,.68)*searchlightAir(eye,ray,limit,lantern,axis,760.,float2(.080,.042),.050);
         float3 reverse=axis*float3(-1.,1.,-1.);
         light+=float3(1.,.90,.68)*searchlightAir(eye,ray,limit,lantern,reverse,760.,float2(.080,.042),.050);
@@ -59,7 +59,7 @@ float3 expertAir(float3 view,float depth) {
             // around the lantern, only while the beam faces the eye.
             float glare=radius*(5.+5.*facing);
             light+=float3(1.,.84,.55)*(.55*facing*facing)*exp2(-dot(sep,sep)/(glare*glare));
-            // Flash blanc quand le faisceau balaie la camera (Mel, 07/12), comme
+            // Flash blanc quand le faisceau balaie la camera (07/12), comme
             // au cinema : bref, eclatant, puis il repart. On compare les caps a
             // plat, sinon la hauteur de la lanterne empeche d'etre "en face".
             float2 eyeFlat=normalize(-offset.xz+float2(1e-4,0.));
@@ -188,7 +188,7 @@ float sailBeam(float3 p,float3 from,float3 target,float slope){
     return smoothstep(-2.,3.,rise)*(1.-smoothstep(48.,74.,rise))*exp2(-dot(off,off)/(width*width));
 }
 // The ship is lit from the quay, between it and the track, like the
-// containers' spots (Mel, 07/12): floodlights at ground level aim up at the
+// containers' spots (07/12): floodlights at ground level aim up at the
 // hull and the sails. Each has a cone, a falloff with distance and a facing
 // term, so the light pools and fades instead of a flat wash; the masts cut
 // dark stripes across the canvas behind them. Ship frame: centre (956,-184),
@@ -243,7 +243,7 @@ float3 vesselLight(float3 p,float tag) {
     if(tag==38.) return shade+warm*(1.7*hull+.55*sails);
     return shade+lerp(white,warm,.35)*sails+warm*.35*hull;
 }
-// Statue de Jeffry (Mel, 07/12) : deux gros projecteurs poses au sol devant
+// Statue de Jeffry (07/12) : deux gros projecteurs poses au sol devant
 // le socle, cote piste, visent la statue de bas en haut. La lumiere rasante
 // fait ressortir les reliefs ; le clair de lune baisse sur la statue pour que
 // les parties hors du faisceau restent sombres. Centre (-1028,868), socle de

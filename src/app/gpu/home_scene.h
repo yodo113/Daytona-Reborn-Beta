@@ -21,7 +21,9 @@ private:
     SDL_GPUTexture *color_ = nullptr, *depth_ = nullptr;
     SDL_GPUSampler *sampler_ = nullptr;
     SDL_GPUBuffer *vertices_ = nullptr;
-    Uint32 w_ = 0, h_ = 0, track_vertices_ = 0, car_vertices_ = 0;
+    static constexpr unsigned cars = 8;
+    Uint32 w_ = 0, h_ = 0, track_vertices_ = 0;
+    Uint32 car_first_[cars + 1] = {}; // each car's own mesh: its paint and number
 };
 
 } // namespace app

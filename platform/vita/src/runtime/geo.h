@@ -92,6 +92,43 @@ public:
     Geo(const Geo &) = delete;
     Geo &operator=(const Geo &) = delete;
 
+    // Shared board and HUD entry points. Never mutate the geometry core
+    // concurrently with a worker. Per-frame inputs are staged until parse()
+    // has joined the previous job, just like the clip register.
+    using RomObjectSink = GeoCore::RomObjectSink;
+    using SceneryObject = GeoCore::SceneryObject;
+    using FixedScenery = GeoCore::FixedScenery;
+    using HudObject = GeoCore::HudObject;
+    static HudObject hud_object(uint32_t address) { return GeoCore::hud_object(address); }
+    static bool hud_overlay_address(uint32_t address) { return GeoCore::hud_overlay_address(address); }
+    static int scenery_course() { return GeoCore::scenery_course(); }
+    static void set_scenery_course(int id) { GeoCore::set_scenery_course(id); }
+    static constexpr auto course_outline = GeoCore::course_outline;
+    bool skip_objects = false;
+    void set_tick(uint64_t tick) { next_tick_ = tick; }
+    void set_top_margin(int pixels) { idle().set_top_margin(pixels); }
+    void set_fixed_scenery(std::vector<SceneryObject> objects) { idle().set_fixed_scenery(std::move(objects)); }
+    const FixedScenery &fixed_scenery() { return idle().fixed_scenery(); }
+    void set_rom_object_sink(RomObjectSink sink, void *context) { idle().set_rom_object_sink(sink, context); }
+    void set_write_provenance(const BufferWriteProvenance *p) { idle().set_write_provenance(p); }
+    void set_mobile_identity(const MobileIdentity *keys) { idle().set_mobile_identity(keys); }
+    void set_mobile_key_trace(std::FILE *f) { idle().set_mobile_key_trace(f); }
+    void set_camera_lineage(CameraLineage *lineage, const BufferWriteProvenance *p) {
+        idle().set_camera_lineage(lineage, p);
+    }
+    OverlayRoleProbe &overlay_role_probe() { return idle().overlay_role_probe(); }
+    void enable_instance_reference(bool facing = false) { idle().enable_instance_reference(facing); }
+    void enable_pose_presentation() { idle().enable_pose_presentation(); }
+    void stamp_pose_scene(SnapshotStamp stamp) { idle().stamp_pose_scene(stamp); }
+    void discard_pose_history() { idle().discard_pose_history(); }
+    void track_shaft_route(bool enable) { idle().track_shaft_route(enable); }
+    double shaft_route(bool presented) { return idle().shaft_route(presented); }
+    std::array<float,3> light() { return idle().light(); }
+    const std::vector<GeoPoly> &shadow_casters(bool presented) { return idle().shadow_casters(presented); }
+    const std::vector<GeoPoly> *present_pose_scene(uint64_t now, uint64_t delay) {
+        return idle().present_pose_scene(now, delay);
+    }
+
     // ---- The reference interface, as M2Board uses it ----
     void parse(uint32_t read_start);
     void zclip_w(uint32_t data) { zclip_ = data; } // used by the next parse, as on the reference
@@ -99,6 +136,8 @@ public:
     int windows() const;                           // window count of the shown list
     class PolyList {
     public:
+        auto begin() const { return static_cast<const std::vector<GeoPoly> &>(*this).begin(); }
+        auto end() const { return geo_->front_.cend(); }
         size_t size() const;                           // newest parse's count (joins)
         operator const std::vector<GeoPoly> &() const; // the shown list
     private:
@@ -122,6 +161,8 @@ public:
     void wait();
 
 private:
+    GeoCore &idle() { wait(); return core_; }
+    uint64_t next_tick_ = 0;
     void rethrow_pending();
     void publish();
     bool start_thread(int core);

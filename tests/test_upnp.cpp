@@ -235,7 +235,7 @@ int main() {
     // ---- a guest: the local address does not answer, the public one does ----
     {
         auto host = HubLink::host(0, "t");
-        const std::string code = HubLink::encode_code(upnp::parse_ipv4("192.0.2.1"), host->port(), 0x7f000001);
+        const std::string code = HubLink::encode_code(upnp::parse_ipv4("127.0.0.2"), host->port(), 0x7f000001);
         auto guest = HubLink::join(code, "t");
         for (int i = 0; i < 6000 && guest->state() != HubLink::State::Lobby; ++i) {
             host->poll();

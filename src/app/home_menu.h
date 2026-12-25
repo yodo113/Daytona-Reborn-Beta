@@ -16,7 +16,7 @@ struct Config;
 
 class HomeMenu {
 public:
-    enum Action { Stay, Play, Resume, Settings, Wheels, Quit, Cancel, DualScreen, Day, Night, MusicChanged };
+    enum Action { Stay, Play, Resume, Settings, Wheels, Quit, Cancel, DualScreen, Multiplayer, Day, Night, MusicChanged };
     void init();
     void select(rt::StartRaceRequest request, unsigned layout = 0) {
         selected_ = courses::extra(layout) ? layout : unsigned(request.course);

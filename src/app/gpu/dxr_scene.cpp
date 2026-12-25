@@ -565,7 +565,7 @@ bool DxrScene::build(const std::vector<float> &xyz, const Shade *shade) {
         // illuminated_air), on every course: the old shafts (mode 0) weigh it
         // by 4f(1-f), which lifts the thin sunlit sheets between two shadows,
         // and they shone as beams through every gap of a wall, a fence, the
-        // rocks and buildings of Expert and Canyon (Mel, 1/12). 0.14 kept it
+        // rocks and buildings of Expert and Canyon (1/12). 0.14 kept it
         // to Beginner. M2_DXR_AIR_ALL=0: Beginner only, as 0.14.
         static const bool air_all = [] { const char *v = std::getenv("M2_DXR_AIR_ALL"); return !(v && v[0] == '0'); }();
         if ((air_all || rua::beginner) && params.physical_air==0) params.physical_air=3;

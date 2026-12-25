@@ -21,7 +21,9 @@ internal static class DualScreen
         var lines = File.ReadAllLines(settings).ToList();
         var overrides = new Dictionary<string,string> {
             {"fullscreen","0"}, {"aspect",""}, {"interpolate","1"}, {"renderer","hardware"}, {"draw_mode","0"},
-            {"supersampling","native-direct"}, {"link","1"}, {"link_framesync","0"},
+            // Use the master frame for both layouts. Independent clocks can
+            // disagree with the finish order even when both seats see it.
+            {"supersampling","native-direct"}, {"link","1"}, {"link_framesync","1"},
             {"sun_shadows","0"}, {"night_mode","0"}
         };
         if (seat > 1) { overrides["mute"]="1"; overrides["ffb_strength"]="0"; }

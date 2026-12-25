@@ -146,40 +146,145 @@ void build_track(Mesh &m) {
              1.8f + float(i % 4)*0.46f, greens[i % 4]);
 }
 
-void build_car(Mesh &m) {
-    block(m, {-1.10f,0.015f,-1.91f}, {1.10f,0.027f,1.93f}, pigment(0x454853));
-    block(m, {-0.90f,0.23f,-1.80f}, {0.90f,0.64f,1.72f}, pigment(0xf9f9f4, 0.38f));
-    block(m, {-0.89f,0.55f,-1.67f}, {0.89f,0.83f,1.33f}, pigment(0xffffff, 1));
-    block(m, {-0.91f,0.25f,1.32f}, {0.91f,0.57f,1.82f}, pigment(0xffffff, 1));
-    const Vec a{-0.77f,0.83f,-0.92f}, b{-0.77f,0.83f,0.88f}, c{0.77f,0.83f,0.88f}, d{0.77f,0.83f,-0.92f};
-    const Vec A{-0.61f,1.27f,-0.52f}, B{-0.61f,1.27f,0.33f}, C{0.61f,1.27f,0.33f}, D{0.61f,1.27f,-0.52f};
-    face(m, A,B,C,D,pigment(0xffffff, 1));
-    face(m, b,c,C,B,pigment(0x2f516b));
-    face(m, d,a,A,D,pigment(0x294b6a));
-    face(m, a,b,B,A,pigment(0x21364c));
-    face(m, c,d,D,C,pigment(0x21364c));
-    block(m, {-0.91f,0.96f,-1.75f}, {0.91f,1.05f,-1.49f}, pigment(0x1c2a3b));
-    block(m, {-0.15f,0.834f,0.89f}, {0.16f,0.847f,1.32f}, pigment(0xfff2c8));
-    for (float x : {-0.85f, 0.85f}) {
-        block(m, {x-0.15f,0.41f,1.817f}, {x+0.03f,0.51f,1.84f}, pigment(0xffffdb));
-        for (float z : {-1.12f, 1.13f}) {
-            for (int i = 0; i < 12; ++i) {
-                const float a0 = i * tau / 12, a1 = (i + 1) * tau / 12;
-                const Vec outer{x + std::copysign(0.17f,x),0.34f,z};
-                const Vec p = outer + Vec{0, 0.32f * std::cos(a0), 0.32f * std::sin(a0)};
-                const Vec q = outer + Vec{0, 0.32f * std::cos(a1), 0.32f * std::sin(a1)};
-                const Vec width{-std::copysign(0.34f,x),0,0};
-                const Vec n{0,std::cos((a0+a1)/2),std::sin((a0+a1)/2)};
-                tri(m,p,q,q+width,pigment(0x242733),n);
-                tri(m,p,q+width,p+width,pigment(0x242733),n);
-                tri(m,p,q,outer,pigment(0x3e4251),{std::copysign(1.f,x),0,0});
-                tri(m,(p-outer)*0.56f+outer+Vec{std::copysign(0.003f,x),0,0},
-                    (q-outer)*0.56f+outer+Vec{std::copysign(0.003f,x),0,0},
-                    outer+Vec{std::copysign(0.003f,x),0,0},pigment(0xaeb7c2),{std::copysign(1.f,x),0,0});
-            }
+// A stock car of the early nineties: long flat hood, sloping nose, set-back
+// cabin, short deck and lip spoiler. Every shape and number is drawn here;
+// nothing comes from the arcade's own data.
+constexpr float car_scale = 1.3f; // a little large for the track: the cars are seen from far
+struct Livery {
+    unsigned number;
+    unsigned lower, upper, deck, trim, digits; // sill, flanks, hood and roof, stripe, numbers
+};
+
+// A number of thick strokes on the plane (o, right, down): one digit is 0.6 wide, 1 high.
+void digits(Mesh &m, unsigned number, Vec o, Vec right, Vec down, Vec4 color) {
+    // strokes: top, top left, top right, middle, bottom left, bottom right, bottom
+    constexpr unsigned strokes[] = {0x77,0x24,0x5d,0x6d,0x2e,0x6b,0x7b,0x25,0x7f,0x6f};
+    constexpr float t = 0.19f, w = 0.6f;
+    constexpr float box[7][4] = {{0,0,w,t},{0,0,t,0.5f},{w-t,0,w,0.5f},{0,0.5f-t/2,w,0.5f+t/2},
+                                 {0,0.5f,t,1},{w-t,0.5f,w,1},{0,1-t,w,1}};
+    const bool two = number > 9;
+    for (int k = 0; k < (two ? 2 : 1); ++k) {
+        const unsigned mask = strokes[two && k == 0 ? number / 10 : number % 10];
+        const float shift = two ? (k == 0 ? -0.68f : 0.08f) : -0.3f;
+        for (int i = 0; i < 7; ++i) {
+            if (!(mask >> i & 1)) continue;
+            const auto at = [&](float x, float y) { return o + right * (x + shift) + down * (y - 0.5f); };
+            face(m, at(box[i][0],box[i][3]), at(box[i][2],box[i][3]), at(box[i][2],box[i][1]), at(box[i][0],box[i][1]), color);
         }
     }
 }
+
+void build_car(Mesh &m, const Livery &paint) {
+    const size_t first = m.size();
+    const Vec4 lower = pigment(paint.lower), upper = pigment(paint.upper), deck = pigment(paint.deck);
+    const Vec4 trim = pigment(paint.trim), ink = pigment(paint.digits);
+    const Vec4 glass = pigment(0x1d2c3d), dark = pigment(0x1b1e26);
+    block(m, {-1.13f,0.015f,-2.28f}, {1.13f,0.027f,2.30f}, pigment(0x454853)); // its shadow
+
+    // The body, lofted along its length: sill, flank and deck edges.
+    struct Section { float z, sill, sill_y, flank, flank_y, edge, edge_y; };
+    constexpr Section body[] = {
+        {-2.22f, 0.84f,0.36f, 0.88f,0.66f, 0.80f,0.90f},
+        {-1.80f, 0.95f,0.22f, 0.98f,0.68f, 0.84f,0.95f},
+        {-0.95f, 0.97f,0.20f, 1.00f,0.66f, 0.86f,0.94f},
+        { 0.65f, 0.97f,0.20f, 1.00f,0.63f, 0.86f,0.86f},
+        { 1.55f, 0.95f,0.20f, 0.97f,0.62f, 0.82f,0.73f},
+        { 2.05f, 0.88f,0.20f, 0.90f,0.45f, 0.72f,0.55f},
+        { 2.24f, 0.78f,0.24f, 0.80f,0.36f, 0.64f,0.44f},
+    };
+    for (size_t i = 0; i + 1 < std::size(body); ++i) {
+        const auto &a = body[i], &b = body[i + 1];
+        for (float s : {-1.f, 1.f}) {
+            const Vec p{s*a.sill,a.sill_y,a.z}, q{s*b.sill,b.sill_y,b.z}, r{s*b.flank,b.flank_y,b.z}, t{s*a.flank,a.flank_y,a.z};
+            const Vec u{s*b.edge,b.edge_y,b.z}, v{s*a.edge,a.edge_y,a.z};
+            if (s < 0) face(m,p,q,r,t,lower), face(m,t,r,u,v,upper);
+            else face(m,q,p,t,r,lower), face(m,r,t,v,u,upper);
+        }
+        face(m, {-a.edge,a.edge_y,a.z}, {-b.edge,b.edge_y,b.z}, {b.edge,b.edge_y,b.z}, {a.edge,a.edge_y,a.z}, deck);
+    }
+    const auto &tail = body[0], &nose = body[std::size(body) - 1];
+    face(m, {tail.sill,tail.sill_y,tail.z}, {-tail.sill,tail.sill_y,tail.z}, {-tail.flank,tail.flank_y,tail.z}, {tail.flank,tail.flank_y,tail.z}, lower);
+    face(m, {tail.flank,tail.flank_y,tail.z}, {-tail.flank,tail.flank_y,tail.z}, {-tail.edge,tail.edge_y,tail.z}, {tail.edge,tail.edge_y,tail.z}, upper);
+    face(m, {-nose.sill,nose.sill_y,nose.z}, {nose.sill,nose.sill_y,nose.z}, {nose.flank,nose.flank_y,nose.z}, {-nose.flank,nose.flank_y,nose.z}, dark);
+    face(m, {-nose.flank,nose.flank_y,nose.z}, {nose.flank,nose.flank_y,nose.z}, {nose.edge,nose.edge_y,nose.z}, {-nose.edge,nose.edge_y,nose.z}, lower);
+
+    // The cabin: glass all round, body-coloured pillars and roof.
+    const Vec a{-0.80f,0.93f,-1.42f}, b{-0.80f,0.85f,0.78f}, c{0.80f,0.85f,0.78f}, d{0.80f,0.93f,-1.42f};
+    const Vec A{-0.60f,1.36f,-0.80f}, B{-0.60f,1.36f,0.06f}, C{0.60f,1.36f,0.06f}, D{0.60f,1.36f,-0.80f};
+    face(m, A,B,C,D, deck);
+    face(m, b,c,C,B, glass);
+    face(m, d,a,A,D, glass);
+    face(m, a,b,B,A, upper);
+    face(m, c,d,D,C, upper);
+    for (float s : {-1.f, 1.f}) { // side windows, inside their pillars
+        const auto side = [&](float z, float y) { // on the leaning side, just proud of it
+            return Vec{s * (0.80f - 0.20f * (y - 0.89f) / 0.47f + 0.012f), y, z};
+        };
+        const Vec p = side(-1.02f,0.99f), q = side(0.46f,0.96f), r = side(0.02f,1.29f), t = side(-0.74f,1.29f);
+        if (s < 0) face(m,p,q,r,t,glass);
+        else face(m,q,p,t,r,glass);
+    }
+    // Pillars at the corners of the windscreen and rear window.
+    const auto pillar = [&](Vec from, Vec to, float in) {
+        const Vec lift{0,0.012f,from.z > 0 ? 0.012f : -0.012f}, step{in,0,0};
+        if ((from.z > 0) == (in > 0)) face(m,from+lift,from+step+lift,to+step+lift,to+lift,upper);
+        else face(m,from+step+lift,from+lift,to+lift,to+step+lift,upper);
+    };
+    pillar(b,B,0.09f), pillar(c,C,-0.09f), pillar(a,A,0.12f), pillar(d,D,-0.12f);
+
+    // Hood stripe, lip spoiler, lamps.
+    const auto hood = [](float z) { return z < 1.55f ? 0.86f - (z-0.65f)*0.1444f : 0.73f - (z-1.55f)*0.36f; };
+    for (float x : {-0.52f, 0.34f})
+        for (int i = 0; i < 2; ++i) {
+            const float z0 = i ? 1.55f : 0.82f, z1 = i ? 2.04f : 1.55f;
+            face(m, {x,hood(z0)+0.012f,z0}, {x,hood(z1)+0.012f,z1}, {x+0.18f,hood(z1)+0.012f,z1}, {x+0.18f,hood(z0)+0.012f,z0}, trim);
+        }
+    face(m, {-0.84f,0.94f,-2.06f}, {0.84f,0.94f,-2.06f}, {0.84f,1.14f,-2.24f}, {-0.84f,1.14f,-2.24f}, trim);
+    face(m, {0.84f,0.94f,-2.07f}, {-0.84f,0.94f,-2.07f}, {-0.84f,1.14f,-2.25f}, {0.84f,1.14f,-2.25f}, trim);
+    for (float x : {-0.76f, 0.44f}) {
+        block(m, {x,0.70f,-2.26f}, {x+0.32f,0.82f,-2.14f}, pigment(0xd8302c));
+        block(m, {x+0.02f,0.37f,2.20f}, {x+0.30f,0.43f,2.255f}, pigment(0xffffdb));
+    }
+    // Numbers on the roof and both doors.
+    digits(m, paint.number, {0,1.375f,-0.37f}, {-0.62f,0,0}, {0,0,-0.74f}, ink);
+    digits(m, paint.number, {-1.012f,0.50f,-0.10f}, {0,0,0.50f}, {0,-0.50f,0}, ink);
+    digits(m, paint.number, {1.012f,0.50f,-0.10f}, {0,0,-0.50f}, {0,-0.50f,0}, ink);
+
+    // Wide slicks under dark arches.
+    for (float s : {-1.f, 1.f})
+        for (float z : {-1.38f, 1.32f}) {
+            const auto disc = [&](float x, float y, float radius, unsigned color, float from, float to) {
+                for (int i = 0; i < 14; ++i) {
+                    const float a0 = from + (to-from) * i / 14, a1 = from + (to-from) * (i+1) / 14;
+                    tri(m, {s*x,y,z}, {s*x,y+radius*std::cos(a0),z+radius*std::sin(a0)},
+                        {s*x,y+radius*std::cos(a1),z+radius*std::sin(a1)}, pigment(color), {s,0,0});
+                }
+            };
+            disc(1.004f, 0.32f, 0.37f, 0x14161c, -tau/4, tau/4);
+            disc(1.030f, 0.32f, 0.32f, 0x262932, 0, tau);
+            disc(1.040f, 0.32f, 0.19f, 0xd9b53c, 0, tau);
+            disc(1.046f, 0.32f, 0.08f, 0x2b2e36, 0, tau);
+            for (int i = 0; i < 14; ++i) { // the tread
+                const float a0 = i * tau / 14, a1 = (i+1) * tau / 14;
+                const Vec p{s*1.03f,0.32f+0.32f*std::cos(a0),z+0.32f*std::sin(a0)}, q{s*1.03f,0.32f+0.32f*std::cos(a1),z+0.32f*std::sin(a1)};
+                const Vec in{-s*0.34f,0,0}, n{0,std::cos((a0+a1)/2),std::sin((a0+a1)/2)};
+                tri(m,p,q,q+in,pigment(0x1d2027),n);
+                tri(m,p,q+in,p+in,pigment(0x1d2027),n);
+            }
+        }
+    for (size_t i = first; i < m.size(); ++i) m[i].pos = m[i].pos * car_scale;
+}
+
+constexpr Livery liveries[] = {
+    {41, 0xd8322c, 0xd8322c, 0x2456c4, 0xf5cf2a, 0xf5cf2a}, // red and blue, yellow number
+    {77, 0x1f8f5f, 0xf4f1e6, 0x1f8f5f, 0xf4f1e6, 0xf4f1e6},
+    {12, 0xf2b01e, 0xf2b01e, 0x23262f, 0xf2b01e, 0xf6f6f0},
+    {28, 0xf4f1e6, 0xe2572f, 0xf4f1e6, 0xe2572f, 0x23262f},
+    {33, 0x5a3fae, 0xf28bb0, 0x5a3fae, 0xf28bb0, 0xf6f6f0},
+    {90, 0x23262f, 0xd8322c, 0xd8322c, 0xf6f6f0, 0xf6f6f0},
+    {54, 0x2a9fd6, 0xf6f6f0, 0x2a9fd6, 0xf2b01e, 0xf6f6f0},
+    {16, 0x2456c4, 0xf5cf2a, 0xf5cf2a, 0x2456c4, 0x2456c4},
+};
 
 template<size_t S, size_t D>
 SDL_GPUShader *shader(SDL_GPUDevice *dev, SDL_GPUShaderStage stage, Uint32 uniforms, Uint32 samplers,
@@ -252,8 +357,12 @@ bool HomeScene::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat swap_format) {
     Mesh mesh;
     build_track(mesh);
     track_vertices_ = Uint32(mesh.size());
-    build_car(mesh);
-    car_vertices_ = Uint32(mesh.size()) - track_vertices_;
+    static_assert(std::size(liveries) == cars);
+    for (unsigned i = 0; i < cars; ++i) { // the numbers' strokes differ, so do the sizes
+        car_first_[i] = Uint32(mesh.size());
+        build_car(mesh, liveries[i]);
+    }
+    car_first_[cars] = Uint32(mesh.size());
     const Uint32 bytes = Uint32(mesh.size() * sizeof(Vertex));
     SDL_GPUBufferCreateInfo vertex_info{SDL_GPU_BUFFERUSAGE_VERTEX, bytes, 0};
     vertices_ = SDL_CreateGPUBuffer(dev, &vertex_info);
@@ -324,16 +433,14 @@ bool HomeScene::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *swap, Uint32 w
     const Vec4 track_pose[] = {{0,0,0,1},{0,0,0,0}};
     SDL_PushGPUVertexUniformData(cmd, 1, track_pose, sizeof track_pose);
     SDL_DrawGPUPrimitives(pass, track_vertices_, 1, 0, 0);
-    constexpr unsigned colors[] = {0xef453b,0x2d7bdb,0xf1b331,0xf5eadd,0x25aa85,0xec7042,0x6d71d6,0xf4d24d};
-    for (unsigned i = 0; i < std::size(colors); ++i) {
+    for (unsigned i = 0; i < cars; ++i) {
         const float lap = i % 2 ? 16.f : 15.f;
         const float phase = 0.96f + float(i) * 0.77f + float(std::fmod(seconds, lap)) * tau / lap;
         const Vec direction = tangent(phase);
-        auto paint = pigment(colors[i]);
-        paint.w = direction.x;
+        const Vec4 paint{0, 0, 0, direction.x}; // the paint is in the mesh
         const Vec4 pose[] = {pack(lane(phase, i % 2 ? -2.8f : 2.8f, 0.02f),direction.z),paint};
         SDL_PushGPUVertexUniformData(cmd, 1, pose, sizeof pose);
-        SDL_DrawGPUPrimitives(pass, car_vertices_, 1, track_vertices_, 0);
+        SDL_DrawGPUPrimitives(pass, car_first_[i + 1] - car_first_[i], 1, car_first_[i], 0);
     }
     SDL_EndGPURenderPass(pass);
     ct.texture = swap;

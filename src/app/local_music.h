@@ -76,6 +76,15 @@ public:
     bool available() const { return stream_ && !failed_.load(std::memory_order_relaxed); }
     bool playing() const { return available() && playing_; }
 
+    // Only the selected CD/DC edition was decoded. A fixed Atelier song
+    // says nothing about the files in the circuit folder.
+    int circuit_track_count() const {
+        if (original_ || version_ == MusicVersion::Arcade) return -1;
+        if (!available()) return 0;
+        return int(std::count_if(tracks_.begin(), tracks_.end(),
+                                 [](const auto &clip) { return clip.frames != 0; }));
+    }
+
     void consume(std::span<const uint8_t> bytes) {
         if (!available()) return;
         for (uint8_t byte : bytes)

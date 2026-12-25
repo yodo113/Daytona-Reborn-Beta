@@ -1643,3 +1643,54 @@ msgstr "Pausa"
 
 msgid "VOL"
 msgstr "VOL"
+
+msgid "Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."
+msgstr "Escolha 2 ou 3 jogadores na tela inicial e selecione Jogar. Corrida diurna em Beginner. Em dupla, use dois controles sem volante conectado. Caso contrário, J1 usa o teclado ou o volante e os demais usam um controle cada."
+
+msgid "Annonces de course"
+msgstr "Avisos de corrida"
+
+msgid "Départ, points de contrôle et dernier tour. Les autres voix restent audibles."
+msgstr "Largada, pontos de controle e última volta. As outras vozes continuam ativas."
+
+msgid "Mode de jeu (cliquer à nouveau : durée)"
+msgstr "Modo de jogo (clique de novo para mudar as voltas)"
+
+msgid "Normale"
+msgstr "Normal"
+
+msgid "%s · %d tours"
+msgstr "%s · %d voltas"
+
+msgid "Endurance"
+msgstr "Resistência"
+
+msgid "Durée de course"
+msgstr "Duração da corrida"
+
+msgid "Normale (8, 4 et 2 tours)"
+msgstr "Normal (8, 4 e 2 voltas)"
+
+msgid "Grand Prix (20, 10 et 5 tours)"
+msgstr "Grande Prêmio (20, 10 e 5 voltas)"
+
+msgid "Endurance (80, 40 et 20 tours)"
+msgstr "Resistência (80, 40 e 20 voltas)"
+
+msgid "Inviter sur WhatsApp"
+msgstr "Convidar no WhatsApp"
+
+msgid "Créer une course et inviter sur WhatsApp"
+msgstr "Criar uma corrida e convidar no WhatsApp"
+
+msgid "Viens courir avec moi sur Daytona Reborn !"
+msgstr "Vem correr comigo no Daytona Reborn!"
+
+msgid "Il te faut le jeu installé, dans la même version que moi : %s"
+msgstr "Precisas de ter o jogo instalado, na mesma versão que eu: %s"
+
+msgid "WhatsApp ne s’est pas ouvert. Copiez le lien."
+msgstr "O WhatsApp não abriu. Copie o link."
+
+msgid "Mises à jour"
+msgstr "Atualizações"

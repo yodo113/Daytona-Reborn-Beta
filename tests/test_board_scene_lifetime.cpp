@@ -1,3 +1,5 @@
+#include "runtime/cpu.h"
+#include "runtime/lockstep.h"
 #include "runtime/m2_board.h"
 #include "runtime/msc2_frame_context.h"
 #include "runtime/msc2_layer_memory.h"
@@ -266,6 +268,49 @@ int main(int argc, char** argv) {
         auto b = std::make_unique<rt::M2Board>(make_images());
         CHECK(a != nullptr);
         CHECK(b != nullptr);
+        { // a network race's traffic routine reads one cabinet, nothing else does
+            rt::Cpu cpu(a.get());
+            rt::Lockstep ls(cpu);
+            a->attach(cpu, ls);
+            a->write_byte(rt::M2Board::kTrafficCount, 2);
+            cpu.m_IP = rt::M2Board::kTrafficAt;
+            CHECK(a->read_byte(rt::M2Board::kTrafficCount) == 2);
+            a->solo_traffic = true;
+            CHECK(a->read_byte(rt::M2Board::kTrafficCount) == 1);
+            cpu.m_IP = rt::M2Board::kDrivingAt; // the computer cars' way of driving: alone too
+            CHECK(a->read_byte(rt::M2Board::kTrafficCount) == 1);
+            cpu.m_IP = rt::M2Board::kPaceAt; // and their catch-up
+            CHECK(a->read_byte(rt::M2Board::kTrafficCount) == 1);
+            cpu.m_IP = 0x000129ecu + 0x1000;
+            CHECK(a->read_byte(rt::M2Board::kTrafficCount) == 2);
+            a->solo_traffic = false;
+            // livery choice: a computer car (number 9) reads one cabinet, a
+            // linked player's car (number 1, seat bit set) the real count
+            const uint32_t car = 0x00505180u + 0x300u * 3;
+            a->write_dword(rt::M2Board::kSeatsPlaying, 0x3);
+            a->solo_liveries = true;
+            cpu.m_IP = rt::M2Board::kLiveryAt;
+            cpu.m_r[16 + 13] = car;
+            a->write_byte(car + 4, 9);
+            CHECK(a->read_byte(rt::M2Board::kTrafficCount) == 1);
+            a->write_byte(car + 4, 1);
+            CHECK(a->read_byte(rt::M2Board::kTrafficCount) == 2);
+            // a seat the mask marks but no cabinet holds (car 4 of 2 cabinets):
+            // a computer car, its solo livery
+            a->write_dword(rt::M2Board::kSeatsPlaying, 0xff);
+            a->write_byte(car + 4, 4);
+            CHECK(a->read_byte(rt::M2Board::kTrafficCount) == 1);
+            a->write_byte(car + 4, 1);
+            CHECK(a->read_byte(rt::M2Board::kTrafficCount) == 2);
+            CHECK(cpu.m_IP == rt::M2Board::kLiveryAt);
+            a->solo_liveries = false;
+            a->write_byte(car + 4, 9);
+            CHECK(a->read_byte(rt::M2Board::kTrafficCount) == 2);
+            a->write_dword(rt::M2Board::kSeatsPlaying, 0);
+            a->write_byte(car + 4, 0);
+            a->write_byte(rt::M2Board::kTrafficCount, 0);
+            std::cout << "PASS: the traffic routine alone reads a single cabinet" << std::endl;
+        }
         CHECK(!a->last_drawn_tick() && !b->last_drawn_tick());
         CHECK(!a->copy_drawn_scene() && !b->copy_drawn_scene());
         seed_material(*a, 0x1250);

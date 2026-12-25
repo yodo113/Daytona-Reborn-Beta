@@ -76,3 +76,6 @@ __pycache__/
 
 # User-supplied race music
 musiques-locales/
+
+# Progress of a running setup
+setup-progress.txt

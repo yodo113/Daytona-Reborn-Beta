@@ -39,7 +39,138 @@ struct Memory : rt::Bus {
 };
 }
 
+static void check_imported_announcements() {
+    Memory bus;
+    rt::Cpu cpu(&bus);
+    auto &r = cpu.m_r;
+    auto cue = [&](unsigned mask, unsigned laps, unsigned passed, unsigned original) {
+        bus.write_dword(0x5014b4, mask);
+        bus.write_dword(0x5010e0, passed);
+        const int writes = bus.writes;
+        r[3] = original;
+        r[6] = laps;
+        rt::hook_imported_announcement(cpu);
+        check(bus.writes == writes && r[6] == laps, "announcement leaves race state alone");
+        return r[3];
+    };
+    r[4] = 0;
+    r[5] = 2;
+    check(cue(7, 4, 2, 15) == 15, "arcade unchanged");
+    bus.state.imported_course = true;
+    check(cue(1, 4, 2, 0) == 0, "one gate needs no correction");
+    r[5] = 10;
+    check(cue(7, 4, 2, 8) == 8, "pack already counts sectors");
+    r[5] = 2;
+    r[4] = 1;
+    check(cue(7, 4, 2, 15) == 15, "other slots unchanged");
+    r[4] = 0;
+    r[5] = 58;
+    check(cue(7, 60, 0, 7) == 63, "long race starts at the last valid countdown entry");
+    check(cue(7, 60, 128, 63) == 50, "use the full counter after the signed byte wraps");
+    check(cue(7, 60, 175, 63) == 3 && cue(7, 60, 176, 63) == 0 &&
+              cue(7, 60, 177, 63) == 2 && cue(7, 60, 178, 63) == 1,
+          "Mermaid Lake announces the line then both sectors of the last lap");
+    check(cue(7, 60, 179, 42) == 42, "finish is not a countdown announcement");
+    for (unsigned gates : {2u, 3u}) {
+        for (unsigned laps : {4u, 6u, 10u, 15u, 40u, 60u}) {
+            r[5] = laps - 2;
+            unsigned calls = 0;
+            for (unsigned n = 1; n < gates * laps; ++n) {
+                const unsigned index = cue((1u << gates) - 1, laps, n - 1, 0xffffffffu);
+                check(index < 64, "announcement stays in the 64-entry table");
+                check((index == 0) == (n == (laps - 1) * gates), "last lap starts at the line");
+                calls += index == 0;
+            }
+            check(calls == 1, "exactly one last lap call, including races over 127 crossings");
+        }
+    }
+}
+
+static void check_stale_announcement() {
+    Memory bus;
+    rt::Cpu cpu(&bus);
+    auto run = [&](bool imported, unsigned gate, unsigned pending, unsigned delay, unsigned expected) {
+        bus.state.imported_course = imported;
+        bus.write_dword(0x5014b4, 3);
+        bus.write_dword(0x5010e0, gate);
+        bus.write_word(0x501a1a, uint16_t(pending));
+        bus.write_word(0x501a12, uint16_t(delay));
+        cpu.m_r[4] = 0;
+        cpu.m_r[5] = 4;
+        cpu.m_r[6] = 6;
+        const int before = bus.writes;
+        rt::hook_imported_announcement(cpu);
+        check(bus.read_word(0x501a1a) == expected && bus.read_word(0x501a12) == delay &&
+                  bus.writes == before + (pending == expected ? 0 : 2),
+              "only clear the idle empty cue at the imported last-lap line");
+    };
+    run(true, 9, 17, 0, 0);
+    run(true, 9, 17, 10, 17);
+    run(true, 9, 16, 0, 16);
+    run(true, 8, 17, 0, 17);
+    run(false, 9, 17, 0, 17);
+}
+
+static void check_close_car() {
+    Memory bus;
+    rt::Cpu cpu(&bus);
+    auto &r = cpu.m_r;
+    bus.state.width = 896;
+    auto compare = [&](int z, int threshold, bool extra) {
+        rt::hook_car_list_begin(cpu);
+        r[3] = 0;
+        r[10] = uint32_t(z);
+        rt::hook_car_near_plane(cpu);
+        check(int32_t(r[3]) == threshold && int32_t(r[10]) == z, "near limit, measured z preserved");
+        r[9] = 4;
+        rt::hook_car_list_lod(cpu);
+        r[8] = 6;
+        rt::hook_car_count_store(cpu);
+        check(r[8] == (extra ? 5u : 6u), "camera-only additions hidden from AI");
+    };
+    compare(-1, 0, false);
+    auto edge = [&](int lens, int expected) {
+        bus.state.canyon_lens = lens;
+        rt::hook_car_list_begin(cpu);
+        r[16] = 95; // |x|=100
+        r[10] = 45;
+        rt::hook_car_view_cone(cpu);
+        check(int32_t(r[16]) == expected, "Canyon horizontal field with body allowance");
+        r[9] = r[16] < r[10] ? 1 : 0;
+        rt::hook_car_list_lod(cpu);
+        r[8] = 6 + r[9];
+        rt::hook_car_count_store(cpu);
+        check(r[8] == 6, "lateral extra excluded from AI");
+    };
+    edge(0, 50);
+    edge(75, 50);
+    edge(95, 39);
+    edge(105, 44);
+    edge(100, 41);
+    compare(-1, -2, true);
+    compare(-2, -2, true);
+    compare(-3, 0, false);
+    compare(0, 0, false);
+    bus.state.width = 496;
+    compare(-1, 0, false);
+    bus.state.width = 896;
+    bus.state.imported_course = true;
+    compare(-1, 0, false);
+    check(bus.writes == 0, "no game RAM writes from near limit");
+}
+
 int main() {
+    check_close_car();
+    {
+        struct Local : Memory { bool local_multiplayer() const override { return true; } };
+        Memory reference;
+        Local local;
+        check(!rt::hook_local_finish_clock(rt::Cpu(&reference)), "standard clock on trace bus");
+        check(rt::hook_local_finish_clock(rt::Cpu(&local)), "skip redundant local finish update");
+        check(!reference.writes && !local.writes, "clock hook does not edit timers");
+    }
+    check_imported_announcements();
+    check_stale_announcement();
     check(rt::automatic_scenery_budget(496, 0) == 5000, "native default");
     check(rt::automatic_scenery_budget(614, 0) == 6190, "16:10 ceiling");
     check(rt::automatic_scenery_budget(682, 0) == 6875, "16:9 allowance");
@@ -195,30 +326,37 @@ int main() {
     rt::hook_draw_list(player);
     check(imported.list().front() == 0x77 && imported.read_dword(0x5010f4) == 8000, "custom budget prioritizes nearby terrain");
 
-    imported.write_byte(0x5010a0, 22);
-    imported.write_dword(0x501270, 0x50d980);
-    imported.write_dword(0x50d980, 0x80000020);
-    imported.write_dword(0x50d98c, 0x65b4);
-    imported.write_dword(0x5014a4, 1);
-    imported.write_dword(0x5014a0, 411);
-    imported.write_dword(0x50149c, 0x02806b78);
-    rt::course_camera_tick(imported);
-    check(imported.read_dword(0x50d98c) == 0x65b4, "unrelated camera script untouched");
-    for (auto hold : {0x02806c78, 0x02806f90, 0x0280711c}) {
-        imported.write_dword(0x50149c, hold);
-        imported.write_dword(0x50d98c, 0x65b4);
-        imported.write_dword(0x5014a0, 410);
+    // Course camera: one-shot handoff, arcade state afterwards, no intro replay.
+    auto camera = [&](unsigned phase, uint32_t flags, uint32_t handler, uint32_t frame, uint32_t tick) {
+        imported.write_byte(0x5010a0, phase);
+        imported.write_dword(0x501270, 0x50d980);
+        imported.write_dword(0x50d980, flags);
+        imported.write_dword(0x50d98c, handler);
+        imported.write_dword(0x50149c, frame);
+        imported.write_dword(0x5014a0, tick);
         rt::course_camera_tick(imported);
-        check(imported.read_dword(0x50d98c) == 0x65b4, "let first intro finish");
-        imported.write_dword(0x5014a0, 411);
-        rt::course_camera_tick(imported);
-        check(imported.read_dword(0x50d98c) == 0x6ac4, "transfer to native player camera");
+        return imported.read_dword(0x50d98c);
+    };
+    check(camera(22, 0x80000020, 0x65b4, 0x02806b78, 411) == 0x65b4, "fly-by keyframes play untouched");
+    check(camera(22, 0x80000020, 0x65b4, 0x02807340, 900) == 0x65b4, "crash camera untouched");
+    for (auto hold : {0x02806c78, 0x02806e04, 0x02806f90, 0x0280711c}) {
+        check(camera(22, 0x80000020, 0x65b4, hold, 410) == 0x65b4, "let first intro finish");
+        check(camera(22, 0x80000020, 0x65b4, hold, 411) == 0x6ac4, "transfer to native player camera");
+        imported.write_dword(0x5014a4, 3);
+        check(camera(22, 0x80000020, 0x65b4, hold, 437) == 0x6ac4 && imported.read_dword(0x5014a4) == 3,
+              "a missed tick or a changed view still transfers");
     }
-    imported.write_byte(0x5010a0, 23);
-    imported.write_dword(0x50d980, 0x20);
-    imported.write_dword(0x5014a4, 0);
-    rt::course_camera_tick(imported);
-    check(imported.read_dword(0x5014a4) == 1 && imported.read_dword(0x50d98c) == 0x65b4 &&
-          imported.read_dword(0x50d980) == 0x80000020, "finish resumes local camera, preserving task flags");
+    imported.write_byte(0x501747, 0);
+    check(camera(22, 0x20, 0x6ac4, 0x02806c78, 412) == 0x65b4 && imported.read_dword(0x50d980) == 0x20,
+          "after the transfer the task idles on its interpreter like the arcade");
+    check(camera(22, 0x20, 0x65b4, 0x02806c78, 412) == 0x65b4 && imported.read_dword(0x50d980) == 0x20,
+          "idle task stays idle");
+    check(camera(23, 0x20, 0x65b4, 0x02806c78, 412) == 0x65b4 && imported.read_dword(0x50d980) == 0x20 &&
+              imported.read_byte(0x501747) == 0,
+          "finish never re-arms the intro");
+    check(camera(23, 0x80000020, 0x65b4, 0x02806bb8, 40) == 0x6ac4, "resumed fly-by at the finish is released");
+    check(camera(23, 0x80000020, 0x65b4, 0x02806b38, 0) == 0x6ac4, "restarted fly-by at the finish is released");
+    check(camera(23, 0x80000020, 0x65b4, 0x02806b7c, 0) == 0x65b4, "non-keyframe pointer untouched");
+    check(camera(23, 0x80000020, 0x65b4, 0x02808360, 0) == 0x65b4, "finish camera script untouched");
     return failures ? 1 : 0;
 }

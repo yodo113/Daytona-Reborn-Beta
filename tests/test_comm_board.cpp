@@ -62,6 +62,20 @@ int main() {
     rt::CommBoard a(ram_a.data()), b(ram_b.data());
     a.set_transport(&la);
     b.set_transport(&lb);
+    check(!a.local_multiplayer() && !b.local_multiplayer(), "network links keep the original timer");
+    {
+        struct Local : Loop {
+            using Loop::Loop;
+            bool local_multiplayer() const override { return true; }
+        };
+        Wire in, out;
+        Local local(in, out, 16);
+        a.set_transport(&local);
+        check(a.local_multiplayer() && !b.local_multiplayer(), "only the local cable opts in");
+        a.set_transport(nullptr);
+        check(!a.local_multiplayer(), "no local clock after disconnect");
+        a.set_transport(&la);
+    }
     check(a.link() == rt::CommBoard::Link::Off, "off until the game starts the board");
 
     a.fg_w(1); // master

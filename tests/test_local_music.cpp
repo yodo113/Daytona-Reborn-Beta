@@ -54,8 +54,14 @@ int main() {
     app::LocalMusic music;
     music.configure(MusicVersion::Arcade, root.string());
     check(!music.available(), "Arcade does not open a stream");
+    check(music.circuit_track_count() == -1, "Arcade has no decoded edition");
+    fs::create_directories(root / "saturn/06-the-king-of-speed.wav");
+    music.configure(MusicVersion::Dreamcast, root.string());
+    check(music.circuit_track_count() == 0, "no files in this edition");
     music.configure(MusicVersion::SaturnWindows, root.string());
     check(music.available() && !music.playing(), "valid Windows file survives corrupt Saturn preference");
+    check(music.circuit_track_count() == 1, "one decoded circuit, not a directory or a duplicate");
+    fs::remove(root / "saturn/06-the-king-of-speed.wav");
 
     const std::array<uint8_t, 2> partial{0xae, 0x10};
     music.consume(partial);
@@ -90,6 +96,7 @@ int main() {
     music.reset();
     check(!music.playing(), "reset stops the previous race clip");
     music.close();
+    check(music.circuit_track_count() == -1, "closed decoder forgets the previous count");
     SDL_Quit();
     fs::remove(good);
     fs::remove(bad);

@@ -7,12 +7,15 @@
 namespace rt {
 
 namespace {
-enum : uint8_t { State = 1, Ping = 2, Pong = 3, Go = 4 };
+enum : uint8_t { State = 1, Ping = 2, Pong = 3, Go = 4, Knock = 5, KnockAnswer = 6 };
 enum : uint8_t { Ready = 1, Racing = 2, Finished = 4 };
 constexpr int kCar = 0x40, kTable = 0x120, kCounter = 0x0a, kSum = 0x3c;
 // A block is shown one tick after it is written (a local cable's delay), so
 // that this cabinet sees its neighbour as two real cabinets side by side do.
 constexpr int kCable = 1;
+constexpr int64_t kQueued = -2; // a knock being checked
+constexpr double kKnockAgain = 250; // ms before a knock not answered is sent again
+constexpr float kLeap = 30; // between two states of a race, farther than any car goes
 constexpr double kFullAge = 15;  // ticks brought forward entirely (a quarter of a second)
 constexpr double kCoast = 12;    // beyond: the car coasts to a halt over about this many
 
@@ -30,8 +33,9 @@ void seal(uint8_t *header) { // the guest takes a block whose words add up to tw
 }
 } // namespace
 
-NetCabinet::NetCabinet(StateChannel &channel, int seat, int count, std::function<double()> clock_ms)
-    : channel_(channel), seat_(seat), count_(std::clamp(count, 1, kMaxSeats)), clock_(std::move(clock_ms)) {
+NetCabinet::NetCabinet(StateChannel &channel, int seat, int count, std::function<double()> clock_ms, uint32_t last_round)
+    : channel_(channel), seat_(seat), count_(std::clamp(count, 1, kMaxSeats)), clock_(std::move(clock_ms)),
+      round_(seat == 1 ? last_round + 1 : last_round) {
     own_rank.fill(-1);
     for (auto &c : cab_) c.heard = clock_();
 }
@@ -74,7 +78,9 @@ void NetCabinet::say() {
     std::vector<uint8_t> m;
     m.reserve(1024);
     m.push_back(State);
-    m.push_back(uint8_t((phase_ != Phase::Menus ? Ready : 0) | (phase_ == Phase::Race ? Racing : 0) | (finished_ ? Finished : 0)));
+    // high nibble: the race's number, so that a late word of another race is known
+    m.push_back(uint8_t((phase_ != Phase::Menus ? Ready : 0) | (phase_ == Phase::Race && racing_ ? Racing : 0) | (finished_ ? Finished : 0) |
+                        (round_ & 15) << 4));
     add<int64_t>(m, tick_);
     m.insert(m.end(), own_.begin(), own_.end());
     if (seat_ == 1 && phase_ == Phase::Race && opponents_out) opponents_out(m);
@@ -91,16 +97,42 @@ void NetCabinet::listen() {
     while (channel_.receive_state(from, m)) {
         if (from < 1 || from > count_ || from == seat_ || m.empty()) continue;
         Cabinet &c = cab_[size_t(from)];
+        if (c.gone) continue; // a cabinet that left is not heard again (late words)
         c.heard = now;
         const uint8_t *p = m.data();
         const int n = int(m.size());
         if (p[0] == State && n >= 10 + kBlock) {
             Sample s;
             s.tick = get<int64_t>(p + 2);
+            // in the race, only this race's words, each newer than the last taken
+            if (phase_ == Phase::Race) {
+                if ((p[1] >> 4) != int(round_ & 15)) continue;
+                c.received = std::max(c.received, s.tick);
+                if (c.applied >= 0 && s.tick <= c.applied) { // its car: no older than taken
+                    c.finished = c.finished || (p[1] & Finished); // but the end of its race still counts
+                    continue;
+                }
+                c.applied = s.tick;
+            }
             std::memcpy(s.block.data(), p + 10, size_t(kBlock));
             const bool racing = p[1] & Racing;
             c.ready = p[1] & Ready;
             c.finished = p[1] & Finished;
+            // a program that leaves the race puts its car on the results'
+            // pose: from then on its car keeps its last place of the race
+            if (phase_ == Phase::Race && racing) c.raced = true;
+            if (phase_ == Phase::Race && !racing && c.raced && !c.out && c.samples) {
+                c.out = true;
+                // the newest state of the race; one already on the results'
+                // pose (a leap from the one before) is passed over
+                const auto at = [&](int i, int o) { return get<float>(c.last[i].block.data() + kCar + o); };
+                int keep = 0;
+                while (keep + 1 < std::min(c.samples, 3) &&
+                       std::hypot(at(keep, 0x1c) - at(keep + 1, 0x1c), at(keep, 0x24) - at(keep + 1, 0x24)) > kLeap)
+                    ++keep;
+                c.kept = c.last[keep].block;
+            }
+            if (c.out) std::memcpy(s.block.data() + kCar, c.kept.data() + kCar, size_t(kTable - kCar));
             std::array<uint8_t, 64> head;
             std::memcpy(head.data(), s.block.data(), 64);
             c.headers.push_back(head);
@@ -130,8 +162,42 @@ void NetCabinet::listen() {
             if (phase_ != Phase::Race) offset_ = offset_goal_;
             clock_known_ = pings_.size() >= 4;
         } else if (p[0] == Go && n >= 9 && from == 1) {
+            // a start of an earlier race (late, or sent again after a
+            // reconnection) is not this one's
+            if (n >= 13) {
+                const uint32_t r = get<uint32_t>(p + 9);
+                if (r <= round_ || phase_ == Phase::Race) continue;
+                round_ = r;
+            }
             start_ = get<double>(p + 1);
             start_known_ = true;
+        } else if (p[0] == Knock && n >= 42 && seat_ == 1) {
+            Hit h;
+            const uint32_t r = get<uint32_t>(p + 1);
+            h.seq = get<uint32_t>(p + 5), h.car = p[9], h.tick = get<int64_t>(p + 10);
+            h.x = get<float>(p + 18), h.z = get<float>(p + 22), h.speed = get<float>(p + 26);
+            h.heading = get<uint16_t>(p + 30), h.yaw = get<uint16_t>(p + 32);
+            h.px = get<float>(p + 34), h.pz = get<float>(p + 38);
+            h.roll = n >= 43 && p[42];
+            if (r != round_ || phase_ != Phase::Race) {
+                note_knock("refuse_manche", from, h.seq, h.car);
+                answer_hit(from, h.seq, -1);
+                continue;
+            }
+            const auto done = c.hits.find(h.seq);
+            if (done == c.hits.end()) c.hits[h.seq] = kQueued, hits_in.push_back({from, h}), note_knock("recu", from, h.seq, h.car, -1, h.tick);
+            else {
+                note_knock("deja_vu", from, h.seq, h.car, -1, done->second);
+                if (done->second != kQueued) answer_hit(from, h.seq, done->second); // its answer was lost
+            }
+        } else if (p[0] == KnockAnswer && n >= 17 && from == 1) {
+            if (get<uint32_t>(p + 1) != round_) continue;
+            const uint32_t seq = get<uint32_t>(p + 5);
+            const auto it = std::find_if(pending_hits_.begin(), pending_hits_.end(), [&](const Pending &q) { return q.hit.seq == seq; });
+            if (it == pending_hits_.end()) continue; // answered already
+            note_knock("reponse", 1, seq, it->hit.car, -1, get<int64_t>(p + 9));
+            pending_hits_.erase(it);
+            hit_answers.push_back({seq, get<int64_t>(p + 9)});
         }
     }
     if (seat_ != 1 && now >= next_ping_) {
@@ -140,6 +206,8 @@ void NetCabinet::listen() {
         channel_.send_state(1, q, sizeof q);
         next_ping_ = now + (clock_known_ ? 500 : 60);
     }
+    for (auto &q : pending_hits_) // not answered yet: lost, or the line was down
+        if (now - q.sent > kKnockAgain) send_hit_message(q.hit), q.sent = now, note_knock("renvoi", seat_, q.hit.seq, q.hit.car);
     if (!channel_.states_open()) lost_ = true;
     const bool all_spoke = linked();
     for (int s = 1; s <= count_; ++s) {
@@ -155,6 +223,7 @@ void NetCabinet::listen() {
 
 int NetCabinet::pace(int due, bool in_race) {
     listen();
+    if (phase_ == Phase::Race && racing_ && !in_race) racing_ = false, say(); // its results: the others are told now
     if (lost_) return due;
     if (phase_ == Phase::Menus) {
         if (!in_race || !linked()) return due;
@@ -166,8 +235,9 @@ int NetCabinet::pace(int due, bool in_race) {
             // far enough for the word to reach everyone
             start_ = clock_() + 400;
             start_known_ = true;
-            uint8_t g[9] = {Go};
+            uint8_t g[13] = {Go};
             put(g + 1, start_);
+            put(g + 9, round_);
             channel_.send_state(0, g, sizeof g);
         }
         if (!start_known_ || host_now() < start_) {
@@ -176,7 +246,10 @@ int NetCabinet::pace(int due, bool in_race) {
         }
         phase_ = Phase::Race;
         tick_ = 0;
-        for (auto &c : cab_) c.samples = std::min(c.samples, 1), c.placed = false;
+        racing_ = true;
+        // nothing of an earlier race is carried into this one
+        for (auto &c : cab_) c.samples = 0, c.placed = false, c.raced = c.out = false, c.received = c.applied = -1, c.hits.clear();
+        pending_hits_.clear(), hit_answers.clear(), hits_in.clear();
     }
     // the host's clock, followed gently: no tick may run twice for a jitter
     offset_ += std::clamp(offset_goal_ - offset_, -0.1, 0.1);
@@ -199,6 +272,7 @@ void NetCabinet::exchange(const uint8_t *own, uint8_t *received, int slots) {
         std::memcpy(own_.data(), own, size_t(kBlock));
         own_valid_ = true;
     }
+    if (phase_ == Phase::Race && racing_ && race_shown && !race_shown()) racing_ = false, news = true;
     if (phase_ == Phase::Race) ++tick_;
     if (++since_sent_ >= kSendEvery || news) say();
 
@@ -210,6 +284,30 @@ void NetCabinet::exchange(const uint8_t *own, uint8_t *received, int slots) {
         else if (s == seat_) std::memcpy(to, own_.data(), size_t(kBlock));
         else build(cab_[size_t(s)], to);
     }
+}
+
+uint32_t NetCabinet::send_hit(Hit hit) {
+    hit.seq = ++hit_seq_;
+    pending_hits_.push_back({hit, clock_()});
+    send_hit_message(hit);
+    return hit.seq;
+}
+
+void NetCabinet::send_hit_message(const Hit &h) {
+    uint8_t m[43] = {Knock};
+    put(m + 1, round_), put(m + 5, h.seq), m[9] = h.car, put(m + 10, h.tick);
+    put(m + 18, h.x), put(m + 22, h.z), put(m + 26, h.speed);
+    put(m + 30, h.heading), put(m + 32, h.yaw), put(m + 34, h.px), put(m + 38, h.pz);
+    m[42] = h.roll;
+    channel_.send_state(1, m, sizeof m);
+}
+
+void NetCabinet::answer_hit(int seat, uint32_t seq, int64_t applied_at) {
+    if (seat < 1 || seat > count_) return;
+    if (applied_at != -1 || cab_[size_t(seat)].hits.count(seq)) cab_[size_t(seat)].hits[seq] = applied_at;
+    uint8_t m[17] = {KnockAnswer};
+    put(m + 1, round_), put(m + 5, seq), put(m + 9, applied_at);
+    channel_.send_state(seat, m, sizeof m);
 }
 
 void NetCabinet::build(Cabinet &c, uint8_t *b) {
@@ -244,6 +342,15 @@ void NetCabinet::build(Cabinet &c, uint8_t *b) {
         const uint8_t *now = s.block.data() + kCar;
         float x = get<float>(now + 0x1c), y = get<float>(now + 0x20), z = get<float>(now + 0x24);
         const double span = c.samples > 1 ? double(s.tick - c.last[1].tick) : 0;
+        Seen &seen = seen_[size_t(&c - cab_.data())];
+        seen = {};
+        seen.tick = tick_, seen.from_tick = s.tick, seen.age = std::max(0.0, want - double(s.tick)), seen.samples = c.samples, seen.gone = c.gone;
+        seen.rx = x, seen.ry = y, seen.rz = z, seen.rspeed = get<float>(now + 0x34);
+        seen.r28 = get<uint16_t>(now + 0x28), seen.r2a = get<uint16_t>(now + 0x2a), seen.r2c = get<uint16_t>(now + 0x2c);
+        if (span > 0) {
+            const uint8_t *was0 = c.last[1].block.data() + kCar;
+            seen.rvx = float((x - get<float>(was0 + 0x1c)) / span), seen.rvz = float((z - get<float>(was0 + 0x24)) / span);
+        }
         if (span > 0) {
             const uint8_t *was = c.last[1].block.data() + kCar;
             double vx = (x - get<float>(was + 0x1c)) / span, vy = (y - get<float>(was + 0x20)) / span,
@@ -277,7 +384,15 @@ void NetCabinet::build(Cabinet &c, uint8_t *b) {
             if (jx * jx + jz * jz < 144) { c.ex = jx * 0.85f, c.ey = jy * 0.85f, c.ez = jz * 0.85f; }
             else c.ex = c.ey = c.ez = 0;
         } else c.ex = c.ey = c.ez = 0;
-        const float nx = x + c.ex, ny = y + c.ey, nz = z + c.ez;
+        seen.px = x, seen.pz = z, seen.ex = c.ex, seen.ez = c.ez;
+        float nx = x + c.ex, ny = y + c.ey, nz = z + c.ez;
+        if (keep_off_walls && !c.gone) {
+            const float said[3] = {seen.rx, seen.ry, seen.rz};
+            float shown[3] = {nx, ny, nz};
+            keep_off_walls(said, get<uint16_t>(now + 0x4e), shown, get<uint16_t>(car + 0x4e));
+            nx = shown[0], nz = shown[2];
+        }
+        seen.nx = nx, seen.nz = nz;
         // a cabinet that left: its car has coasted to a halt, then is far away
         // (not drawn, no contact)
         const bool away = c.gone && tick_ - c.gone_at > kVanish;

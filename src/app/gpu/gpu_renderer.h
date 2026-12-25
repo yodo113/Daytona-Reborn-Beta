@@ -58,7 +58,8 @@ public:
     // repeated.
     bool render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int w, int h,
                 const rt::Video &video, int scale = 1, int pixel_w = 0, int pixel_h = 0,
-                bool sharp_textures = false, const std::vector<rt::GeoPoly> *pose_polys = nullptr);
+                bool sharp_textures = false, const std::vector<rt::GeoPoly> *pose_polys = nullptr,
+                int canyon_lens = 0);
 
     // Negative selects the wall clock used for normal play.
     void set_replay_light_time(float seconds) { replay_light_time_ = seconds; }

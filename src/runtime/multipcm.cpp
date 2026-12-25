@@ -251,6 +251,7 @@ void MultiPcm::write_slot(Slot &slot, int32_t reg, uint8_t data) {
         slot.dsp_send = data & 0xf;
         break;
     case 1: { // Sample: loads the envelope and LFO registers from its header
+        slot.call = false; // the following key-on classifies the new sample
         init_sample(slot.sample, slot.regs[1] | ((slot.regs[2] & 1) << 8));
         slot.regs[7] = uint8_t((slot.sample.attack_reg << 4) | slot.sample.decay1_reg);
         slot.regs[8] = uint8_t((slot.sample.decay_level << 4) | slot.sample.decay2_reg);
@@ -320,6 +321,7 @@ void MultiPcm::write(unsigned offset, uint8_t data) {
 }
 
 void MultiPcm::generate(float *left, float *right, int n) {
+    const bool calls = play_race_calls();
     for (int i = 0; i < n; ++i) {
         int32_t sums[2][2] = {}; // music, effects; left, right
         for (Slot &slot : slots_) {
@@ -355,6 +357,7 @@ void MultiPcm::generate(float *left, float *right, int n) {
                 sample >>= TL_SHIFT;
             }
             sample = (sample * envelope_generator_update(slot)) >> 10;
+            if (!calls && slot.call) continue; // keep timing, LFO and envelope running
             smpl += (left_pan_table_[vol] * sample) >> TL_SHIFT;
             smpr += (right_pan_table_[vol] * sample) >> TL_SHIFT;
         }

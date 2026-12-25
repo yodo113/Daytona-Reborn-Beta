@@ -7,6 +7,7 @@
 // steering device without haptics gets the pushing forces as rumble.
 
 #include "app/controls.h"
+#include "app/local_duo.h"
 #include "app/ffb.h"
 #include "app/haptic_test.h"
 #include "app/wheel_catalog.h"
@@ -48,7 +49,13 @@ SDL_JoystickID attach(SDL_JoystickType type, int axes, int buttons, const char *
 void pump(app::Devices &devices) {
     SDL_UpdateJoysticks();
     SDL_Event e;
-    while (SDL_PollEvent(&e)) devices.handle_event(e);
+    while (SDL_PollEvent(&e)) {
+        // Controls combines all active bindings. A connected pad must not
+        // steer the virtual wheel or press a pedal during these checks.
+        if (e.type == SDL_EVENT_JOYSTICK_ADDED && !SDL_IsJoystickVirtual(e.jdevice.which)) continue;
+        if (e.type == SDL_EVENT_GAMEPAD_ADDED && !SDL_IsJoystickVirtual(e.gdevice.which)) continue;
+        devices.handle_event(e);
+    }
 }
 
 std::string guid(SDL_Joystick *j) {
@@ -56,6 +63,96 @@ std::string guid(SDL_Joystick *j) {
     SDL_GUIDToString(SDL_GetJoystickGUID(j), b, sizeof b);
     return b;
 }
+void check_duo_pads() {
+    const auto attach_pad = [] {
+        return attach(SDL_JOYSTICK_TYPE_GAMEPAD, SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT, "Twin pad");
+    };
+    app::Devices devices;
+    app::LocalDuoPads p1, p2;
+    auto first = attach_pad();
+    pump(devices);
+    if (devices.pads.size() != 1) {
+        check(false, "first pad available");
+        devices.close_all();
+        SDL_DetachVirtualJoystick(first);
+        return;
+    }
+    auto *single = devices.pads.front();
+    check(!p1.choose(1, devices, false) && p2.choose(2, devices, false) == single, "one pad stays with P2");
+    auto other = attach_pad();
+    pump(devices);
+    check(devices.pads.size() == 2, "both identical pads available");
+    if (devices.pads.size() == 2) {
+        app::LocalDuoPads wheel;
+        check(!wheel.choose(1, devices, true) && wheel.choose(2, devices, true), "wheel keeps P1");
+        auto *a = p1.choose(1, devices, false);
+        std::swap(devices.pads[0], devices.pads[1]);
+        auto *b = p2.choose(2, devices, false);
+        check(a && b && a != b, "opposite enumeration still selects different pads");
+        if (a && b && a != b) {
+            SDL_DetachVirtualJoystick(SDL_GetGamepadID(b));
+            pump(devices);
+            check(p1.choose(1, devices, false) == a && !p2.choose(2, devices, false), "P2 cannot take over P1");
+            other = attach_pad();
+            pump(devices);
+            check(p1.choose(1, devices, false) == a && SDL_GetGamepadID(p2.choose(2, devices, false)) == other,
+                  "replacement pad fills only the free seat");
+            first = SDL_GetGamepadID(a);
+            SDL_DetachVirtualJoystick(first);
+            pump(devices);
+            first = 0;
+            check(!p1.choose(1, devices, false) && SDL_GetGamepadID(p2.choose(2, devices, false)) == other,
+                  "P1 cannot take over P2");
+        }
+    }
+    devices.close_all();
+    if (first) SDL_DetachVirtualJoystick(first);
+    SDL_DetachVirtualJoystick(other);
+}
+
+// The trio has two pads for P2/P3. Each process sees its own SDL event
+// sequence, so also exercise reversed enumeration and a dormant third pad.
+void check_trio_reconnect() {
+    for (bool spare : {false, true}) {
+        app::Devices devices;
+        app::LocalDuoPads p2, p3;
+        auto plug = [&] {
+            auto id = attach(SDL_JOYSTICK_TYPE_GAMEPAD, SDL_GAMEPAD_AXIS_COUNT,
+                             SDL_GAMEPAD_BUTTON_COUNT, "Twin pad");
+            pump(devices);
+            return id;
+        };
+        auto routes = [&](SDL_JoystickID a, SDL_JoystickID b) {
+            auto *left = p2.choose_trio(2, devices.pads);
+            auto reversed = devices.pads;
+            std::reverse(reversed.begin(), reversed.end());
+            auto *right = p3.choose_trio(3, reversed);
+            check((left ? SDL_GetGamepadID(left) : 0) == a, "trio: P2 keeps its own pad");
+            check((right ? SDL_GetGamepadID(right) : 0) == b, "trio: P3 keeps its own pad");
+        };
+        auto a = plug();
+        routes(0, 0);
+        auto b = plug();
+        check(a && b && a != b, "trio: identical virtual pads opened");
+        routes(a, b);
+        auto extra = spare ? plug() : 0;
+        routes(a, b);
+        for (int seat : {2, 3, 3, 2}) {
+            auto &id = seat == 2 ? a : b;
+            check(SDL_DetachVirtualJoystick(id), "trio: detach pad");
+            pump(devices);
+            routes(seat == 2 ? 0 : a, seat == 3 ? 0 : b);
+            auto replacement = plug();
+            check(replacement && replacement != id, "trio: reconnect creates a new SDL instance");
+            id = replacement;
+            routes(a, b);
+        }
+        devices.close_all();
+        for (auto id : {a, b, extra}) if (id) SDL_DetachVirtualJoystick(id);
+    }
+}
+
+
 void check_pad_steering() {
     const auto id = attach(SDL_JOYSTICK_TYPE_GAMEPAD, SDL_GAMEPAD_AXIS_COUNT,
                            SDL_GAMEPAD_BUTTON_COUNT, "Test steering pad");
@@ -66,6 +163,37 @@ void check_pad_steering() {
         SDL_Joystick *pad = SDL_GetGamepadJoystick(devices.pad);
         app::Controls controls;
         controls.set_defaults();
+        // The four cabinet views use three IN0 lines and one IN1 line.
+        // Compare keys and the SDL pad with the same throttle held through
+        // each switch. A camera key must not change gear or inject steering.
+        constexpr SDL_Scancode keys[] = {SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D, SDL_SCANCODE_F};
+        constexpr SDL_GamepadButton buttons[] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST,
+                                                 SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH};
+        for (bool keyboard : {false, true}) {
+            app::Controls views;
+            views.set_defaults();
+            bool held[SDL_SCANCODE_COUNT]{};
+            held[SDL_SCANCODE_UP] = true;
+            for (int tick = 0; tick < 90; ++tick) views.sample(held, devices);
+            const auto initial = views.sample(held, devices);
+            check(initial.accel > 0, "throttle is held through the view changes");
+            for (int i = 0; i < 4; ++i) {
+                for (bool press : {true, false}) {
+                    if (keyboard) held[keys[i]] = press;
+                    else {
+                        check(SDL_SetJoystickVirtualButton(pad, buttons[i], press), "virtual camera button");
+                        SDL_UpdateJoysticks();
+                    }
+                    for (int tick=0; tick<8; ++tick) {
+                        const auto v = views.sample(held, devices);
+                        check((initial.in0 ^ v.in0) == (press && i < 3 ? (0x20 << i) : 0) &&
+                              (initial.in1 ^ v.in1) == (press && i == 3 ? 1 : 0), "cabinet camera ports");
+                        check(v.accel == initial.accel && v.brake == initial.brake && v.steer == initial.steer,
+                              "camera button preserves driving axes");
+                    }
+                }
+            }
+        }
         controls.pad_steer_sensitivity = 0.25f;
         controls.pad_steer_speed = 0.04f;
         auto sample = [&](Sint16 x, int frames = 64) {
@@ -368,13 +496,11 @@ int main() {
     }
     app::Devices devices;
     pump(devices);
-    // Real joysticks plugged in while the tests run (a wheel, a pad) are
-    // opened too: the counts below are on top of them.
-    const size_t present = devices.joys.size();
+    check(devices.joys.empty() && devices.pads.empty(), "device fixture starts empty");
     const SDL_JoystickID wheel_id = attach(SDL_JOYSTICK_TYPE_WHEEL, 1, 2, "Test wheel");
     const SDL_JoystickID pedals_id = attach(SDL_JOYSTICK_TYPE_THROTTLE, 2, 0, "Test pedals");
     pump(devices);
-    check(devices.joys.size() == present + 2, "both virtual devices opened");
+    check(devices.joys.size() == 2, "both virtual devices opened");
     SDL_Joystick *wheel = SDL_GetJoystickFromID(wheel_id), *pedals = SDL_GetJoystickFromID(pedals_id);
     check(wheel && pedals, "devices found by id");
     if (!wheel || !pedals) return 1;
@@ -585,12 +711,14 @@ int main() {
 
     SDL_DetachVirtualJoystick(pedals_id);
     pump(devices);
-    check(devices.joys.size() == present + 1, "unplugged devices closed");
+    check(devices.joys.size() == 1, "unplugged devices closed");
     in = c.sample(no_keys, devices);
     check(in.accel == 0x20, "pedals gone: accelerator up");
 
     devices.close_all();
     SDL_DetachVirtualJoystick(wheel_id);
+    check_duo_pads();
+    check_trio_reconnect();
     check_pad_steering();
     check_pc_controls();
     check_button_chain();

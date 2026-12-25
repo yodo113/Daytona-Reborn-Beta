@@ -1170,7 +1170,7 @@ msgstr ""
 msgid "Vérifiez la ROM et les écrans du multijoueur local."
 msgstr ""
 
-msgid "Sur l'accueil, choisissez deux ou trois joueurs puis Jouer. Course sur Beginner, de jour. J1 utilise le clavier ou un volant. J2 et J3 ont chacun une manette."
+msgid "Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."
 msgstr ""
 
 msgid "Multijoueur local"
@@ -1636,4 +1636,28 @@ msgid "Pause"
 msgstr ""
 
 msgid "VOL"
+msgstr ""
+
+msgid "Annonces de course"
+msgstr ""
+
+msgid "Départ, points de contrôle et dernier tour. Les autres voix restent audibles."
+msgstr ""
+
+msgid "Inviter sur WhatsApp"
+msgstr ""
+
+msgid "Créer une course et inviter sur WhatsApp"
+msgstr ""
+
+msgid "Viens courir avec moi sur Daytona Reborn !"
+msgstr ""
+
+msgid "Il te faut le jeu installé, dans la même version que moi : %s"
+msgstr ""
+
+msgid "WhatsApp ne s’est pas ouvert. Copiez le lien."
+msgstr ""
+
+msgid "Mises à jour"
 msgstr ""

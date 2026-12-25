@@ -262,6 +262,28 @@ int main() {
     }
     rt::Geo::set_scenery_course(-1);
     if (rt::Geo::hud_overlay_address(0xb8f0d9u)) return 1;
+    // Linked cabinets select a different set of markers for each car colour.
+    // A half-step camera translation must leave the entire widget in place.
+    const uint32_t linked[][3] = {
+        {0x8d60cd, 0x8d6685, 0x8d607c}, // solo Canyon, leader, P and Condition blip
+        {0xb8d875, 0xb8d8c6, 0xb8e2e3}, {0xb8d969, 0xb8d9d8, 0xb8e371},
+        {0xb8da99, 0xb8db4e, 0xb8e41d}, {0xb8dc55, 0xb8dcce, 0xb8e50f},
+        {0xb8dd99, 0xb8de12, 0xb8e5c5}, {0xb8dedd, 0xb8df7e, 0xb8e67b},
+        {0xb8e071, 0xb8e0c2, 0xb8e759}, {0xb8e165, 0xb8e224, 0xb8e7e7}
+    };
+    for (const auto &colour : linked) {
+        for (unsigned k = 0; k < 3; ++k) {
+            outline.geometry.geometry[0] = colour[k];
+            const auto type = k == 2 ? rt::Geo::HudObject::Condition : rt::Geo::HudObject::Map;
+            if (rt::Geo::hud_object(colour[k]) != type ||
+                !batch->present_pose_scene(150, 0) || batch->sampled_matrices_[0][9] != 0.0f ||
+                batch->sampled_matrices_[1][9] != -1.0f) {
+                std::fprintf(stderr, "linked HUD marker %x failed camera separation\n", colour[k]);
+                return 1;
+            }
+        }
+    }
+    if (rt::Geo::hud_overlay_address(0xb8d876u)) return 1;
     outline = hud;
 
     // A reused full mobile key does not establish that the mesh is unchanged.

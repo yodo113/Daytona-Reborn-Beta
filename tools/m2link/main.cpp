@@ -26,6 +26,7 @@
 #include "runtime/game_loop.h"
 #include "runtime/pc_solo.h"
 #include "runtime/rom_import.h"
+#include "runtime/wall_guard.h"
 
 #include <bit>
 #include <chrono>
@@ -152,20 +153,32 @@ int main(int argc, char **argv) {
         }
         rt::GameLoop game(rt::import_rom_set(rom), false);
         auto &board = game.board();
+        if (const char *e = std::getenv("M2_WALL_GUARD"); !(e && *e == '0')) board.guard_walls = true; if (const char *e = std::getenv("M2_PIN_ROLL"); !(e && *e == '0')) board.roll_pinned = true;
         if (pictures.empty()) board.video().set_external_3d(true, true); // no drawing
         rt::PcSolo::configure(board, solo ? 0u : unsigned(hub->seat()));
         Delayed link(*hub, delay, jitter);
         DelayedStates states(*hub, delay, jitter);
         std::unique_ptr<rt::NetCabinet> net;
         rt::NetOpponents opponents;
+        opponents.share_rolls = board.roll_pinned;
         float gap = 0;
         if (!solo && arcade_wait) board.set_link(&link);
         else if (!solo) {
             net = std::make_unique<rt::NetCabinet>(states, hub->seat(), hub->players(), now_ms);
             board.set_cabinet(net.get());
+            if (const char *e = std::getenv("M2_LINK_TRAFFIC"); !(e && *e == '0')) board.solo_traffic = true; // as the app
+            net->keep_off_walls = [&board](const float (&said)[3], uint16_t said_yaw, float (&shown)[3], uint16_t shown_yaw) { // as the app
+                if (!board.guard_walls) return;
+                const auto wall = [&board](float x, float y, float z) { return board.wall_at(x, y, z); };
+                const auto d = rt::wall_guard::aside(wall, {said[0], said[1], said[2], said_yaw}, {shown[0], shown[1], shown[2], shown_yaw});
+                shown[0] += d.x, shown[2] += d.z;
+            };
         }
         rt::PcSolo menu{rt::RaceCourse(course - 1)};
-        rt::Autopilot pilot;
+        rt::Autopilot::Tuning tuning;
+        if (const char *r = std::getenv("M2_AUTOPILOT_RAM")) tuning.ram = float(std::atof(r)); // units: push nearby cars aside
+        if (const char *t = std::getenv("M2_AUTOPILOT_TUNING")) std::sscanf(t, "%f,%f", &tuning.steer_gain, &tuning.lookahead);
+        rt::Autopilot pilot(tuning);
         std::FILE *out = log.empty() ? nullptr : std::fopen(log.c_str(), "w");
         std::FILE *ram = log.empty() ? nullptr : std::fopen((log + ".ram").c_str(), "wb");
         std::FILE *all = cars.empty() ? nullptr : std::fopen(cars.c_str(), "wb");

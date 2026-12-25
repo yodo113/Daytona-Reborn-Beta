@@ -260,6 +260,47 @@ bool check_opponent_level_of_detail(rt::Geo &geo) {
     return z > 29.01f && z < 29.99f;
 }
 
+bool check_reentry(rt::Geo &geo) {
+    rt::MobileIdentity identity;
+    geo.set_mobile_identity(&identity);
+    geo.enable_pose_presentation();
+    geo.discard_pose_history();
+    geo.fixed_scenery_.camera_valid = true;
+    geo.fixed_scenery_.world_to_view = {0,0,-1, 0,1,0, 1,0,0, 0,0,30};
+    auto sample = [&](unsigned tick, float x, unsigned session = 1, bool cut = false) {
+        geo.record_opponents({tick, tick*100, cut, session}, 1, [=](unsigned) {
+            return std::array{x, 0.f, 0.f};
+        });
+    };
+    for (unsigned n = 8; n <= 11; ++n) {
+        geo.set_tick(n);
+        geo.rotate_pose_frame();
+        for (unsigned i = 0; i < 3; ++i) {
+            const rt::BackgroundTransform still{1,0,0, 0,1,0, 0,0,1, float(i),0,10};
+            geo.current_scene_.push_back({{{0x800001u+i, 3, 0}, still}, {}});
+        }
+        if (n == 10) {
+            const rt::BackgroundTransform body{1,0,0, 0,1,0, 0,0,1, 0,0,29};
+            geo.current_scene_.push_back({{{0x8c0001u, 3, 0}, body}, {0x8c00u, 0x505480u, 2}});
+        }
+        sample(n, float(n-8));
+        geo.stamp_pose_scene({n,n*100,false,1});
+        if (n < 10) continue;
+        const auto correct = [&](float z) {
+            return geo.present_pose_scene(950, 0) && geo.sampled_matrices_.size() == 4 &&
+                   std::abs(geo.sampled_matrices_[3][11] - z) < 1e-5f;
+        };
+        if (!correct(29.5f)) return false; // also via the older snapshot pair
+        sample(8, -4); if (!correct(29)) return false; // jump
+        sample(8, 0, 2); if (!correct(29)) return false; // different session
+        sample(8, 0); sample(9, 1, 1, true); if (!correct(29)) return false;
+        sample(9, 1.2f); if (!correct(29)) return false; // origin mismatch
+        sample(9, 1); if (!correct(29.5f)) return false;
+    }
+    geo.discard_pose_history();
+    return !geo.present_pose_scene(950, 0);
+}
+
 bool check_rom_extraction() {
     // Start with two points. A triangle with link type 3 becomes the first
     // side of the following quad. The third primitive is culled by link 0.
@@ -413,6 +454,13 @@ int main() {
         auto third = std::make_unique<rt::Geo>(polygons, textures, buffer.data());
         if (!check_third_snapshot(*third)) {
             std::fprintf(stderr, "a presentation before tick n-1 was not interpolated from n-2\n");
+            return 1;
+        }
+    }
+    {
+        auto entering = std::make_unique<rt::Geo>(polygons, textures, buffer.data());
+        if (!check_reentry(*entering)) {
+            std::fprintf(stderr, "opponent at the viewport edge did not follow the recorded step\n");
             return 1;
         }
     }

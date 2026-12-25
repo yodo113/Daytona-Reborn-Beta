@@ -1,3 +1,5 @@
+#include "runtime/race_announcements.h"
+#include "app/test_display.h"
 #include "app/dvc.h"
 #include "app/choix.h"
 #include "rua.h"
@@ -51,7 +53,9 @@
 #include "app/net_test.h"
 #endif
 #include "runtime/net_opponents.h"
+#include "runtime/wall_guard.h"
 #include "app/relay_bridge.h"
+#include "app/share_link.h"
 #include "app/upnp.h"
 #include "app/gpu/dxr_scene.h"
 #include "app/gpu/gpu_renderer.h"
@@ -361,8 +365,10 @@ public:
             SDL_ClearAudioStream(fm_);
             SDL_ClearAudioStream(pcm_);
         }
-        const double err = std::clamp((queued - kLatency) / kLatency, -1.0, 1.0);
-        const float ratio = float(speed * (1.0 + 0.005 * err)); // the trim at most 0.5%: inaudible
+        // Keep the usual trim through 120 ms. Slow devices can need more
+        // than +0.5% to stop a gradual backlog reaching the stall reset.
+        const double err = std::clamp((queued - kLatency) / kLatency, -1.0, 2.0);
+        const float ratio = float(speed * (1.0 + 0.005 * err));
         SDL_SetAudioStreamFrequencyRatio(fm_, ratio);
         SDL_SetAudioStreamFrequencyRatio(pcm_, ratio);
         SDL_SetAudioStreamGain(fm_, gain);
@@ -657,16 +663,11 @@ int main(int argc, char **argv) {
                 std::fprintf(stderr, "daytona: --hdr10-paper-white expects one value in (0, 10000] cd/m2\n");
                 return 1;
             }
-            const char *first = argv[++i];
-            const char *end = first + std::strlen(first);
-            float nits = 0.f;
-            const auto parsed = std::from_chars(first, end, nits);
-            if (parsed.ec != std::errc{} || parsed.ptr != end ||
-                !(nits > 0.f && nits <= app::kHdr10PeakNits)) {
+            hdr10_paper_white = app::parse_hdr10_paper_white(argv[++i]);
+            if (!hdr10_paper_white) {
                 std::fprintf(stderr, "daytona: --hdr10-paper-white expects a value in (0, 10000] cd/m2\n");
                 return 1;
             }
-            hdr10_paper_white = nits;
         }
         else if (!std::strcmp(argv[i], "--direct-solo")) solo_startup = rt::SoloStartup::Direct;
         else if (!std::strcmp(argv[i], "--start-solo")) {
@@ -862,13 +863,19 @@ int main(int argc, char **argv) {
     }
 #endif
 #ifdef M2_GAME_VERSION
-    // La version dans le titre de la fenetre aussi (demande de Mel, 07/12).
-    const char *window_title = "Daytona USA - Daytona Reborn " M2_GAME_VERSION;
+    // La version dans le titre de la fenetre aussi (07/12).
+    const char *window_title = "Daytona USA - Daytona Reborn " M2_SHOWN_VERSION;
 #else
     const char *window_title = "Daytona USA";
 #endif
-    SDL_Window *window = SDL_CreateWindow(window_title, window_width ? window_width : W * 2,
-                                          window_height ? window_height : H * 2, flags);
+    const int created_w = window_width ? window_width : W * 2, created_h = window_height ? window_height : H * 2;
+    SDL_Window *window = app::test_display_wanted()
+        ? app::create_window_on_test_display(window_title, created_w, created_h, flags)
+        : SDL_CreateWindow(window_title, created_w, created_h, flags);
+    if (!window && app::test_display_wanted()) { // no message box: it would open on the primary display
+        std::fprintf(stderr, "daytona: %s\n", SDL_GetError());
+        return 1;
+    }
     if (!window) return fail("SDL_CreateWindow");
     app::apply_fullscreen_mode(window, cfg.fullscreen_mode);
     pair.place(window);
@@ -1261,6 +1268,7 @@ int main(int argc, char **argv) {
     // The network race (protocol 2, runtime/net_cabinet.h). Its screens are
     // ours: the arcade's own link and selection screens pass behind.
     std::unique_ptr<rt::NetCabinet> hub_net;
+    uint32_t hub_round = 0; // the last race of this party (NetCabinet's number; 0 when no party)
     rt::NetOpponents hub_opponents;
     std::optional<rt::PcSolo> hub_menu; // Start, course and gearbox, pressed for the player
     enum class HubRace { None, Starting, Racing, Over } hub_race_state = HubRace::None;
@@ -1277,6 +1285,7 @@ int main(int argc, char **argv) {
     std::string join_text;                   // the code a guest joined with: names the relay room
     bool invite_on_host = false;
     bool open_discord_after_post = false;
+    bool whatsapp_on_host = false, whatsapp_failed = false;
     bool relay_joined = false;               // the guest's HubLink goes through the relay
     std::unique_ptr<rt::LinkTransport> link; // link play (declared first: outlives the game, which holds it)
     std::unique_ptr<rt::GameLoop> game;
@@ -1327,6 +1336,7 @@ int main(int argc, char **argv) {
         game.reset();
         nv_prefix = extra_id ? "cs" + std::to_string(extra_id) + "-" : "";
         link.reset();
+        if (hub_net) hub_round = std::max(hub_round, hub_net->round());
         hub_net.reset();
         hub_race_state = HubRace::None;
         hub_in_game = false;
@@ -1367,6 +1377,8 @@ int main(int argc, char **argv) {
             }
             game = std::make_unique<rt::GameLoop>(std::move(images), !native_active && pair.seat <= 1);
             game->set_imported_course(extra_id != 0);
+            // cars pushed by others stay out of the walls (M2_WALL_GUARD=0: the arcade's own pushes)
+            if (const char *e = std::getenv("M2_WALL_GUARD"); !(e && *e == '0')) game->board().guard_walls = true; if (const char *e = std::getenv("M2_PIN_ROLL"); !(e && *e == '0')) game->board().roll_pinned = true;
             if (!extra_id && rt::Geo::scenery_course() >= 3) rt::Geo::set_scenery_course(-1);
             if (timed_audio_active) std::printf("daytona: experimental UART audio timing probe\n");
             std::printf("daytona: audio backend %s\n", native_active
@@ -1383,11 +1395,23 @@ int main(int argc, char **argv) {
                 if (hub->setup().ring) game->board().set_link(hub.get(), cfg.link_framesync); // the arcade's own exchange
                 else {
                     hub_net = std::make_unique<rt::NetCabinet>(*hub, hub->seat(), hub->players(),
-                                                               [] { return double(SDL_GetTicksNS()) / 1e6; });
+                                                               [] { return double(SDL_GetTicksNS()) / 1e6; }, hub_round);
                     hub_opponents = {};
+                    hub_opponents.share_rolls = game->board().roll_pinned;
                     hub_menu.emplace(rt::RaceCourse(std::min<int>(hub->setup().course, 2)),
                                      launcher.party_manual() ? rt::RaceTransmission::Manual : rt::RaceTransmission::Automatic);
                     game->board().set_cabinet(hub_net.get());
+                    hub_net->race_shown = [&game] { return rt::PcSolo::in_race(game->board()); };
+                    hub_net->keep_off_walls = [&game](const float (&said)[3], uint16_t said_yaw, float (&shown)[3], uint16_t shown_yaw) {
+                        if (!game->board().guard_walls) return;
+                        const auto wall = [&game](float x, float y, float z) { return game->board().wall_at(x, y, z); };
+                        const auto d = rt::wall_guard::aside(wall, {said[0], said[1], said[2], said_yaw}, {shown[0], shown[1], shown[2], shown_yaw});
+                        shown[0] += d.x, shown[2] += d.z;
+                    };
+                    // the computer cars drive as in a solo race (M2_LINK_TRAFFIC=0: as linked cabinets)
+                    if (const char *e = std::getenv("M2_LINK_TRAFFIC"); !(e && *e == '0')) game->board().solo_traffic = true;
+                    // and wear their solo liveries (M2_LINK_LIVERY=0: all pink, as linked cabinets)
+                    if (const char *e = std::getenv("M2_LINK_LIVERY"); !(e && *e == '0')) game->board().solo_liveries = true;
                     hub_race_state = HubRace::Starting;
 #ifndef M2_MOBILE
                     rua::beginner = hub->setup().course == 0;
@@ -1466,6 +1490,20 @@ int main(int argc, char **argv) {
         const auto accepted = game->request_race(request, extra_id ? rt::SoloStartup::Direct : solo_startup);
         rua::beginner = !extra_id && request.course == rt::RaceCourse::Beginner;
         rt::Geo::set_scenery_course(int(home_menu.layout()));
+        // Expert solo, native panoramas. Keep the car until the nose exits the viewport.
+        // 100 selects the existing wide car list at the unmodified 210-unit focus.
+        if (!extra_id && request.course == rt::RaceCourse::Expert &&
+            (cfg.aspect == "21:9" || cfg.aspect == "32:9" || cfg.aspect == "48:9") &&
+            cfg.uses_hardware_renderer() && !cfg.night_mode)
+            game->board().set_canyon_lens(100);
+        if (!extra_id && request.course == rt::RaceCourse::Advanced && cfg.aspect == "21:9" &&
+            cfg.uses_hardware_renderer() && !cfg.hdr10 && !cfg.night_mode) {
+            if (const char *lens = std::getenv("M2_PRIVATE_CANYON_LENS")) {
+                const int percent = !std::strcmp(lens,"95") ? 95 : !std::strcmp(lens,"100") ? 100 :
+                                    !std::strcmp(lens,"105") ? 105 : 0;
+                if (percent) game->board().set_canyon_lens(percent);
+            }
+        }
         if (accepted != rt::RaceStartResult::Accepted) {
             // No accepted PC session: the diagnostic launcher must not resume
             // this fresh game either. Close audio before discarding its owner.
@@ -1508,6 +1546,9 @@ int main(int argc, char **argv) {
         return cfg.music_volume;
     };
     auto sync_native_audio = [&] {
+#ifndef M2_MOBILE
+        snd::enable_race_calls(cfg.race_announcements || std::strcmp(rt::rom_set_name(), "daytona") != 0);
+#endif
         if (native_fault) in_launcher = true;
 #ifndef M2_MOBILE
         if (audio_initialized && std::strcmp(rt::rom_set_name(), "daytona") == 0) {
@@ -1524,6 +1565,7 @@ int main(int argc, char **argv) {
                 home_menu.set_song_count(status.scanned ? status.count : -1);
             }
             local_music.configure(cfg.music_version, cfg.music_directory, cfg.original_track);
+            if (in_launcher) launcher.set_circuit_track_count(local_music.circuit_track_count());
             local_music.sync(game && !in_launcher && running && !player.active(), gain);
         }
 #endif
@@ -1607,6 +1649,7 @@ int main(int argc, char **argv) {
             have_audio = false;
             have_frame = false;
         }
+        if (hub_net) hub_round = std::max(hub_round, hub_net->round());
         hub_net.reset();
         hub_race_state = HubRace::None;
         hub_in_game = false;
@@ -1614,9 +1657,11 @@ int main(int argc, char **argv) {
     auto leave_party = [&] {
         invite_on_host = false;
         open_discord_after_post = false;
+        whatsapp_on_host = whatsapp_failed = false;
         end_network_game();
         hub_in_game = hub_launched = false;
         hub.reset();
+        hub_round = 0;
         // after the hub: its connections close first. A relay that does not answer
         // takes seconds to let go: not on the menu's thread
         if (relay) std::thread([r = std::move(relay)] {}).detach();
@@ -1677,11 +1722,27 @@ int main(int argc, char **argv) {
         { // the network game: requests from the Network page, the hub's news
             std::string code;
             const auto request = launcher.take_party_request(code);
+            const auto invite_whatsapp = [&](const std::string &url) {
+                std::string message = TXL("Viens courir avec moi sur Daytona Reborn !");
+#ifdef M2_GAME_VERSION
+                message += "\n" + app::with_version(TXL("Il te faut le jeu installé, dans la même version que moi : %s"), M2_SHOWN_VERSION);
+#endif
+                bool opened = false;
+#ifdef _WIN32
+                // The installed application registers its own address; without it Windows
+                // would offer the Store, so the web page is used instead.
+                if (RegGetValueW(HKEY_CLASSES_ROOT, L"whatsapp", L"URL Protocol", RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS)
+                    opened = SDL_OpenURL(app::whatsapp_url(message, url, true).c_str());
+#endif
+                whatsapp_failed = !opened && !SDL_OpenURL(app::whatsapp_url(message, url, false).c_str());
+            };
             switch (request) {
             case app::Launcher::PartyRequest::HostAndInvite:
+            case app::Launcher::PartyRequest::HostAndInviteWhatsApp:
             case app::Launcher::PartyRequest::Host:
                 leave_party();
                 invite_on_host = request == app::Launcher::PartyRequest::HostAndInvite;
+                whatsapp_on_host = request == app::Launcher::PartyRequest::HostAndInviteWhatsApp;
                 hub = app::HubLink::host(uint16_t(cfg.link_port), kGameVersion, uint8_t(std::min(rt::PcSolo::game_length, 2u)));
                 if (hub->state() != app::HubLink::State::Failed) {
                     party_code = hub->code();
@@ -1705,6 +1766,10 @@ int main(int argc, char **argv) {
                     open_discord_after_post = true;
                     relay->announce(unsigned(launcher.party_course()));
                 }
+                break;
+            case app::Launcher::PartyRequest::InviteWhatsApp:
+                if (relay && hub && hub->is_host() && hub->state() == app::HubLink::State::Lobby)
+                    if (const auto invite = relay->invitation(); !invite.url.empty()) invite_whatsapp(invite.url);
                 break;
             case app::Launcher::PartyRequest::ToggleReady:
                 if (hub) hub->set_ready(!hub->ready());
@@ -1798,6 +1863,10 @@ int main(int argc, char **argv) {
                     } else if (invite_on_host && !invite.discord) {
                         party.invite_status = TX("Annonce Discord indisponible. Partagez le code ou le lien.");
                     }
+                    if (whatsapp_on_host && !invite.url.empty()) {
+                        whatsapp_on_host = false;
+                        invite_whatsapp(invite.url);
+                    }
                     if (invite.status == A::Failed) party.invite_status = TX("Envoi impossible. Réessayez ou copiez le lien.");
                     if (invite.status == A::Sending) party.invite_status = TX("Envoi sur Discord…");
                     if (invite.status == A::Published) {
@@ -1808,6 +1877,7 @@ int main(int argc, char **argv) {
                             open_discord_after_post = false;
                         }
                     }
+                    if (whatsapp_failed) party.invite_status = TX("WhatsApp ne s’est pas ouvert. Copiez le lien.");
                 }
                 party.relay_ready = relay && relay->state() == app::RelayBridge::State::Ready;
                 party.mode = hub->is_host() ? app::Launcher::Party::Host : app::Launcher::Party::Guest;
@@ -2252,8 +2322,11 @@ int main(int argc, char **argv) {
             if (hub_steps) due = hub_net->pace(due, rt::PcSolo::in_race(game->board())); // the host's clock; 0 at the start line
             for (int frames = due; frames > 0; --frames) {
 #ifdef _WIN32
-                if (pair.seat && pair.seats == 3 && link && game->frames() % 4 == 0)
-                    static_cast<LocalCable *>(link.get())->pace_three(static_cast<unsigned>(game->frames()));
+                if (pair.seat && pair.seats == 3 && link && game->frames() % 4 == 0) {
+                    const auto *board = game->board().comm_board();
+                    const bool board_paces = cfg.link_framesync && board && board->link() == rt::CommBoard::Link::Up;
+                    static_cast<LocalCable *>(link.get())->pace_three(static_cast<unsigned>(game->frames()), board_paces);
+                }
 #endif
                 rt::Inputs inputs = pair.seat ? pair.inputs(game->board(),cfg.controls,devices,game->frames()) : cfg.controls.sample(SDL_GetKeyboardState(nullptr), devices);
 #ifndef M2_MOBILE
@@ -2263,6 +2336,16 @@ int main(int argc, char **argv) {
                     if (game->board().read_byte(0x5010a0) != 18 && game->frames() % 32 < 5) inputs.in0 &= 0xef;
                 } else if (hub_steps && hub_race_state == HubRace::Over) inputs = {};
                 else if (hub_steps && net_test && !net_test->hand) inputs = net_test->pilot.drive(game->board());
+                // M2_SOLO_PILOT=1 (measurements): the autopilot drives a solo race
+                else if (static const bool solo_pilot = [] { const char *e = std::getenv("M2_SOLO_PILOT"); return e && *e == '1'; }();
+                         solo_pilot && (solo || pc_race) && !hub_steps && game->board().read_byte(0x5010a0) == 22) {
+                    static rt::Autopilot pilot = [] { // M2_AUTOPILOT_TUNING=gain,lookahead: as m2run
+                        rt::Autopilot::Tuning tuning;
+                        if (const char *t = std::getenv("M2_AUTOPILOT_TUNING")) std::sscanf(t, "%f,%f", &tuning.steer_gain, &tuning.lookahead);
+                        return rt::Autopilot(tuning);
+                    }();
+                    inputs = pilot.drive(game->board());
+                }
                 else if (solo || attract_bg || linked_bg) inputs = {}; // the runtime owns native startup inputs; the home's attract and a network race behind the menu get none
                 else if (pc_home) {
                     // Replays use absolute simulation ticks after the native start.
@@ -2302,6 +2385,18 @@ int main(int argc, char **argv) {
                             (unsigned long long)SDL_GetPerformanceCounter(),
                             (unsigned long long)SDL_GetPerformanceFrequency(), int(interpolate_poses));
                     }
+                }
+                // M2_CAR_DUMP=FILE (measurements): every car's 0x300 bytes, once a
+                // second of race (mode 22), solo or network: tick,car,hex
+                if (static std::FILE *car_dump = [] { const char *f = std::getenv("M2_CAR_DUMP"); return f && *f ? std::fopen(f, "w") : nullptr; }();
+                    car_dump && game->board().read_byte(0x5010a0) == 22 && game->frames() % 58 == 0) {
+                    const unsigned total = std::min(game->board().read_dword(0x501080), 40u);
+                    for (unsigned k = 0; k < total; ++k) {
+                        std::fprintf(car_dump, "%llu,%u,", (unsigned long long)game->frames(), k);
+                        for (uint32_t o = 0; o < 0x300; ++o) std::fprintf(car_dump, "%02x", game->board().read_byte(0x505180 + 0x300 * k + o));
+                        std::fputc('\n', car_dump);
+                    }
+                    std::fflush(car_dump);
                 }
                 if (hub_steps) {
                     hub_opponents.after_frame(game->board(), *hub_net);
@@ -2667,7 +2762,7 @@ int main(int argc, char **argv) {
                 }
 #endif
                 if (!gpu.render(frame_cmd ? frame_cmd : cmd, raster_target, screen_w, H, game->board().video(),
-                                1, int(w * aa), int(h * aa), aa > 1, lit_polys)) {
+                                1, int(w * aa), int(h * aa), aa > 1, lit_polys, game->board().scenery()->canyon_lens)) {
                     if (frame_cmd) SDL_SubmitGPUCommandBuffer(frame_cmd);
                     SDL_SubmitGPUCommandBuffer(cmd);
                     return fail("native resolution render");
@@ -2798,11 +2893,11 @@ int main(int argc, char **argv) {
             } else
 #endif
             if (scale > 1 && hires) {
-                gpu.render(cmd, hires, screen_w, H, game->board().video(), scale, 0, 0, false, pose_polys);
+                gpu.render(cmd, hires, screen_w, H, game->board().video(), scale, 0, 0, false, pose_polys, game->board().scenery()->canyon_lens);
                 SDL_GenerateMipmapsForGPUTexture(cmd, hires);
                 shown = hires, shown_scale = scale;
             } else {
-                const bool rendered = gpu.render(cmd, screen, screen_w, H, game->board().video(), 1, 0, 0, false, pose_polys);
+                const bool rendered = gpu.render(cmd, screen, screen_w, H, game->board().video(), 1, 0, 0, false, pose_polys, game->board().scenery()->canyon_lens);
 #ifndef M2_MOBILE
                 if (!rendered && raster_capture) {
                     SDL_SubmitGPUCommandBuffer(cmd);
@@ -2886,6 +2981,21 @@ int main(int argc, char **argv) {
 #endif
         ) {
             ImGui_ImplSDLGPU3_NewFrame();
+#ifndef M2_MOBILE
+            if (pc_home || pair.seat) {
+                // The home is shared. In local play each pause screen must
+                // follow its own driver, including after SDL re-enumeration.
+                SDL_Gamepad *local_pad = pair.menu_pad ? SDL_GetGamepadFromID(pair.menu_pad) : nullptr;
+                int count = pair.seat ? int(local_pad != nullptr) : int(devices.pads.size());
+                ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual,
+                    pair.seat ? &local_pad : devices.pads.data(), count);
+                // With no pads the backend returns without sending key-up.
+                auto &io = ImGui::GetIO();
+                if (!count && (io.BackendFlags & ImGuiBackendFlags_HasGamepad))
+                    for (int key = ImGuiKey_GamepadStart; key <= ImGuiKey_GamepadRStickDown; ++key)
+                        io.AddKeyEvent(ImGuiKey(key), false);
+            }
+#endif
             ImGui_ImplSDL3_NewFrame();
 #ifndef M2_MOBILE
             if (capture_image) {
@@ -2971,10 +3081,11 @@ int main(int argc, char **argv) {
                 }
                 case app::HomeMenu::Resume: if (pair.seat) local_menu = false; else in_launcher = false; break;
                 case app::HomeMenu::Settings:
-                    if (launcher.page() == app::Launcher::PageWheels) launcher.open(app::Launcher::PageGame);
+                    if (launcher.page() == app::Launcher::PageWheels || (launcher.page() == app::Launcher::PageNetwork && !hub)) launcher.open(app::Launcher::PageGame);
                     settings = true;
                     break;
                 case app::HomeMenu::Wheels: launcher.open(app::Launcher::PageWheels), settings = true; break;
+                case app::HomeMenu::Multiplayer: launcher.open(app::Launcher::PageNetwork), settings = true; break;
 #ifdef _WIN32
                 case app::HomeMenu::DualScreen: {
                     int count=0;
@@ -3273,6 +3384,13 @@ int main(int argc, char **argv) {
             }
             if (net_test && swap && submitted) {
                 const double s = double(SDL_GetTicksNS() - net_test_start) / 1e9;
+                const SDL_WindowFlags wf = SDL_GetWindowFlags(window);
+                net_test->window.clear();
+                if (wf & SDL_WINDOW_HIDDEN) net_test->window += 'c';
+                if (wf & SDL_WINDOW_MINIMIZED) net_test->window += 'r';
+                if (wf & SDL_WINDOW_OCCLUDED) net_test->window += 'm';
+                if (!(wf & SDL_WINDOW_INPUT_FOCUS)) net_test->window += 'f';
+                if (net_test->window.empty()) net_test->window = "-";
                 net_test->line(s, draw_home ? "attente" : settings ? "reglages" : in_launcher ? "accueil" : "course",
                                game ? &game->board() : nullptr, hub_net.get());
                 if (!hdr_active && sdr_curve_ready && net_test->picture_due(s, in_launcher || draw_home)) {

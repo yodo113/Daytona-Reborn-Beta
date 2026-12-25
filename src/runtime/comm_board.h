@@ -27,6 +27,7 @@ namespace rt {
 class LinkTransport {
 public:
     virtual ~LinkTransport() = default;
+    virtual bool local_multiplayer() const { return false; }
     virtual void poll() = 0;        // accept / connect as needed
     virtual bool rx_open() const = 0; // a cabinet is sending to us
     virtual bool tx_open() const = 0; // we are connected to the next cabinet
@@ -44,6 +45,7 @@ public:
     // received block a frame lands (0x1c0 for most games).
     explicit CommBoard(uint8_t *shared, uint16_t frame_offset = 0x1c0) : shared_(shared), frame_offset_(frame_offset) {}
     void set_transport(LinkTransport *t) { transport_ = t; }
+    bool local_multiplayer() const { return !cabinet_ && transport_ && transport_->local_multiplayer(); }
     // Network play without waiting (runtime/net_cabinet.h): no ring and no
     // numbering token; the seats are the cabinet numbers, and fresh blocks are
     // there at every frame.

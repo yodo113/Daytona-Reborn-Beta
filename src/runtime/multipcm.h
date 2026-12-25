@@ -5,6 +5,7 @@
 // register writes and generate() to render samples at clock / 224. The
 // sample and envelope arithmetic is MAME's, expression for expression.
 #pragma once
+#include "runtime/race_announcements.h"
 
 #include <cstdint>
 #include <memory>
@@ -27,8 +28,12 @@ public:
     // bit for bit). The sound board marks the selected slot at each key-on
     // with whose voice it is (SoundBoard::voice_channel).
     void set_volumes(float music, float effects) { music_ = music, effects_ = effects; }
-    void set_effect(bool effect) {
-        if (cur_slot_ < uint32_t(kVoices)) slots_[cur_slot_].effect = effect;
+    void set_effect(bool effect, unsigned chip) {
+        if (cur_slot_ >= uint32_t(kVoices)) return;
+        auto &slot = slots_[cur_slot_];
+        slot.effect = effect;
+        const unsigned sample = slot.regs[1] | ((slot.regs[2] & 1u) << 8);
+        slot.call = effect && race_call(chip, bank_, sample);
     }
 
 private:
@@ -69,7 +74,7 @@ private:
         uint8_t vibrato = 0;
         Lfo amplitude_lfo;
         uint8_t tremolo = 0;
-        bool effect = false; // an effect's voice, else music's
+        bool effect = false, call = false; // an effect's voice, else music's
     };
 
     static constexpr uint32_t TL_SHIFT = 12, EG_SHIFT = 16, LFO_SHIFT = 8;

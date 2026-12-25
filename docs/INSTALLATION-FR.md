@@ -1,6 +1,8 @@
-# Daytona Reborn 0.17 bêta sous Windows
+# Daytona Reborn 0.18 bêta sous Windows
 
-Fermez le jeu et faites une copie de votre profil avant la mise à jour. Sur la [page de la 0.17](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.17-beta), choisissez **Setup** pour une première installation ou **Update** pour les versions 0.15 à 0.16.5. Update recherche votre ROM et vous demande le dossier du jeu si nécessaire. La nouvelle version reprend votre profil. Gardez l’ancienne installation jusqu’à ce que vous ayez vérifié vos sauvegardes et vos commandes.
+Fermez le jeu et faites une copie de votre profil avant la mise à jour. Sur la [page de la 0.18](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.18-beta), choisissez **Setup** pour une première installation ou **Update** pour les versions 0.15 à 0.17. Update recherche votre ROM et vous demande le dossier du jeu si nécessaire. La nouvelle version reprend votre profil et vos musiques ajoutées. Si votre disque Dreamcast est toujours au même endroit, il est repris aussi. Gardez l’ancienne installation jusqu’à ce que vous ayez vérifié vos sauvegardes et vos commandes.
+
+Pour jouer en ligne, tous les joueurs doivent avoir la même version : une 0.17 ne peut pas rejoindre une 0.18.
 
 ## Choisir trois ou huit circuits
 
@@ -9,7 +11,7 @@ Les deux installateurs nécessitent votre ROM arcade Revision A. À la question 
 - Pour un fichier .cue, gardez la piste 3 au format brut MODE1/2352 dans le même dossier.
 - Pour une archive .7z, placez `Daytona USA (USA).cue` et `Daytona USA (USA) (Track 3).bin` à la racine de l’archive.
 
-Après l’installation, ouvrez **Daytona Reborn 0.17** et choisissez votre circuit sous **Jouer**. Pour votre musique, sélectionnez un dossier dans **Réglages → Son**.
+Après l’installation, ouvrez **Daytona Reborn 0.18** et choisissez votre circuit sous **Jouer**. Pour votre musique, sélectionnez un dossier dans **Réglages → Son**.
 
 [Nouveautés et modes de jeu](PROCHAINE-MISE-A-JOUR-WINDOWS.md)
 
@@ -22,7 +24,7 @@ d'alphanu1, et y ajoute un menu PC, l'écran large, une distance d'affichage
 allongée et un décor en volume.
 
 **Aucune donnée du jeu n'est fournie.** Le jeu est reconstruit sur votre
-ordinateur, à partir de **votre propre copie** de la ROM. Pour Windows x64, téléchargez **Daytona-Reborn-Setup-x64.exe** dans les pièces jointes de la publication 0.17 sur GitHub. Ouvrez l’installateur et sélectionnez votre archive Revision A. La préparation initiale télécharge les outils nécessaires et construit le jeu. Gardez la fenêtre de préparation ouverte. À la fin, utilisez le raccourci indiqué par l’installateur sur le bureau. Les étapes ci-dessous permettent de construire manuellement la même version depuis les sources.
+ordinateur, à partir de **votre propre copie** de la ROM. Pour Windows x64, téléchargez **Daytona-Reborn-Setup-x64.exe** dans les pièces jointes de la publication 0.18 sur GitHub. Ouvrez l’installateur et sélectionnez votre archive Revision A. La préparation initiale télécharge les outils nécessaires et construit le jeu. Gardez la fenêtre de préparation ouverte. À la fin, utilisez le raccourci indiqué par l’installateur sur le bureau. Les étapes ci-dessous permettent de construire manuellement la même version depuis les sources.
 
 ## Prérequis pour une première installation sur Windows x64
 
@@ -30,7 +32,7 @@ Prévoyez votre archive personnelle de *Daytona USA* Revision A, une connexion I
 
 L’installateur vérifie la présence de **Git, CMake, Ninja et Python 3**, puis celle des **outils de génération Visual Studio 2022 pour C++**, avec **Clang et le SDK Windows**. Les outils de génération suffisent pour cette étape, même si vous n’avez jamais installé l’éditeur Visual Studio. Sur un Windows vierge, le SDK installe ses composants un par un et cette étape peut être longue. Gardez la fenêtre de préparation ouverte. Les outils déjà détectés sont réutilisés.
 
-Sur un Windows vierge, notre essai a pris environ quatre heures pour préparer les outils et compiler le jeu après l’ajout de WinGet. Une fois le raccourci créé, ouvrez **Daytona Reborn 0.17** depuis le bureau.
+Depuis la 0.18, l’installation est plus rapide : sur notre PC d’essai (Core i5-14500, outils déjà installés), elle passe de 11 min 23 à 3 min 49, ou 5 min 37 avec les circuits Dreamcast. La fenêtre montre l’étape en cours. Sur un Windows vierge, il faut en plus installer les outils, ce qui peut prendre des heures : notre essai, fait avec une version précédente, avait duré environ quatre heures. Une fois le raccourci créé, ouvrez **Daytona Reborn 0.18** depuis le bureau.
 
 Depuis la 0.16.4, la fenêtre de préparation affiche une ligne par minute pendant l’installation des outils de génération : elle n’est pas bloquée, ne la fermez pas. Si l’installation a été interrompue (fenêtre fermée, PC éteint, coupure d’Internet), relancez Setup : il reprend l’installation inachevée des outils. Si Windows Installer reste occupé par l’installation interrompue, Setup vous demande de redémarrer Windows, puis reprend tout seul après le redémarrage.
 

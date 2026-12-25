@@ -1,7 +1,7 @@
 ﻿# One-step setup for Windows 10/11: installs the build prerequisites with
 # winget, then fetches the pinned dependencies and builds (scripts/setup.py).
 #
-#   setup.cmd [--msvc] [--test-extras] [--with-mame]   (double-click works too)
+#   setup.cmd [--msvc] [--full] [--test-extras] [--with-mame]   (double-click works too)
 #   or: powershell -ExecutionPolicy Bypass -File setup.ps1 [same options]
 #
 # Installs (skipping what is already there): Git, CMake, Ninja, Python 3 and
@@ -21,10 +21,13 @@ Set-Location -LiteralPath $PSScriptRoot
 $logFile = Join-Path $PSScriptRoot 'setup.log'
 try { Start-Transcript -LiteralPath $logFile -Append | Out-Null } catch { $logFile = $null }
 
-$daytonaVersion = if ($env:DAYTONA_VERSION) { $env:DAYTONA_VERSION } else { '0.17' }
+$daytonaVersion = if ($env:DAYTONA_VERSION) { $env:DAYTONA_VERSION } else { '0.18' }
 try { $Host.UI.RawUI.WindowTitle = "Daytona Reborn $daytonaVersion" } catch { }
 $french = (Get-UICulture).TwoLetterISOLanguageName -eq 'fr'
 function T([string]$Fr, [string]$En) { if ($french) { $Fr } else { $En } }
+
+# This installer builds the user's copy but never starts a race.
+Write-Host (T '== Installation : vérification des prérequis Windows' '== Installation: checking Windows prerequisites')
 
 # Exit codes read by the installer: 10 WinGet missing, 11 a tool could not be
 # downloaded or installed, 12 Windows must restart first. Other: build error.
@@ -49,6 +52,12 @@ trap { Stop-Setup $_.Exception.Message }
 function Invoke-Quiet([scriptblock]$Command) {
     $ErrorActionPreference = 'Continue'
     & $Command 2>$null
+}
+
+# Step shown by the installer window (scripts/setup_progress.py has the format)
+function Set-Step([string]$Step, [int]$Done = 0, [int]$Total = 0) {
+    if ($env:DAYTONA_PROGRESS -ne '1') { return }
+    try { [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'setup-progress.txt'), "$Step;$Done;$Total`n") } catch {}
 }
 
 # Tools installed by winget become visible without opening a new terminal.
@@ -132,13 +141,20 @@ function Find-Python {
     }
 }
 
+Set-Step 'tools' 0 4
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Install-Package 'Git.Git' }
+Set-Step 'tools' 1 4
 if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) { Install-Package 'Kitware.CMake' }
+Set-Step 'tools' 2 4
 if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) { Install-Package 'Ninja-build.Ninja' }
+Set-Step 'tools' 3 4
 if (-not (Find-Python)) { Install-Package 'Python.Python.3.12' }
 # --msvc: Microsoft's compiler instead of Clang. The rest goes to setup.py.
 $useMsvc = $args -contains '--msvc'
-$setupArgs = @($args | Where-Object { $_ -ne '--msvc' })
+$setupArgs = @($args | Where-Object { $_ -notin @('--msvc', '--full') })
+# A player's install builds the game only. --full (or any other option) also
+# builds the check tools and runs the tests, as without a ROM set.
+if ($setupArgs.Count -eq 0 -and $args -notcontains '--full') { $setupArgs = @('--game-only') }
 
 # The C++ tools, with Clang (clang-cl and the ClangCL toolset).
 $vsComponents = @('Microsoft.VisualStudio.Workload.VCTools',
@@ -328,6 +344,7 @@ function Stop-BuildTools([int]$Code) {
                   "Visual Studio Build Tools could neither resume nor repair (exit $Code). Open 'Visual Studio Installer', choose Repair (or Uninstall) on Build Tools 2022, then run setup.cmd again.") 11
 }
 
+Set-Step 'vs'
 $vsPath = if (Test-Path $vswhere) { & $vswhere -latest -version '[17,18)' -products * -property installationPath } else { $null }
 $clangReady = $false
 $msvcPath = $null
@@ -409,12 +426,42 @@ if (-not $python) { Stop-Setup "Python was installed but is not on PATH yet; clo
 $ErrorActionPreference = 'Continue'
 # Through the pipeline so that setup.log gets the build output too.
 $env:PYTHONUNBUFFERED = '1'
-& $python.Source scripts\setup.py @setupArgs 2>&1 | ForEach-Object { "$_" } | Out-Host
+# Keep the phase and first diagnostic for the dialog after the console closes.
+$phase = T 'Préparation des dépendances' 'Dependency setup'
+$diagnostic = ''
+& $python.Source scripts\setup.py @setupArgs 2>&1 | ForEach-Object {
+    $line = "$_"
+    if ($line -like '== Configuring*') {
+        $phase = T 'Configuration et compilation' 'Configuration and build'
+    } elseif ($line -like '== Recompiling *') {
+        $phase = T 'Compilation du jeu' 'Game build'
+    } elseif ($line -eq '== Running the tests') {
+        $phase = T 'Tests après compilation' 'Post-build tests'
+    }
+    # The patcher also writes non-fatal 'setup: warning:' lines to stderr.
+    if ($line -match '^\s*== ') { $diagnostic = '' }
+    if (!$diagnostic -and $line -notmatch '^\s*(setup|m2import):\s*warning:' -and
+        $line -match '\b(fatal\s+error|CMake Error|error\s+[A-Z]+\d+|erreur\s+[A-Z]+\d+)\b|^\s*(setup|m2import):|\berror\s*:|\*\*\*Failed') {
+        $diagnostic = $line.Trim()
+        # An older compiler can print escaped ANSI bytes inside a UTF-8 path.
+        # The transcript keeps the raw line. Avoid a garbled path in the dialog.
+        if ($line -match "(cmake_pch\.hxx\(\d+,\d+\)):\s*fatal\s+error\s*:\s*cannot open file '[^']*<[0-9a-f]{2}>[^']*[/\\]([^/\\']+)'") {
+            $diagnostic = T "$($Matches[1]) : chemin illisible pour $($Matches[2]). Vérifiez les caractères du chemin." "$($Matches[1]): unreadable path to $($Matches[2]). Check the path encoding."
+        }
+        if ($diagnostic.Length -gt 480) { $diagnostic = $diagnostic.Substring(0, 477) + '...' }
+    }
+    $line
+} | Out-Host
 $code = $LASTEXITCODE
 if ($code -eq 11) { Stop-Setup (T "Téléchargement interrompu après trois tentatives. Vérifiez la connexion et réessayez. Les composants déjà récupérés seront réutilisés." "Download interrupted after three attempts. Check your connection and retry. Completed downloads will be reused.") 11 }
 if ($code -eq 13) { Stop-Setup (T "Import Dreamcast interrompu. Relancez l'installateur pour choisir un autre disque ou les trois circuits d'origine." "Dreamcast import stopped. Run setup again to choose another disc or the three original tracks.") 13 }
-if ($code -ne 0) { Stop-Setup "the build stopped (exit $code). The lines above say why." $code }
+if ($code -ne 0) {
+    $why = T "Échec de l'étape « $phase ». Consultez setup.log pour le détail." "$phase stopped. See setup.log for details."
+    if ($diagnostic) { $why += [Environment]::NewLine + $diagnostic }
+    Stop-Setup $why $code
+}
 
+Set-Step 'finish'
 # With a Revision A ROM, finish the install here, so that setup.cmd alone
 # also ends with a working shortcut. An earlier shortcut stays untouched
 # until this point.
@@ -422,6 +469,7 @@ $rom = @('roms\daytona.zip', 'roms\daytona.7z') | ForEach-Object { Join-Path $PS
        Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if ($rom) {
     $ErrorActionPreference = 'Stop'
+    Write-Host (T '== Installation : vérification du jeu et création du raccourci' '== Installation: checking the game and creating the shortcut')
     $game = @('build-daytona\Release\daytona.exe', 'build-daytona\daytona.exe') | ForEach-Object { Join-Path $PSScriptRoot $_ } |
             Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $game) { Stop-Setup (T 'Jeu introuvable après la compilation.' 'Game missing after build.') }
@@ -448,7 +496,7 @@ if ($rom) {
     & (Join-Path $PSScriptRoot 'scripts\register-race-invitations.ps1') -Game $game -Rom $rom
     Set-Content -LiteralPath (Join-Path $PSScriptRoot 'install-complete.txt') -Value "$daytonaVersion $game" -Encoding UTF8
     Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'DaytonaRebornSetup' -ErrorAction SilentlyContinue
-    Write-Host (T "== Jeu prêt : raccourci $shortcutPath" "== Game ready: shortcut $shortcutPath")
+    Write-Host (T "== Installation terminée. Pour lancer le jeu, ouvrez le raccourci $shortcutPath" "== Installation complete. To start the game, open the shortcut $shortcutPath")
 }
 try { Stop-Transcript | Out-Null } catch {}
 exit 0

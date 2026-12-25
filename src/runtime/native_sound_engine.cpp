@@ -1,3 +1,4 @@
+#include "runtime/race_announcements.h"
 #include "runtime/native_sound_engine.h"
 #include <stdexcept>
 #include <utility>
@@ -53,6 +54,7 @@ void NativeSoundEngine::apply(const NativeSoundSequencer::VoiceEvent &value) {
         params.gain = value.gain;
         params.pan = value.pan;
         params.effect = !value.music;
+        params.call = params.effect && race_call(value.rom, value.bank, value.sample_index);
         mixer_.note_on(value.voice_id, banks_[value.rom][value.bank], value.sample_index, params);
         break;
     }

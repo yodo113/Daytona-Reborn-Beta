@@ -16,6 +16,20 @@ void check(bool ok, const char *message) {
 }
 
 int main() {
+    struct CommaDecimal : std::numpunct<char> {
+        char do_decimal_point() const override { return ','; }
+    };
+    const auto previous = std::locale::global(std::locale(std::locale::classic(), new CommaDecimal));
+    using app::parse_hdr10_paper_white;
+    check(parse_hdr10_paper_white("200.5") == 200.5f, "decimal point in a comma locale");
+    check(parse_hdr10_paper_white(".5") == .5f, "fraction");
+    check(parse_hdr10_paper_white("2e+2") == 200.f, "exponent");
+    check(parse_hdr10_paper_white("10000") == app::kHdr10PeakNits, "upper bound");
+    for (const char *bad : {"", "0", "-1", "10001", "200,5", " 200", "200 ", "+200",
+                            "1e", "1e999", "0x1p2", "nan", "inf", "200nits"})
+        check(!parse_hdr10_paper_white(bad), bad);
+    std::locale::global(previous);
+
     const app::Hdr10Choice off = app::choose_hdr10(false, true, true, "direct3d12");
     check(off.composition == app::Hdr10Composition::Sdr, "not requested stays SDR");
     check(off.reason == "not requested", "not requested reason");

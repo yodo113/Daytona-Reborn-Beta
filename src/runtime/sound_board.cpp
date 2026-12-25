@@ -143,7 +143,7 @@ void SoundBoard::write(uint32_t addr, uint16_t data) {
         else if (offset == 2) pcm_register_[chip] = d;
         else if (offset == 0 && pcm_register_[chip] == 4 && (d & 0x80)) { // key on: music's voice or an effect's
             const int channel = voice_channel(chip, pcm_slot_[chip]);
-            pcm.set_effect(channel < 0 || !NativeSoundSequencer::music_channel(unsigned(channel)));
+            pcm.set_effect(channel < 0 || !NativeSoundSequencer::music_channel(unsigned(channel)), chip);
         }
         pcm.write(offset, d);
         break;

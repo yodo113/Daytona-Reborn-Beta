@@ -18,6 +18,8 @@
 0000ea9c mobile_slot_reset
 # Widescreen: the car list keeps cars inside the wider view (local play build).
 00009658 car_view_cone
+# Optional private 21:9 probe, after both side tests, before the depth test.
+00009674 car_near_plane
 # ... and the race keeps the original drawn-car count (AI reads 0x5014f7).
 000095a0 car_list_begin
 000096b8 car_list_lod
@@ -29,3 +31,24 @@
 000096fc car_lod_counts
 # Diagnostic: the words sent with each scenery object.
 00017c18 scenery_object
+
+# Imported solo layouts use the announcement table of the first slot.
+00013bdc imported_announcement
+
+# Cars parted after a contact, and carried on by the knock: not into a wall
+# (src/runtime/wall_guard.h).
+000150d4 part_cars_a
+000151ac part_cars_b
+000158f8 knock_on
+000159d0 knock_on
+# and a computer car driving on, off its line, slides along the wall
+00011780 drive_on
+00011934 drive_on
+# A computer car pinned against a wall rolls, not the player who pins it.
+00015634 pin_contact
+000157b4 pin_shock
+00017158 pin_wall
+
+# Linked finish countdown after the normal timer update. The other call
+# at 0x4348 is the only update after expiry and must remain unconditional.
+000042e4 local_finish_clock skip_call=0000437c

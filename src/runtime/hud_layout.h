@@ -14,7 +14,7 @@ struct HudLayout {
     static constexpr int units = 10000;
     // Bounds in the arcade foreground plane, including space for longer lap times.
     static constexpr std::array<HudBounds, Count> bounds = {{
-        {0, 0, 125, 130}, {343, 0, 153, 78}, {325, 178, 171, 180}
+        {0, 0, 125, 208}, {343, 0, 153, 78}, {325, 178, 171, 180}
     }};
     std::array<HudPoint, Count> anchors{};
     bool operator==(const HudLayout &) const = default;

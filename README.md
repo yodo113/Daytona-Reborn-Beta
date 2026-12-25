@@ -1,12 +1,12 @@
 # Daytona USA static recompilation
 
-**Daytona Reborn 0.17 beta for Windows x64**
+**Daytona Reborn 0.18 beta for Windows x64**
 
-[Download Setup or Update / Télécharger Setup ou Update](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.17-beta)
+[Download Setup or Update / Télécharger Setup ou Update](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.18-beta)
 
-Choose **Setup** for a first installation or **Update** for versions 0.15 through 0.16.5. Bring your own arcade Revision A ROM. Your US Dreamcast disc unlocks five optional tracks for daytime solo races. [Windows installation guide](docs/INSTALLATION-EN.md) · [Music player](docs/race-music.md)
+Choose **Setup** for a first installation or **Update** for versions 0.15 through 0.17. Bring your own arcade Revision A ROM. Your US Dreamcast disc unlocks five optional tracks for daytime solo races. [Windows installation guide](docs/INSTALLATION-EN.md) · [Music player](docs/race-music.md)
 
-Choisissez **Setup** pour une première installation ou **Update** pour les versions 0.15 à 0.16.5. Prévoyez votre ROM arcade Revision A. Votre disque Dreamcast américain permet d’ajouter cinq circuits pour les courses solo de jour. [Guide d’installation Windows](docs/INSTALLATION-FR.md)
+Choisissez **Setup** pour une première installation ou **Update** pour les versions 0.15 à 0.17. Prévoyez votre ROM arcade Revision A. Votre disque Dreamcast américain permet d’ajouter cinq circuits pour les courses solo de jour. [Guide d’installation Windows](docs/INSTALLATION-FR.md)
 
 Daytona USA (Sega Model 2) rebuilt as native code: the game's i960 program
 and the TGP program it uploads are statically recompiled to portable C++,

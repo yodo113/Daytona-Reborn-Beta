@@ -147,6 +147,110 @@ float3 projectorAir(float3 ray,float depth) {
     return result;
 }
 #include "nightona_expert.hlsl"
+// Angular sky detail, independent of viewport, light clock and vehicle motion.
+float lunarGrain(float2 p) {
+    float2 f=frac(p);
+    f=f*f*(3.-2.*f);
+    float2 a=floor(p);
+    float4 h=frac((a.x+float4(0,1,0,1))*.1031+(a.y+float4(0,0,1,1))*.11369);
+    h=frac(h*(h+33.33)*(h+7.63));
+    return lerp(lerp(h.x,h.y,f.x),lerp(h.z,h.w,f.x),f.y)-.5;
+}
+float lunarBasin(float2 p,float2 centre,float2 radius) {
+    float2 d=(p-centre)/radius;
+    return 1.-smoothstep(.52,1.34,dot(d,d));
+}
+// xy centre on the disc, z radius, w strength (negative: flat dark floor).
+static const float4 lunarCraters[19]={
+    float4(-0.15,-0.56,0.09,1),
+    float4(-0.34,0.115,0.1,1),
+    float4(-0.6,0.1,0.045,0.8),
+    float4(-0.65,0.37,0.04,0.9),
+    float4(-0.08,0.77,0.075,-0.8),
+    float4(-0.13,-0.79,0.125,0.55),
+    float4(0.8,-0.1,0.085,0.6),
+    float4(0.4,-0.27,0.075,0.7),
+    float4(0.03,-0.13,0.105,0.5),
+    float4(0.06,-0.31,0.065,0.7),
+    float4(0.66,-0.46,0.11,0.6),
+    float4(0.27,-0.6,0.06,0.7),
+    float4(-0.58,-0.6,0.135,0.5),
+    float4(-0.56,-0.29,0.08,0.6),
+    float4(0.44,0.55,0.05,0.6),
+    float4(0.12,-0.8,0.05,0.6),
+    float4(0.46,-0.7,0.085,0.5),
+    float4(-0.36,-0.43,0.05,0.6),
+    float4(0.24,-0.42,0.095,0.4)
+};
+float lunarCrater(float2 p,float4 c) {
+    // Foreshorten towards the limb, along the line from the disc centre.
+    float l2=dot(c.xy,c.xy);
+    float2 n=c.xy*rsqrt(l2);
+    float2 v=p-c.xy;
+    v=(v+n*dot(v,n)*(rsqrt(1.-l2)-1.))/c.z;
+    float d=length(v);
+    if (c.w<0.) return .20*c.w*(1.-smoothstep(.55,1.05,d));
+    return c.w*((1.-smoothstep(0.,.34,abs(d-.92)))*(.085+.21*dot(v,float2(-.55,.835)))
+               -.21*(1.-smoothstep(.35,1.,d)));
+}
+// Bright ejecta, broken into uneven streaks around a young crater.
+float lunarSplash(float2 p,float4 c,float reach) {
+    float2 v=p-c.xy;
+    float l=length(v);
+    float r=smoothstep(.02,.34,lunarGrain(v/max(.015,l)*4.2+float2(7.3,2.1)));
+    float fade=saturate(1.-l/reach);
+    return fade*sqrt(fade)*(.35+.65*r)*smoothstep(c.z*.8,c.z*1.3,l);
+}
+float3 moonOverCoast(float3 sky,float2 pixel,float cloud,out float emission) {
+    // One fixed direction per skyline. Keep the bridge sightline clear of the right HUD.
+    float3 aim=enabled>3.5 ? normalize(float3(-.54,.225,.79)) : normalize(float3(-.32,.21,.92));
+    float3 centre=aim.x*worldAxis[0].xyz+aim.y*worldAxis[1].xyz+aim.z*worldAxis[2].xyz;
+    emission=1.;
+    if (centre.z<=.001) return sky;
+    // Project the centre, then draw a circular disc in the camera plane. A cone
+    // sampled directly on a wide rectilinear view becomes oval near the edge.
+    float2 d=(pixel*projection.xy+projection.zw-centre.xy/centre.z);
+    d.x*=abs(projection.y/projection.x);
+    const float radius=.0686;
+    float dist=length(d);
+    float aa=.68*abs(projection.y);
+    float halo=.085*exp2(-dist*dist*235.);
+    // Moonlight caught by the clouds: strong beside the disc, faint further out.
+    // Canyon's daytime clouds are flat and near white: lower, greyer light there.
+    bool coast=enabled>3.5;
+    float veil=coast ? smoothstep(.38,.90,cloud) : smoothstep(.42,1.12,cloud);
+    float glow=.55*exp2(-dist*dist*45.)+.10*exp2(-dist*dist*9.);
+    float3 air=sky+float3(.76,.84,.97)*halo+(coast ? float3(.50,.58,.74) : float3(.30,.32,.36))*veil*glow;
+    emission=smoothstep(radius+aa,radius+aa+.007,dist);
+    [branch] if (dist>radius+aa) return air;
+    float2 north=worldAxis[1].xy;
+    north*=rsqrt(max(.000001,dot(north,north)));
+    float2 p=float2(dot(d,float2(north.y,-north.x)),dot(d,north))/radius;
+    float limb=sqrt(saturate(1.-dot(p,p)));
+    // Broad irregular maria; small rims and ejecta in the southern highlands.
+    float2 warp=float2(lunarGrain(p*6.),lunarGrain(p*6.+13.75));
+    float rock=lunarGrain(p*18.)+.45*lunarGrain(p*35.);
+    float2 q=p+warp*.19+.055*rock;
+    float west=max(lunarBasin(q,float2(-.29,.44),float2(.32,.26)),
+                   lunarBasin(q,float2(-.61,.10),float2(.26,.45)));
+    west=max(west,.85*lunarBasin(q,float2(-.32,-.20),float2(.21,.18)));
+    float seas=max(lunarBasin(q,float2(.20,.36),float2(.186,.21)),
+                   lunarBasin(q,float2(.39,.10),float2(.24,.18)));
+    seas=max(seas,lunarBasin(q,float2(.72,.27),float2(.118,.12)));
+    seas=max(seas,.80*lunarBasin(q,float2(.52,-.18),float2(.134,.135)));
+    float mare=max(west,seas);
+    float2 c=p+warp*.035;
+    float relief=.24*lunarSplash(p,lunarCraters[0],1.05)+.20*lunarSplash(p,lunarCraters[1],.42)
+                +.16*lunarSplash(p,lunarCraters[2],.22)+.20*lunarSplash(p,lunarCraters[3],.16);
+    [unroll] for (int k=0;k<19;k++) relief+=lunarCrater(c,lunarCraters[k]);
+    float tone=.60+.185*limb-.045*p.x+.15*rock+.12*warp.y+relief;
+    float3 face=tone*lerp(float3(.995,.99,.945),float3(.56,.62,.70),mare);
+    // A cloud crossing the disc softens it.
+    face=lerp(face,air+float3(.30,.33,.38),.28*veil);
+    return lerp(air,clamp(face,.0,.96),1.-smoothstep(radius-aa,radius+aa,dist));
+}
+
+
 float4 ps_tiles_back(QuadOut i) : SV_Target {
     float4 day=day_backdrop(i);
     if (enabled<.5) return day;
@@ -156,10 +260,10 @@ float4 ps_tiles_back(QuadOut i) : SV_Target {
         float horizon=1.-smoothstep(-.04,.45,dir.y);
         float3 sky=float3(.012,.023,.064)+horizon*float3(.046,.044,.074)
                    +cloud*float3(.060,.092,.17);
-        float dist=length(dir-normalize(float3(-.32,.21,.92)));
-        sky+=float3(.76,.84,.97)*(1.-smoothstep(.014,.017,dist)+.12*exp2(-dist*dist*620.));
+        float emission;
+        sky=moonOverCoast(sky,i.pos.xy,cloud,emission);
         if (enabled>3.5) sky+=(1.-sky)*saturate(expertAir(viewRay(i.pos.xy),3000.));
-        return float4(sky,1.);
+        return float4(sky,emission);
     }
     float3 sky=float3(.009,.019,.052)+cloud*float3(.065,.083,.15);
     if (enabled>1.5) sky+=projectorAir(viewRay(i.pos.xy),2000.)*(1.-.40*nightDim);
@@ -261,7 +365,7 @@ float4 night_surface(PolyOut i) {
     if(enabled>3.5 && tag==46.) {
         float across=abs(i.oz.z/i.oz.x*2.-1.);
         // Arete eclairee des cables du pont : une surface eclairee, pas une
-        // lampe (Mel, 07/12) : elle ne fait pas de halo (night_emit reste 0).
+        // lampe (07/12) : elle ne fait pas de halo (night_emit reste 0).
         return float4(float3(.79,.87,.98)*(1.-.22*smoothstep(.56,1.,across)),1.);
     }
     if (enabled>3.5 && tag>=19. && tag<=22.) {
@@ -269,7 +373,7 @@ float4 night_surface(PolyOut i) {
         float edge=max(uv.x,uv.y);
         float core=1.-smoothstep(.72,.96,edge);
         float3 lens=tag==21.?float3(.85,.94,1.):(tag==20.?float3(1.,.57,.22):float3(1.,.84,.66));
-        night_emit=lens*core*.6; // portiques : halo adouci (Mel, 07/12)
+        night_emit=lens*core*.6; // portiques : halo adouci (07/12)
         return float4(lerp(float3(.12,.13,.14),lens,core),1);
     }
     if (tag==18.) {
@@ -293,7 +397,7 @@ float4 night_surface(PolyOut i) {
         return float4(lit,surface.a);
     }
     if(enabled>2.5 && enabled<3.5 && (tag==29. || tag==30.)) {
-        // Bateaux amarres au depart de Dinosaur Canyon (Mel, 07/12) : un
+        // Bateaux amarres au depart de Dinosaur Canyon (07/12) : un
         // projecteur de pont par bateau eclaire voiles, mats et cockpit par
         // le bas ; les hublots des cabines sont allumes.
         float depth=rcp(max(i.oz.x,.000001));
@@ -344,7 +448,7 @@ float4 night_surface(PolyOut i) {
         float t=frac(seconds-arrow/3.+.018);
         float pulse=smoothstep(0.,.046,t)*(1.-smoothstep(.27,.35,t));
         float marking=smoothstep(.025,.18,surface.r-max(surface.g,surface.b));
-        // Feux de signalisation (Mel, 07/12) : plus vifs, ils doivent signaler.
+        // Feux de signalisation (07/12) : plus vifs, ils doivent signaler.
         float3 lit=lerp(float3(.78,.024,.03),float3(1.,.15,.11),pulse);
         night_emit=lit*marking;
         return float4(lerp(surface.rgb*.39,lit,marking),surface.a);
@@ -359,7 +463,7 @@ float4 night_surface(PolyOut i) {
     }
     if(enabled>3.5 && tag==49.) {
         float white=smoothstep(.085,.48,min(surface.r,min(surface.g,surface.b)));
-        night_emit=float3(.90,.95,1.)*white*.55; // panneaux bleus du parking : halo adouci (Mel, 07/12)
+        night_emit=float3(.90,.95,1.)*white*.55; // panneaux bleus du parking : halo adouci (07/12)
         return float4(lerp(surface.rgb*.59,float3(.90,.95,1.),white),surface.a);
     }
     if (tag==17.) {

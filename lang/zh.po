@@ -1643,3 +1643,54 @@ msgstr "暂停"
 
 msgid "VOL"
 msgstr "音量"
+
+msgid "Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."
+msgstr "在主界面选择 2 人或 3 人，然后点击开始。赛道为白天的 Beginner。双人时可使用两个手柄，无需连接方向盘。其他情况下，1 号玩家使用键盘或方向盘，其余玩家各用一个手柄。"
+
+msgid "Annonces de course"
+msgstr "比赛播报"
+
+msgid "Départ, points de contrôle et dernier tour. Les autres voix restent audibles."
+msgstr "仅控制发车、检查点和最后一圈的播报。其他语音仍会播放。"
+
+msgid "Mode de jeu (cliquer à nouveau : durée)"
+msgstr "游戏模式（再次点击可更改圈数）"
+
+msgid "Normale"
+msgstr "普通"
+
+msgid "%s · %d tours"
+msgstr "%s · %d圈"
+
+msgid "Endurance"
+msgstr "耐力赛"
+
+msgid "Durée de course"
+msgstr "比赛圈数"
+
+msgid "Normale (8, 4 et 2 tours)"
+msgstr "普通赛（8、4、2圈）"
+
+msgid "Grand Prix (20, 10 et 5 tours)"
+msgstr "大奖赛（20、10、5圈）"
+
+msgid "Endurance (80, 40 et 20 tours)"
+msgstr "耐力赛（80、40、20圈）"
+
+msgid "Inviter sur WhatsApp"
+msgstr "在 WhatsApp 上邀请"
+
+msgid "Créer une course et inviter sur WhatsApp"
+msgstr "创建比赛并在 WhatsApp 上邀请"
+
+msgid "Viens courir avec moi sur Daytona Reborn !"
+msgstr "来 Daytona Reborn 和我一起比赛吧！"
+
+msgid "Il te faut le jeu installé, dans la même version que moi : %s"
+msgstr "你需要安装与我相同版本的游戏：%s"
+
+msgid "WhatsApp ne s’est pas ouvert. Copiez le lien."
+msgstr "WhatsApp 未能打开。请复制链接。"
+
+msgid "Mises à jour"
+msgstr "更新"

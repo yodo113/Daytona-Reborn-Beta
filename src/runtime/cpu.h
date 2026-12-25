@@ -41,6 +41,12 @@ public:
     virtual void write_dword(uint32_t addr, uint32_t data) = 0;
     // Only the standalone board opts in. Trace/parity buses stay untouched.
     virtual SceneryState *scenery() { return nullptr; }
+    virtual bool local_multiplayer() const { return false; }
+    // Cars pushed by other cars stay out of the walls (runtime/wall_guard.h),
+    // and what is a wall: ground no car drives on, or no ground at all.
+    virtual bool walls_hold() const { return false; }
+    virtual bool pinned_roll() const { return false; }
+    virtual bool wall_at(float x, float y, float z) { (void)x, (void)y, (void)z; return false; }
     virtual void reset_mobile_geometry_slot(uint32_t address) { (void)address; }
 
     // Handler flags at an address. MAME's ldl/ldt/ldq (and stores) advance the

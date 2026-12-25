@@ -318,6 +318,11 @@ void CommBoard::read_fg() {
 // link.
 int CommBoard::read_frame(int data_size) {
     if (!transport_) return 0;
+    // A local, frame-locked seat may receive its VSYNC while polling FG or
+    // during vblank. Once acknowledged, leave the next data/VSYNC pair in
+    // the queue until comm_tick rearms the wait. Otherwise the same car
+    // state can be sent twice and one playable step is lost.
+    if (linkalive_ == 0x01 && framesync_ && linktimer_ == 0 && local_multiplayer()) return 0;
     if (!transport_->rx_open()) {
         if (linkalive_ == 0x01) lost(); // rx connection lost
         return 0;

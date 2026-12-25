@@ -32,6 +32,7 @@ struct PolyOut {
     nointerpolation float4 color : TEXCOORD1;
     nointerpolation uint4 info : TEXCOORD2;
     nointerpolation uint2 more : TEXCOORD3;
+    noperspective float2 road : TEXCOORD4;
 };
 
 PolyOut vs_poly(PolyIn i) {
@@ -39,6 +40,7 @@ PolyOut vs_poly(PolyIn i) {
     o.pos = float4(i.pos.x / screen.size.x * 2.0 - 1.0, 1.0 - i.pos.y / screen.size.y * 2.0, i.depth, 1.0);
     o.oz = i.oz;
     o.color = i.color;
+    o.road = i.color.rg;
     o.info = i.info;
     o.more = i.more;
     return o;
@@ -296,7 +298,7 @@ float4 blossom_mip(float2 uv,uint tile,uint level){
     return lerp(lerp(blossom_texel(base+a.y*side+a.x),blossom_texel(base+a.y*side+b.x),f.x),
                 lerp(blossom_texel(base+b.y*side+a.x),blossom_texel(base+b.y*side+b.x),f.x),f.y);
 }
-float4 ps_poly(PolyOut i) : SV_Target {
+float4 road_base(PolyOut i) {
     const uint flags = i.info.x;
     const float z = 1.0 / i.oz.x;
     float2 uv = i.oz.yz * z;
@@ -413,6 +415,45 @@ float4 ps_poly(PolyOut i) : SV_Target {
 }
 
 // A CPU-made layer (tilemaps) as a textured quad; pixels that are 0 are holes.
+
+// Evaluate paint in road space. Fade frequencies that do not fit a pixel.
+float grid_band(float at, float radius, float pixel) {
+    float w = max(pixel,.001);
+    return saturate((min(at+w*.5,radius)-max(at-w*.5,-radius))/w);
+}
+float4 ps_poly(PolyOut i) : SV_Target {
+    float4 base = road_base(i);
+    if (i.color.b >= -2.5) return base;
+    float2 road = i.road / i.oz.x;
+    float2 width = max(fwidth(road),.001);
+    float s=road.x, u=road.y;
+    float halfSpan=i.color.a;
+    float onRoad=grid_band(u,halfSpan,width.y);
+    float stripe=grid_band(s-.41,.41,width.x)+grid_band(s-1.92,.41,width.x);
+    float3 paint=float3(1.,.786,.028);
+    float cover=saturate(stripe);
+    if(i.color.b == -4.0) {
+        // The ochre section in National Park spans seven metres, across two road halves.
+        float2 tile=float2((s+4.52)/1.13,(u+halfSpan)*8./halfSpan);
+        float checker=fmod(floor(tile.x)+floor(tile.y)+32.,2.);
+        float visibility=1.-smoothstep(.35,1.3,max(width.x,width.y)/1.38);
+        float white=lerp(.5,checker,visibility);
+        float squares=grid_band(s+2.31,2.26,width.x);
+        paint=lerp(paint,lerp(float3(.265,.25,.246),float3(.99,.98,.925),white),saturate(squares));
+        cover=saturate(cover+squares);
+    }
+    // Road grain and scuffing follow the ground, never the camera.
+    float2 p=floor(road*float2(13.,21.));
+    float3 q=frac(p.xyx*float3(.1031,.103,.0973));
+    q+=dot(q,q.yzx+33.33);
+    float grain=frac((q.x+q.y)*q.z);
+    float wear=(1.-smoothstep(.04,.20,max(width.x,width.y)))*smoothstep(.93,.995,grain);
+    float tyre=1.-smoothstep(.07,.19,abs(frac(u/4.0+.24)-.5));
+    float strength=onRoad*cover*(.92-.06*tyre-.28*wear);
+    return float4(lerp(base.rgb,paint,strength),base.a);
+}
+
+
 struct QuadIn {
     float2 pos : TEXCOORD0;
     float2 uv : TEXCOORD1;

@@ -265,7 +265,8 @@ float4 ps_quad(QuadOut i) : SV_Target {
 //   tiledata: [0] widescreen margin, [1] its fill (0 each row's edge colours,
 //            1 the sky's plain colour, 2 the backdrop stretched, 3 the sky
 //            panorama, its column at x 0 in [5]), [2] the
-//            integer scale; [3..4] raster viewport width and height; [16..]
+//            integer scale; [3..4] raster viewport width and height; [6] optional
+//            lens percent, [7..8] viewport center before margins; [16..]
 //            the pens (0xAARRGGBB, 4096); [16 + 4096..] tile RAM words 0x4000 to
 //            0x6fff (line scroll tables, scroll registers, window masks), two
 //            per word
@@ -370,7 +371,22 @@ float4 ps_tiles_back(QuadOut i) : SV_Target {
     const int margin = int(tiledata[0]);
     const uint fill = tiledata[1];
     const int out_w = kTileW + 2 * margin;
-    const int2 xy = tile_position(i.pos.xy, margin);
+    int2 xy = tile_position(i.pos.xy, margin);
+    const uint lens = tiledata[6];
+    if (lens != 0u && (fill == 2u || fill == 3u)) {
+        // Inverse of the geometry's focal scale. Keep the original pen
+        // lookup and the native grid, including the half-pixel center.
+        const int2 center = int2(tiledata[7], tiledata[8]);
+        // Positive biased division gives floor on either side of the axis.
+        // An exact texel boundary must not switch rows as the camera pans.
+        const int2 numerator = (2 * (xy - center) + 1) * 50;
+        xy = center + int2(uint2(numerator + 1024 * int(lens)) / lens) - 1024;
+        // Outside the finite tile image, reflect only the narrow uncovered
+        // strips. A real panorama continues horizontally on its own.
+        xy.y = min(max(xy.y, -1 - xy.y), 2 * kTileH - 1 - xy.y);
+        if (fill == 2u)
+            xy.x = min(max(xy.x, -2 * margin - 1 - xy.x), 2 * (kTileW + margin) - 1 - xy.x);
+    }
     const int x = xy.x, y = xy.y;
     if (margin > 0 && fill == 2u) { // stretched: column (x + 0.5) * W / out - 0.5, blended
         const float u = clamp((float(x + margin) + 0.5) * float(kTileW) / float(out_w) - 0.5, 0.0, float(kTileW - 1));

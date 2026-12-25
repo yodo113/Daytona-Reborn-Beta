@@ -263,6 +263,7 @@ int main(int argc, char **argv) {
                             &tuning.brake_angle, &tuning.brake_speed, &tuning.gain_speed, &facing);
                 tuning.facing = facing != 0;
             }
+            if (const char *r = std::getenv("M2_AUTOPILOT_RAM")) tuning.ram = float(std::atof(r)); // units, 0 = off
             autopilot.emplace(tuning);
         }
         else if (!std::strcmp(argv[i], "--game-length")) { // the cabinet's GAME MODE, as the app's setting
@@ -330,6 +331,8 @@ int main(int argc, char **argv) {
             rom_objects.out << "frame,command_word,oba,obc,mode,tpa,tha,primitives,vertices\n";
             game.board().set_rom_object_sink(RomObjectCounts::write, &rom_objects);
         }
+        // as the app: M2_WALL_GUARD=0 gives the arcade's own pushes
+        if (const char *e = std::getenv("M2_WALL_GUARD"); !(e && *e == '0')) game.board().guard_walls = true; if (const char *e = std::getenv("M2_PIN_ROLL"); !(e && *e == '0')) game.board().roll_pinned = true;
         game.set_draw_budget(draw_budget);
         game.board().scenery()->original_selection = original_selection;
         scenery_log.attach(game);

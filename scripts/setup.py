@@ -42,6 +42,8 @@ import subprocess
 import sys
 import time
 
+import setup_progress
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXTERN = os.path.join(ROOT, "extern")
 WINDOWS = os.name == "nt"
@@ -127,6 +129,19 @@ def apply_patches(dest, name):
         if subprocess.run(["git", "-C", dest, "apply", "--check", path], capture_output=True).returncode == 0:
             run(["git", "-C", dest, "apply", path])
         elif subprocess.run(["git", "-C", dest, "apply", "--reverse", "--check", path], capture_output=True).returncode:
+            # Windows archives can have CRLF patches even when Git checks out
+            # SDL with LF. Retry with LF only, keeping strict context checks.
+            if WINDOWS and name == "sdl3":
+                with open(path, "rb") as f:
+                    patch = f.read()
+                if b"\r\n" in patch:
+                    lf = patch.replace(b"\r\n", b"\n")
+                    apply = ["git", "-C", dest, "apply"]
+                    if not subprocess.run(apply + ["--check", "-"], input=lf, capture_output=True).returncode:
+                        subprocess.run(apply + ["-"], input=lf, check=True)
+                        continue
+                    if not subprocess.run(apply + ["--reverse", "--check", "-"], input=lf, capture_output=True).returncode:
+                        continue
             print(f"setup: warning: patches/{name}/{p} does not apply to extern/{os.path.basename(dest)}")
 
 
@@ -181,8 +196,8 @@ def cached(build, key):
     return None
 
 
-def configure_and_build(build, romset="daytona93"):
-    say("Configuring and building" + ("" if romset == "daytona93" else f" ({romset})"))
+def configure_and_build(build, romset="daytona93", compile_all=True):
+    say(("Configuring and building" if compile_all else "Configuring") + ("" if romset == "daytona93" else f" ({romset})"))
     cmd = ["cmake", "-S", ".", "-B", build, "-DCMAKE_BUILD_TYPE=Release", "-DM2_ROMSET=" + romset]
     want = {}  # cache entries that must match, or the build directory is reconfigured
     if WINDOWS and not (shutil.which("cl") and shutil.which("ninja")):
@@ -224,7 +239,8 @@ def configure_and_build(build, romset="daytona93"):
         run(cmd)
     else:
         run(["cmake", "-S", ".", "-B", build, "-DM2_ROMSET=" + romset])
-    run(["cmake", "--build", build, "--config", "Release", "--parallel"])
+    if compile_all:
+        run(["cmake", "--build", build, "--config", "Release", "--parallel"])
 
 
 def main():
@@ -233,6 +249,8 @@ def main():
     ap.add_argument("--with-mame", action="store_true")
     ap.add_argument("--build-mame", action="store_true")
     ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--game-only", action="store_true",
+                    help="a player's install: build only the game from the ROM set, without the tests and check tools")
     ap.add_argument("--build-dir", default="build")
     args = ap.parse_args()
     build = os.path.join(ROOT, args.build_dir)
@@ -241,22 +259,28 @@ def main():
     os.makedirs(EXTERN, exist_ok=True)
 
     say("Fetching SoftFloat 3e (extF80 reference for i960 FP)")
+    setup_progress.report("fetch", 0, 6)
     fetch(*SOFTFLOAT, "softfloat")
 
     say("Fetching SDL 3.4.16 (window, input, SDL_GPU: Vulkan / Direct3D 12 / Metal)")
+    setup_progress.report("fetch", 1, 6)
     fetch(*SDL3, "sdl3")
     apply_patches("sdl3", "sdl3")  # Vulkan name, D3D12 handles, uniform upload fallback (THIRD_PARTY.md)
 
     say("Fetching ymfm (the sound board's YM3438)")
+    setup_progress.report("fetch", 2, 6)
     fetch(*YMFM, "ymfm")
 
     say("Fetching the 7-Zip LZMA SDK 26.03 (7z ROM sets)")
+    setup_progress.report("fetch", 3, 6)
     fetch(*LZMA_SDK, "lzma")
 
     say("Fetching Dear ImGui 1.92.9b (launcher interface)")
+    setup_progress.report("fetch", 4, 6)
     fetch(*IMGUI, "imgui")
 
     say("Fetching dr_libs (desktop music player)")
+    setup_progress.report("fetch", 5, 6)
     fetch(*DR_LIBS, "dr_libs")
 
     if args.test_extras:
@@ -278,7 +302,10 @@ def main():
 
     if args.no_build:
         return
-    configure_and_build(build)
+    has_rom = any(os.path.exists(os.path.join(ROOT, "roms", s + e)) for s, _ in SETS for e in (".zip", ".7z"))
+    game_only = args.game_only and has_rom
+    if not game_only:
+        configure_and_build(build)
 
     games = []  # (set, executable)
     for romset, label in SETS:
@@ -286,10 +313,14 @@ def main():
             continue
         set_dir = args.build_dir if romset == "daytona93" else args.build_dir + "-" + romset
         set_build = os.path.join(ROOT, set_dir)
-        if set_build != build:
+        if game_only:
+            setup_progress.report("prepare")
+            configure_and_build(set_build, romset, compile_all=False)
+        elif set_build != build:
             configure_and_build(set_build, romset)
         say(f"Recompiling {label} to native code (your ROM set, kept in {set_dir}/)")
-        r = run([sys.executable, os.path.join("scripts", "recompile.py"), "--set", romset, "--build-dir", set_dir],
+        r = run([sys.executable, os.path.join("scripts", "recompile.py"), "--set", romset, "--build-dir", set_dir]
+                + (["--game-only"] if game_only else []),
                 check=False)
         if r.returncode == 3:  # recompile.py ROM_REJECTED_EXIT
             sys.exit(ROM_REJECTED.format(set=romset))
@@ -305,8 +336,9 @@ def main():
         say("No ROM set: the tools are built, the game is not")
         print(no_rom_help())
 
-    say("Running the tests")
-    run(["ctest", "--test-dir", build, "-C", "Release", "--output-on-failure"])
+    if not game_only:
+        say("Running the tests")
+        run(["ctest", "--test-dir", build, "-C", "Release", "--output-on-failure"])
     say("Done")
     for label, exe in games:
         print(f"\n{label} is built. Start it with:\n\n    " + os.path.relpath(exe, ROOT))

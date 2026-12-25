@@ -4,16 +4,41 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
+# setup.py imports its neighbour setup_progress.py
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 SPEC = importlib.util.spec_from_file_location("setup", Path(__file__).resolve().parents[1] / "scripts/setup.py")
 SETUP = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SETUP)
 
 
 class PinnedDependencyTests(unittest.TestCase):
+    def test_windows_sdl_crlf_patch_on_lf_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(SETUP, "ROOT", tmp), \
+             patch.object(SETUP, "EXTERN", tmp), patch.object(SETUP, "WINDOWS", True):
+            dest = Path(tmp, "sdl3")
+            dest.mkdir()
+            source = dest / "file.c"
+            source.write_bytes(b"old\n")
+            patches = Path(tmp, "patches", "sdl3")
+            patches.mkdir(parents=True)
+            data = b"--- a/file.c\r\n+++ b/file.c\r\n@@ -1 +1 @@\r\n-old\r\n+new\r\n"
+            (patches / "test.patch").write_bytes(data)
+            with patch("builtins.print") as warning:
+                SETUP.apply_patches("sdl3", "sdl3")
+                self.assertEqual(source.read_bytes(), b"new\n")
+                SETUP.apply_patches("sdl3", "sdl3")
+                warning.assert_not_called()
+                source.write_bytes(b"unrelated\n")
+                SETUP.apply_patches("sdl3", "sdl3")
+                warning.assert_called_once()
+                self.assertEqual(source.read_bytes(), b"unrelated\n")
+                self.assertEqual((patches / "test.patch").read_bytes(), data)
+
     def test_shallow_retry_and_cached_restart(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(SETUP, "EXTERN", tmp):
             origin = Path(tmp) / "upstream"

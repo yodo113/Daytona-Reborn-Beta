@@ -16,6 +16,12 @@ struct Board {
     uint32_t task_slot = 0x50de00, handler = 0x226f88, flags = 0x80000045;
     uint8_t next = 3;
     std::vector<uint32_t> writes;
+    uint32_t atlas = 0, texture_words = 0, sheet1_words = 0;
+    bool bad_transfer = false, bad_table = false;
+    uint16_t read_word(uint32_t address) {
+        if (!atlas || address != atlas + 2 * texture_words) bad_transfer = true;
+        return uint16_t(texture_words ^ 0x55aa);
+    }
     void write_byte(uint32_t address, uint8_t value) {
         writes.push_back(address);
         if (address == 0x501460) course = value;
@@ -23,6 +29,19 @@ struct Board {
         if (address == 0x5010a4) next = value;
     }
     void write_dword(uint32_t address, uint32_t value) {
+        if (address >= 0x12000000) {
+            const bool second = address >= 0x12400000;
+            const unsigned index = (address & 0x1fffff) / 4;
+            if (address != (second ? 0x12400000u : 0x12000000u) + 4 * texture_words ||
+                value != uint16_t(texture_words ^ 0x55aa) || !writes.empty()) bad_transfer = true;
+            // Independent landmarks in the large rectangle, mip strips and final row.
+            if ((index < 0x60000 && second) || (index >= 0x60000 && index < 0x70000 && !second)
+                || (index == 0x70100 && second) || (index == 0x7fffe && !second)
+                || (index == 0x7fffd && second)) bad_transfer = true;
+            sheet1_words += second;
+            ++texture_words;
+            return;
+        }
         writes.push_back(address);
         if (address == 0x501a80) race_mode = value;
         if (address == 0x50de00) flags = value;
@@ -32,6 +51,10 @@ struct Board {
     auto &backup_ram() { return backup; }
     uint32_t read_dword(uint32_t address) {
         ++reads;
+        if (address >= 0x15a0 && address <= 0x15a8) {
+            if (bad_table) return 0xffffffff;
+            return atlas = address == 0x15a8 ? 0x02300000 : address == 0x15a4 ? 0x02400000 : 0x02200000;
+        }
         if (address == 0x501258) return task_slot;
         if (address == 0x50de0c) return handler;
         if (address == 0x50de00) return flags;
@@ -118,11 +141,16 @@ int main() {
                 run.observe(b);
                 CHECK(run.status() == S::Racing && same(run.input(b, pedal), pedal));
                 CHECK(b.writes.size() == 8);
+                CHECK(!b.bad_transfer);
+                CHECK(b.texture_words == (course == C::Beginner ? 0u : 0x80000u));
+                CHECK(b.sheet1_words == (course == C::Beginner ? 0u : 104858u));
+                CHECK(b.atlas == (course == C::Beginner ? 0u : course == C::Advanced ? 0x02300000u : 0x02400000u));
             }
-    for (int fault = 0; fault < 4; ++fault) {
+    for (int fault = 0; fault < 5; ++fault) {
         Board b;
         rt::RaceSession run;
-        CHECK(run.request({}, b, true, direct) == R::Accepted);
+        CHECK(run.request({C::Advanced}, b, true, direct) == R::Accepted);
+        if (fault == 4) b.bad_table = true;
         b.mode = 3;
         if (fault == 0) b.handler = 0;
         if (fault == 1) b.task_slot = 0xffffffff;
@@ -132,7 +160,7 @@ int main() {
             CHECK(same(run.input(b, {}), {}));
             run.observe(b);
         }
-        CHECK(b.writes.empty() && run.status() == S::TimedOut);
+        CHECK(b.writes.empty() && !b.texture_words && run.status() == S::TimedOut);
     }
 
     for (uint32_t actual : {0u, 1u, 257u}) {

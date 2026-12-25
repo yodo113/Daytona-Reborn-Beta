@@ -1281,8 +1281,8 @@ msgstr "Подготовка заезда на троих…"
 msgid "Vérifiez la ROM et les écrans du multijoueur local."
 msgstr "Проверьте ROM и экраны местного мультиплеера."
 
-msgid "Sur l'accueil, choisissez deux ou trois joueurs puis Jouer. Course sur Beginner, de jour. J1 utilise le clavier ou un volant. J2 et J3 ont chacun une manette."
-msgstr "На главном экране выберите двух или трёх игроков, затем Играть. Заезд на Beginner, днём. И1 — клавиатура или руль. У И2 и И3 по геймпаду."
+msgid "Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."
+msgstr "Выберите 2 или 3 игроков на главном экране и нажмите «Играть». Дневная гонка на Beginner. Вдвоём можно играть на двух геймпадах без подключённого руля. В остальных случаях первый игрок использует клавиатуру или руль, а остальные — по геймпаду."
 
 msgid "Multijoueur local"
 msgstr "Местный мультиплеер"
@@ -1547,3 +1547,27 @@ msgstr "Пауза"
 
 msgid "VOL"
 msgstr "ГР"
+
+msgid "Annonces de course"
+msgstr "Объявления в гонке"
+
+msgid "Départ, points de contrôle et dernier tour. Les autres voix restent audibles."
+msgstr "Старт, контрольные точки и последний круг. Остальные голоса будут слышны."
+
+msgid "Inviter sur WhatsApp"
+msgstr "Пригласить в WhatsApp"
+
+msgid "Créer une course et inviter sur WhatsApp"
+msgstr "Создать заезд и пригласить в WhatsApp"
+
+msgid "Viens courir avec moi sur Daytona Reborn !"
+msgstr "Давай погоняем вместе в Daytona Reborn!"
+
+msgid "Il te faut le jeu installé, dans la même version que moi : %s"
+msgstr "Нужна установленная игра той же версии, что у меня: %s"
+
+msgid "WhatsApp ne s’est pas ouvert. Copiez le lien."
+msgstr "WhatsApp не открылся. Скопируйте ссылку."
+
+msgid "Mises à jour"
+msgstr "Обновления"

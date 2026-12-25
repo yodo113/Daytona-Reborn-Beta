@@ -267,6 +267,17 @@ public:
         if (track_shaft_route_ && !pose_presentation_) discard_pose_history();
         pose_presentation_ = recalculate_facing_ = true;
     }
+    // The display list lags the completed simulation by one step. Retain
+    // positions even if a chassis was culled at the edge of the view.
+    template<class ReadPosition>
+    void record_opponents(SnapshotStamp stamp, unsigned count, ReadPosition read) {
+        if (!pose_presentation_ || !fixed_scenery_.camera_valid || count > MobileIdentity::slot_count) return;
+        auto &sample = opponents_[stamp.tick % opponents_.size()];
+        sample.stamp = stamp;
+        sample.view = fixed_scenery_.world_to_view;
+        sample.count = count;
+        for (unsigned i = 0; i < count; ++i) sample.xyz[i] = read(i);
+    }
     void stamp_pose_scene(SnapshotStamp stamp);
     void track_shaft_route(bool enable);
     double shaft_route(bool presented) const { return presented ? presented_shaft_route_ : shaft_route_; }
@@ -359,9 +370,16 @@ public:
         case course_outline:
             return scenery_course() >= 3 ? HudObject::Map : HudObject::Other;
         case 0x8d5da4u: case 0x8d61bfu: case 0x94dd59u: // three course outlines
-        case 0x8d60cdu: case 0x8d65eeu:                 // map markers
+        case 0x8d60cdu: case 0x8d65eeu: case 0x8d6685u: // leader and player map markers
+        // Linked Revision A map markers, remote/local pairs by car colour.
+        case 0xb8d875u: case 0xb8d8c6u: case 0xb8d969u: case 0xb8d9d8u:
+        case 0xb8da99u: case 0xb8db4eu: case 0xb8dc55u: case 0xb8dcceu:
+        case 0xb8dd99u: case 0xb8de12u: case 0xb8deddu: case 0xb8df7eu:
+        case 0xb8e071u: case 0xb8e0c2u: case 0xb8e165u: case 0xb8e224u:
             return HudObject::Map;
-        case 0x8d5efau: case 0x8d5f4bu: case 0x8d5f9cu: // traffic, player, background
+        case 0x8d5efau: case 0x8d5f4bu: case 0x8d5f9cu: case 0x8d607cu: // traffic, player, background
+        case 0xb8e2e3u: case 0xb8e371u: case 0xb8e41du: case 0xb8e50fu:
+        case 0xb8e5c5u: case 0xb8e67bu: case 0xb8e759u: case 0xb8e7e7u:
             return HudObject::Condition;
         case 0x8d6a0fu: return HudObject::RevNeedle;
         default: return HudObject::Other;
@@ -373,6 +391,9 @@ public:
     // clip planes move out by this many pixels, so polygons beyond the 4:3
     // edges survive for the wider screen. Applies from the next window command.
     void set_wide_margin(int pixels) { wide_margin_ = pixels; }
+    void set_canyon_lens(int percent) {
+        canyon_zoom_ = (percent == 95 || percent == 105) ? float(percent) / 100.f : 1.f;
+    }
     // Ray-traced shadows: full-screen viewports keep this many more pixels
     // above their top edge and beside their sides (0 = off, the game's own clipping).
     void set_top_margin(int pixels) { top_margin_ = pixels; }
@@ -406,6 +427,15 @@ private:
         BackgroundObject geometry;
         MobileKey key;
     };
+    struct OpponentSample {
+        SnapshotStamp stamp{};
+        unsigned count = 0;
+        std::array<float, 12> view{};
+        std::array<std::array<float, 3>, MobileIdentity::slot_count> xyz{};
+    };
+    // Two display pairs and the one-step delay, including the latest camera.
+    std::array<OpponentSample, 4> opponents_{};
+    std::optional<std::array<double, 3>> reentry_step(const SceneObject &object) const;
     std::vector<SceneObject> current_scene_, previous_scene_;
     std::vector<GeoPoly> presented_polys_;
     std::vector<GeoPoly> shadow_casters_, presented_casters_; // shadow_casters()
@@ -454,6 +484,7 @@ private:
     const BufferWriteProvenance *write_provenance_ = nullptr;
     CameraLineage *camera_lineage_ = nullptr;
     const BufferWriteProvenance *camera_write_provenance_ = nullptr;
+    float canyon_zoom_ = 1.f;
     int wide_margin_ = 0;
     int top_margin_ = 0;
     std::vector<uint32_t> polygon_rom_;
