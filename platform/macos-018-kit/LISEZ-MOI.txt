@@ -1,0 +1,16 @@
+DAYTONA REBORN 0.18 • MAC M1-R2 • CANDIDAT DE DÉVELOPPEMENT
+M1-R2 signifie première révision Mac 0.18 reconstituée, pas l’exigence d’une puce Apple M1.
+Ce kit contient du code et des scripts. Aucun morceau de musique, aucune ROM, aucun jeu précompilé. Ne redistribuez pas un binaire issu de votre ROM.
+
+Avant toute diffusion à des testeurs : attendez la réussite du contrôle natif sur un Mac (Apple Silicon, puis Intel).
+Ce candidat est reconstruit sur la source officielle 0.18-beta, commit bfd31f2aebe26cef4942da0a7adaab5bca7c1a67. Pour éviter la copie de données ou de ressources supplémentaires, il demande cette source déjà décompressée, disponible auprès du mainteneur. Ce n’est PAS le vieux dossier 0.16.5.
+
+1. Décompressez ce kit et préparez à côté le dossier SOURCE officiel de la 0.18 (contenant CMakeLists.txt).
+2. Sur Mac, ouvrez Verifier-Mac-sans-ROM.command. Choisissez le dossier SOURCE. Le script demande les outils en ligne de commande Apple, SDK macOS et Python 3, puis prépare ses bibliothèques libres épinglées. Il compile une sonde inerte, qui vérifie la liaison, les ressources après déplacement, le refus d'une fausse archive et la signature locale. Il n’installe ni ne lance le jeu.
+3. Seulement après succès de la sonde, ouvrez Installer-Mac.command. Il redemande le dossier SOURCE et votre archive personnelle « daytona.zip » ou « daytona.7z » de la révision A. La ROM reste à sa place et n'est pas envoyée. La construction est locale ; il ne faut pas interrompre le terminal. Ce n’est pas une mise à jour par-dessus une installation.
+4. Le jeu est construit pour l'architecture native du Mac (arm64 OU x86_64). La version est installée à part dans Applications de l’utilisateur, « RUA Daytona Mac 0.18 M1-R2 », qui est réservée de manière exclusive. Si elle existe, rien n'est remplacé. L’app est montrée dans Finder et n’est pas lancée.
+5. Premier démarrage : Menu → Ma musique (MP3) → choisir ses fichiers personnels. Les fichiers restent à leur place. Le mode fenêtre est conseillé au premier essai. Les fonctions communes Windows 0.18 sont héritées, pas certifiées sur Mac : vérifiez Beginner, puis Canyon et Expert ; clavier, manette, son, retour au menu et écran. Le LAN 0.18 direct est encore à valider entre deux machines ; aucun relais public/UPnP automatique dans ce candidat. Ombres avancées, HDR/nuit : non certifiés ; les cinq circuits supplémentaires ne sont pas installés ici.
+
+En cas d’erreur, conservez vos protections Apple et relevez le premier message, sans partager les chemins personnels, ROM ou binaire produit. Signature ad hoc uniquement : pas de notarisation ni d’achat.
+
+Le ZIP ne contient aucune donnée audio. Une copie source 0.18 valide est nécessaire, car le kit n’en télécharge pas le dépôt complet ; aucune ancienne version n’est écrasée. Pas de Mac disponible pour vérifier la compilation native à la date du rapport.

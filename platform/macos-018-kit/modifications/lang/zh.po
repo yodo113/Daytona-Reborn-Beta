@@ -1,0 +1,1708 @@
+# Daytona Arcade Native: zh
+
+msgid "Tourner à gauche"
+msgstr "向左转向"
+
+msgid "Tourner à droite"
+msgstr "向右转向"
+
+msgid "Accélérer"
+msgstr "加速"
+
+msgid "Freiner"
+msgstr "刹车"
+
+msgid "Vitesse 1"
+msgstr "1 挡"
+
+msgid "Vitesse 2"
+msgstr "2 挡"
+
+msgid "Vitesse 3"
+msgstr "3 挡"
+
+msgid "Vitesse 4"
+msgstr "4 挡"
+
+msgid "Monter un rapport"
+msgstr "升挡"
+
+msgid "Descendre un rapport"
+msgstr "降挡"
+
+msgid "Vue 1 (rouge)"
+msgstr "视角 1（红色）"
+
+msgid "Vue 2 (bleue)"
+msgstr "视角 2（蓝色）"
+
+msgid "Vue 3 (jaune)"
+msgstr "视角 3（黄色）"
+
+msgid "Vue 4 (verte)"
+msgstr "视角 4（绿色）"
+
+msgid "Pièce"
+msgstr "投币"
+
+msgid "Start"
+msgstr "开始"
+
+msgid "Test"
+msgstr "测试"
+
+msgid "Service"
+msgstr "服务"
+
+msgid "Bouton "
+msgstr "按钮 "
+
+msgid "Gâchette "
+msgstr "扳机 "
+
+msgid "Axe "
+msgstr "轴 "
+
+msgid "Croix "
+msgstr "方向键 "
+
+msgid "haut"
+msgstr "上"
+
+msgid "bas"
+msgstr "下"
+
+msgid "gauche"
+msgstr "左"
+
+msgid "droite"
+msgstr "右"
+
+msgid " (non connecté)"
+msgstr "（未连接）"
+
+msgid "volant (retour de force)"
+msgstr "方向盘（力反馈）"
+
+msgid "volant (retour de force non ouvert ; nouvel essai)"
+msgstr "方向盘（力反馈未启用，正在重试）"
+
+msgid "manette (vibrations)"
+msgstr "手柄（振动）"
+
+msgid "aucun"
+msgstr "无"
+
+msgid "Impulsion courte"
+msgstr ""
+
+msgid "Force constante"
+msgstr ""
+
+msgid "Effet ressort"
+msgstr ""
+
+msgid "Friction"
+msgstr ""
+
+msgid "Vibrations"
+msgstr ""
+
+msgid "Aucun périphérique choisi."
+msgstr ""
+
+msgid "Le retour de force n'a pas pu être ouvert : "
+msgstr ""
+
+msgid " (un autre logiciel du volant l'utilise peut-être en exclusivité)."
+msgstr ""
+
+msgid "Ce périphérique ne déclare ni retour de force ni vibrations à SDL : pilote absent, mode de compatibilité, ou effets réservés au logiciel du fabricant."
+msgstr ""
+
+msgid "M O D E L   2    /    É D I T I O N   P C"
+msgstr "MODEL 2    /    PC 版"
+
+msgid "Joueur 1"
+msgstr ""
+
+msgid "Joueur 2"
+msgstr ""
+
+msgid "Préparation de la course..."
+msgstr "正在准备比赛…"
+
+msgid "Course solo"
+msgstr "单人比赛"
+
+msgid "Préparation de la course à deux…"
+msgstr ""
+
+msgid "Quitter la course à deux"
+msgstr ""
+
+msgid "Retour"
+msgstr "返回"
+
+msgid "Reprendre"
+msgstr "继续"
+
+msgid "Mode de la prochaine course"
+msgstr "下一场比赛的模式"
+
+msgid "Mode de jeu"
+msgstr "游戏模式"
+
+msgid "Course normale"
+msgstr "普通比赛"
+
+msgid "Time Attack"
+msgstr "计时赛"
+
+msgid "Boîte de la prochaine course"
+msgstr "下一场比赛的变速方式"
+
+msgid "Boîte de vitesses"
+msgstr "变速方式"
+
+msgid "Manuelle"
+msgstr "手动"
+
+msgid "Automatique"
+msgstr "自动"
+
+msgid "Ambiance de la course"
+msgstr "比赛光照"
+
+msgid "Nuit"
+msgstr "夜间"
+
+msgid "Jour"
+msgstr "白天"
+
+msgid "Musique de course"
+msgstr "比赛音乐"
+
+msgid "Musique du circuit"
+msgstr "赛道音乐"
+
+msgid "Créations Retro Upgrade Atelier"
+msgstr "Retro Upgrade Atelier 原创音乐"
+
+msgid "Jouer"
+msgstr "开始游戏"
+
+msgid "Réglages"
+msgstr "设置"
+
+msgid "Volants"
+msgstr ""
+
+msgid "Quitter"
+msgstr "退出"
+
+msgid "Nouvelle course"
+msgstr "新比赛"
+
+msgid "Rechercher les mises à jour"
+msgstr ""
+
+msgid "Impossible de lancer la recherche de mises à jour."
+msgstr ""
+
+msgid "Deux joueurs · deux écrans"
+msgstr ""
+
+msgid "Expérimental : Beginner, un écran par joueur. J1 : volant ou clavier. J2 : manette Xbox."
+msgstr ""
+
+msgid "Ombres"
+msgstr ""
+
+msgid "Lumière du ciel"
+msgstr ""
+
+msgid "Lissage 120 i/s"
+msgstr ""
+
+msgid "Pris en compte au prochain lancement du jeu"
+msgstr ""
+
+msgid "Demande le rendu Matériel (Réglages > Affichage)"
+msgstr ""
+
+msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
+msgstr ""
+
+msgid "%s   /   %d × %d"
+msgstr "%s   /   %d × %d"
+
+msgid "SDR (HDR10 : Direct3D 12 requis, redémarrer le jeu)"
+msgstr "SDR（HDR10 需要 Direct3D 12，请重启游戏）"
+
+msgid "SDR (HDR désactivé dans Windows pour cet écran)"
+msgstr "SDR（Windows 中此显示器未开启 HDR）"
+
+msgid "SDR (HDR10 refusé par l'écran ou le pilote)"
+msgstr "SDR（显示器或驱动拒绝 HDR10）"
+
+msgid "SDR (HDR10 indisponible)"
+msgstr "SDR（HDR10 不可用）"
+
+msgid "Choisissez de nouveau le jeu de ROM avec Parcourir."
+msgstr "请通过“浏览”重新选择 ROM 集。"
+
+msgid "Choisissez le jeu de ROM %s (.zip ou .7z)."
+msgstr "请选择 %s ROM 集（.zip 或 .7z）。"
+
+msgid "Les %d fichiers sont vérifiés."
+msgstr "已验证全部 %d 个文件。"
+
+msgid "%d fichiers sur %d absents ou incorrects : ce n'est pas le jeu %s."
+msgstr "%d 个文件缺失或有误（共 %d 个），这不是 %s ROM 集。"
+
+msgid "Choix de la ROM : "
+msgstr "选择 ROM： "
+
+msgid "Jeu de ROM (zip, 7z)"
+msgstr "ROM 集（zip、7z）"
+
+msgid "Tous les fichiers"
+msgstr "所有文件"
+
+msgid "Jeu"
+msgstr "游戏"
+
+msgid "Image et HUD"
+msgstr "画面与 HUD"
+
+msgid "Améliorations"
+msgstr "画面增强"
+
+msgid "Commandes"
+msgstr "控制"
+
+msgid "Son"
+msgstr "声音"
+
+msgid "Multijoueur"
+msgstr "多人游戏"
+
+msgid "D A Y T O N A   U S A    /    M O D E L   2"
+msgstr ""
+
+msgid "RÉGLAGES"
+msgstr "设置"
+
+msgid "Échap / B"
+msgstr "Esc / B"
+
+msgid "Réinitialiser"
+msgstr "重置"
+
+msgid "Démarrer"
+msgstr "开始"
+
+msgid "Onglet : L / R, %s / %s ou les palettes du volant"
+msgstr ""
+
+msgid "Jeu de ROM"
+msgstr "ROM 集"
+
+msgid "Parcourir donne accès à votre ZIP/7z. Une copie vérifiée est gardée dans l'application."
+msgstr "通过“浏览”选择你的 ZIP 或 7z 文件。程序会保留一份已验证的副本。"
+
+msgid "Parcourir..."
+msgstr "浏览…"
+
+msgid "Vérifier"
+msgstr "验证"
+
+msgid "Fichiers"
+msgstr "文件"
+
+msgid "Démarrage"
+msgstr ""
+
+msgid "Passer le lanceur"
+msgstr "跳过启动器"
+
+msgid "(lance le jeu tout de suite ; Échap ouvre ce lanceur)"
+msgstr "（直接进入游戏，按 Esc 打开启动器）"
+
+msgid "Maintenir le bouton Test"
+msgstr "按住测试按钮"
+
+msgid "Ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2."
+msgstr "打开测试菜单以设置投币和游戏类型，无需按 F2。"
+
+msgid "(ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2)"
+msgstr "（打开测试菜单以设置投币和游戏类型，无需按 F2）"
+
+msgid ""
+"Cochez, puis Démarrer ou Reprendre : une fois le jeu lancé, le bouton Test est maintenu\n"
+"3 secondes, ce qui ouvre le menu de test, puis la case se décoche toute seule.\n"
+"F2, ou tout bouton affecté à Test, fonctionne toujours."
+msgstr ""
+"勾选后选择“开始”或“继续”。游戏启动时会按住测试按钮 3 秒，\n"
+"打开测试菜单，然后自动取消勾选。\n"
+"F2 或绑定到测试功能的按钮仍可使用。"
+
+msgid "Arcade 4:3 (la borne d'origine)"
+msgstr "街机 4:3（原版街机）"
+
+msgid "21:9 (ultra-large)"
+msgstr "21:9（超宽屏）"
+
+msgid "Format de l'image"
+msgstr "画面比例"
+
+msgid ""
+"Arcade 4:3 : le cadrage de la borne, centré, avec des bandes sur les côtés d'un écran large.\n"
+"Automatique : la forme de la fenêtre en rendu natif, sinon le 4:3 d'origine.\n"
+"16:10, 16:9, 21:9, 32:9, 48:9 : la scène s'élargit sur les côtés, la voiture garde ses proportions."
+msgstr ""
+"街机 4:3：保持原版街机画面居中，宽屏两侧留有黑边。\n"
+"自动：原生渲染时随窗口比例变化，其他模式使用原版 4:3。\n"
+"16:10、16:9、21:9、32:9 和 48:9：向左右扩展场景，赛车比例保持不变。"
+
+msgid "Affichage"
+msgstr "显示"
+
+msgid "API graphique (redémarrer le jeu)"
+msgstr "图形 API（需重启游戏）"
+
+msgid "Logiciel (exact)"
+msgstr "软件渲染（精确）"
+
+msgid "Matériel (expérimental)"
+msgstr "硬件渲染（实验性）"
+
+msgid "Rendu"
+msgstr "渲染方式"
+
+msgid ""
+"Logiciel : la 3D est calculée par le processeur, comme sur la carte d'arcade. Matériel :\n"
+"par la carte graphique ; en développement, très proche mais pas encore exact au pixel près."
+msgstr ""
+"软件渲染：由处理器计算 3D，与街机主板相同。硬件渲染：\n"
+"由显卡计算，仍在开发，画面接近原版但尚未逐像素一致。"
+
+msgid "Plein écran"
+msgstr "全屏"
+
+msgid "Cacher la souris pendant le jeu"
+msgstr "游戏中隐藏鼠标指针"
+
+msgid ""
+"Pas de pointeur de souris pendant la partie. Il revient quand ce lanceur\n"
+"s'ouvre (Échap) et disparaît de nouveau avec Reprendre."
+msgstr ""
+"比赛中隐藏鼠标指针。按 Esc 打开启动器时会显示指针，\n"
+"选择“继续”后再次隐藏。"
+
+msgid "Bureau (sans bordure)"
+msgstr "桌面（无边框）"
+
+msgid "Mode plein écran"
+msgstr "全屏模式"
+
+msgid ""
+"Bureau : plein écran à la résolution et à la fréquence du bureau.\n"
+"Un mode : plein écran exclusif à cette résolution et cette fréquence, par exemple\n"
+"un mode à 57,52 Hz créé dans les réglages du pilote graphique."
+msgstr ""
+"桌面：使用桌面的分辨率和刷新率进行全屏显示。\n"
+"指定模式：使用所选分辨率和刷新率进行独占全屏显示，\n"
+"例如在显卡驱动中创建的 57.52 Hz 模式。"
+
+msgid "Cadence d'affichage"
+msgstr "帧显示节奏"
+
+msgid "(tout décoché : la vitesse de la borne sur tout écran)"
+msgstr "（全部关闭：在任意屏幕上使用街机原速）"
+
+msgid "Cadence fluide sur un écran à 57,52 Hz"
+msgstr "在 57.52 Hz 屏幕上平滑显示"
+
+msgid ""
+"Sur un écran réglé à 57,52 Hz (ou 115,05 Hz), une image du jeu par rafraîchissement (ou deux) :\n"
+"aucune image doublée ou sautée. La vitesse reste celle de la borne, à 1 %% près.\n"
+"Sans effet aux autres fréquences."
+msgstr ""
+"在 57.52 Hz 或 115.05 Hz 下，每帧显示一个或两个刷新周期。\n"
+"不重复或跳过帧，速度与街机相差不超过 1 %%。\n"
+"对其他刷新率无效。"
+
+msgid "Caler sur l'écran (change la vitesse du jeu)"
+msgstr "同步到屏幕（改变游戏速度）"
+
+msgid ""
+"Fait tourner le jeu à une cadence qui divise exactement celle de l'écran : chaque image\n"
+"reste affichée le même temps et le mouvement est parfaitement fluide. Sur un écran à\n"
+"60, 120, 180 ou 240 Hz, le jeu tourne à 60 images/s, environ 4 %% plus vite que la borne\n"
+"(57,52) ; avec le son de référence, le son est aussi un peu plus rapide. Sans effet\n"
+"sur un écran à 144 ou 165 Hz, qui ne peut pas caler une cadence proche de la borne :\n"
+"utilisez alors la cadence VRR si l'écran gère G-Sync ou FreeSync.\n"
+"Décoché : le jeu tourne toujours à la vitesse de la borne."
+msgstr ""
+"游戏帧率整除屏幕刷新率，每帧显示时间相同，\n"
+"因此运动更流畅。在\n"
+"60、120、180 或 240 Hz 下，帧率为 60 帧/秒，比街机\n"
+"（57.52）快约 4 %%。使用参考音频时，声音也会略微加快。此设置\n"
+"对 144 或 165 Hz 无效，因为无法匹配接近街机的帧率。\n"
+"如屏幕支持 G-Sync 或 FreeSync，请改用 VRR。\n"
+"关闭时，游戏始终以街机原速运行。"
+
+msgid "Cadence VRR (G-Sync / FreeSync)"
+msgstr "VRR 显示节奏（G-Sync / FreeSync）"
+
+msgid ""
+"Pour un écran à fréquence variable : chaque image dure exactement 1/57,52 s, l'écran\n"
+"se rafraîchit au rythme du jeu et chaque image reste affichée le même temps.\n"
+"Le VRR doit être actif dans l'écran et le pilote graphique ; sur un écran à\n"
+"fréquence fixe, le résultat ressemble au réglage par défaut."
+msgstr ""
+"适用于可变刷新率屏幕，每帧恰好持续 1/57.52 秒。\n"
+"屏幕随游戏刷新，每帧显示时间相同。\n"
+"请在屏幕和显卡驱动中启用 VRR。\n"
+"固定刷新率屏幕上的效果接近默认设置。"
+
+msgid "Actuellement : %s."
+msgstr "当前：%s。"
+
+msgid "Double tampon"
+msgstr "双缓冲"
+
+msgid "Simple tampon"
+msgstr "单缓冲"
+
+msgid "Une image sur trois"
+msgstr "每三帧绘制一帧"
+
+msgid "Mode de dessin"
+msgstr "绘制模式"
+
+msgid ""
+"Double tampon : chaque image est dessinée, comme dans le jeu. Simple tampon : une sur deux ;\n"
+"une image sur trois : une sur trois. Plus rapide ; le jeu lui-même n'est pas ralenti."
+msgstr ""
+"双缓冲：绘制全部帧；单缓冲：每两帧绘制一帧。\n"
+"每三帧绘制一帧还可进一步减轻负载。游戏速度保持不变。"
+
+msgid "Natif 2x"
+msgstr "原生 2 倍"
+
+msgid "Désactivé"
+msgstr "关闭"
+
+msgid "Natif direct"
+msgstr "原生直出"
+
+msgid "Résolution du rendu"
+msgstr "渲染分辨率"
+
+msgid ""
+"Les modes natifs suivent la fenêtre sous Direct3D 12.\n"
+"2x à 4x agrandissent la résolution d'origine."
+msgstr ""
+"在 Direct3D 12 下，原生模式跟随窗口大小。\n"
+"2 至 4 倍模式放大原始分辨率。"
+
+msgid "Compteurs au bord de l'écran (expérimental)"
+msgstr "仪表贴近屏幕边缘（实验性）"
+
+msgid "Étirer le fond du ciel (expérimental)"
+msgstr "拉伸天空背景（实验性）"
+
+msgid ""
+"Montre davantage de la scène sur les côtés. Les compteurs restent en 4:3 au centre, ou bien\n"
+"les temps au tour, la position et les cartes passent sur les bords. En course, le ciel\n"
+"des côtés est bleu uni, ou bien l'image du ciel du jeu étirée sur tout l'écran."
+msgstr ""
+"在两侧显示更多场景。仪表可继续居中显示在 4:3 区域，\n"
+"也可将单圈用时、名次和地图移到边缘。比赛中，两侧天空为纯蓝色，\n"
+"或将游戏的天空背景拉伸至整个屏幕。"
+
+msgid "La plus courte"
+msgstr "最短"
+
+msgid "Plus courte"
+msgstr "较短"
+
+msgid "Par défaut"
+msgstr "默认"
+
+msgid "Plus loin"
+msgstr "较远"
+
+msgid "Le plus loin"
+msgstr "最远"
+
+msgid "Distance d'affichage"
+msgstr "绘制距离"
+
+msgid ""
+"Le décor autour du circuit. L'écran large ajoute aussi le décor sur les côtés.\n"
+"Plus court réduit la portée ; plus loin ajoute arbres et bâtiments, pas la route."
+msgstr ""
+"调整赛道周围的场景。宽屏还会显示两侧的场景。\n"
+"缩短距离会减少远处场景，增加距离会显示更多树木和建筑，赛道本身不变。"
+
+msgid "Décor en volume"
+msgstr "立体场景"
+
+msgid ""
+"Sapins en volume, tribunes pleines, piliers sous le pont de Dinosaur Canyon.\n"
+"Pris en compte au prochain lancement du jeu."
+msgstr ""
+"启用立体松树、完整看台和 Dinosaur Canyon 桥下的支柱。\n"
+"下次启动游戏时生效。"
+
+msgid "Voitures adverses toujours détaillées"
+msgstr "对手赛车始终使用高精度模型"
+
+msgid ""
+"Un seul modèle, le plus détaillé, à toutes les distances : plus de voitures\n"
+"qui changent d'aspect en approchant. Pris en compte au prochain lancement du jeu."
+msgstr ""
+"任何距离都使用最精细的模型，赛车接近时不会改变外观。\n"
+"下次启动游戏时生效。"
+
+msgid "Ombres du soleil (ray tracing, expérimental)"
+msgstr "太阳阴影（光线追踪，实验性）"
+
+msgid ""
+"Ombres projetées par le soleil du jeu (Direct3D 12, carte compatible ray tracing,\n"
+"résolution native). Pris en compte au prochain lancement du jeu."
+msgstr ""
+"显示由游戏内太阳投射的阴影。需要 Direct3D 12、支持光线追踪的显卡\n"
+"以及原生分辨率。下次启动游戏时生效。"
+
+msgid "Lumière du ciel (expérimental)"
+msgstr "天空光照（实验性）"
+
+msgid ""
+"Le ciel éclaire de partout : plus sombre sous les voitures, sous le portique,\n"
+"au pied des murs. Pris en compte au prochain lancement du jeu."
+msgstr ""
+"天空从各个方向投射光线，车底、门架下方和墙根更暗。\n"
+"下次启动游戏时生效。"
+
+msgid "%d degrés"
+msgstr "%d 度"
+
+msgid "celle du jeu"
+msgstr "游戏原始设置"
+
+msgid "Hauteur du soleil"
+msgstr "太阳高度"
+
+msgid ""
+"La direction reste celle du soleil du jeu. Plus bas, les ombres s'allongent\n"
+"(comme en fin d'après-midi). Pris en compte au prochain lancement du jeu."
+msgstr ""
+"保持游戏中太阳的方向。太阳越低，阴影越长，如傍晚时分。\n"
+"下次启动游戏时生效。"
+
+msgid "Lissage 120 images/s (expérimental)"
+msgstr "120 帧/秒平滑显示（实验性）"
+
+msgid ""
+"Images intermédiaires entre celles du jeu. Demande le rendu Matériel et le double\n"
+"tampon.\n"
+"Pris en compte au prochain lancement du jeu."
+msgstr ""
+"在游戏帧之间插入过渡帧。需要硬件渲染和\n"
+"双缓冲。\n"
+"下次启动游戏时生效。"
+
+msgid "PC (sRGB)"
+msgstr "PC（sRGB）"
+
+msgid "Borne %d,%d"
+msgstr "街机 %d.%d"
+
+msgid "Couleurs de l'écran (redémarrer le jeu)"
+msgstr "屏幕色彩（需重启游戏）"
+
+msgid ""
+"Borne 2,2 à 2,6 : les couleurs du jeu comme sur l'écran à tube de la borne,\n"
+"plus profondes et moins délavées. Conseillé : 2,4 (réglage par défaut).\n"
+"PC : les mêmes couleurs avec la courbe d'un écran de PC, plus claires."
+msgstr ""
+"街机 2.2 至 2.6：呈现街机显像管屏幕的色彩，\n"
+"颜色更深，不易泛白。建议使用 2.4（默认值）。\n"
+"PC：使用电脑显示器的曲线，相同的色彩会显得更明亮。"
+
+msgid "Saturation des couleurs (redémarrer le jeu)"
+msgstr "色彩饱和度（需重启游戏）"
+
+msgid "100 %% (origine)"
+msgstr "100 %%（原始）"
+
+msgid "Plus de 100 %% : des couleurs plus vives. 100 %% : les couleurs du jeu telles quelles."
+msgstr "高于 100 %%：色彩更鲜艳。100 %%：保留游戏原始色彩。"
+
+msgid "Affichage HDR10"
+msgstr "HDR10 输出"
+
+msgid "Sortie actuelle : %s"
+msgstr "当前输出：%s"
+
+msgid ""
+"Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\n"
+"S'applique tout de suite ; le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."
+msgstr ""
+"适用于在 Windows 中设为 HDR 的显示器（硬件渲染）。API 为自动时，游戏使用 Direct3D 12。\n"
+"立即生效；游戏菜单右下角会显示画面为 HDR10 还是 SDR。"
+
+msgid "Intensité des couleurs RTX"
+msgstr ""
+
+msgid "Profondeur des noirs HDR10"
+msgstr ""
+
+msgid "En direct. 0 % retrouve les noirs d’origine. Maintenez F8 pour comparer en jeu."
+msgstr ""
+
+msgid "Personnalisé"
+msgstr "自定义"
+
+msgid "Budget de polygones"
+msgstr "多边形预算"
+
+msgid "Allocation personnalisée"
+msgstr "自定义数量上限"
+
+msgid ""
+"Remplace l'allocation automatique. De 1 à 1 000 000.\n"
+"Trop bas, du décor peut manquer ; trop haut, le jeu peut ralentir."
+msgstr ""
+"取代自动预算，范围为 1 至 1,000,000。\n"
+"过低可能缺少部分场景，过高可能降低游戏性能。"
+
+msgid ""
+"Allocation actuelle : %u. Elle suit l'écran large et la distance d'affichage.\n"
+"La résolution et le suréchantillonnage ne la changent pas."
+msgstr ""
+"当前预算：%u，随宽屏设置和绘制距离变化。\n"
+"分辨率和超采样不会改变预算。"
+
+msgid "Course de nuit"
+msgstr ""
+
+msgid "Courir de nuit"
+msgstr ""
+
+msgid "Le même interrupteur que « Ambiance » sur l'accueil. Pris en compte à la prochaine course."
+msgstr ""
+
+msgid "Ce que la nuit change"
+msgstr ""
+
+msgid "La nuit a son propre rendu : Matériel Direct3D 12, résolution Natif direct, double tampon, lissage 120 images/s et décor en volume."
+msgstr ""
+
+msgid "Vos réglages de jour restent enregistrés : ils reviennent dès que vous repassez en Jour."
+msgstr ""
+
+msgid "Rendu de nuit en cours ; réglages de jour gardés de côté."
+msgstr ""
+
+msgid "Lumière"
+msgstr ""
+
+msgid "Les mêmes boutons que sur l'accueil ; ils valent de jour comme de nuit."
+msgstr ""
+
+msgid "Ombres et lumière du ciel : version avec tracé de rayons seulement."
+msgstr ""
+
+msgid "Deux pilotes sur le même ordinateur, chacun sur son écran et avec sa propre manette ou son volant. Il faut deux écrans branchés. Lancez-le avec le bouton « Deux joueurs · deux écrans » de l'accueil."
+msgstr ""
+
+msgid "Trois pilotes : à l'étude, pas encore possible."
+msgstr ""
+
+msgid "Jeu en réseau (expérimental, réinitialiser)"
+msgstr "联网游戏（实验性，需重启）"
+
+msgid "Relier à d'autres bornes"
+msgstr "连接其他街机"
+
+msgid "Port de cette borne"
+msgstr "本机端口"
+
+msgid "Borne suivante (hôte:port)"
+msgstr "下一台街机（主机:端口）"
+
+msgid "Synchroniser les images (chaque borne attend la principale)"
+msgstr "同步帧（各街机等待主机）"
+
+msgid "Réseau : %s"
+msgstr "网络：%s"
+
+msgid ""
+"Les bornes se relient en anneau par le réseau (Wi-Fi ou câble) : chacune écoute sur son\n"
+"port et se connecte à la suivante ; à deux, chacune a l'autre pour suivante. Tous les\n"
+"ordinateurs peuvent prendre le même port, par exemple 15112, et Borne suivante =\n"
+"adresse de l'autre ordinateur:15112. En mode test (F2) > GAME SYSTEM, régler LINK ID\n"
+"(une MASTER, les autres SLAVE) et un CAR NUMBER différent sur chacune. Le jeu de 1994\n"
+"(révision A) permet le jeu en réseau."
+msgstr ""
+"各街机通过 Wi-Fi 或网线组成环形网络。每台监听自己的端口，\n"
+"并连接下一台。两台时互相连接。所有电脑都可使用相同端口，\n"
+"例如 15112。在“下一台街机”中填写另一台电脑的地址和 :15112。\n"
+"在测试模式（F2）的 GAME SYSTEM 中设置 LINK ID（一台 MASTER，其余 SLAVE），\n"
+"并为各街机设置不同的 CAR NUMBER。\n"
+"1994 年版游戏（Revision A）支持联网游玩。"
+
+msgid "Manette : %s"
+msgstr "手柄：%s"
+
+msgid "aucune connectée"
+msgstr "未连接"
+
+msgid "Volants et joysticks : %s"
+msgstr "方向盘和摇杆：%s"
+
+msgid "aucun connecté"
+msgstr "未连接"
+
+msgid "Direction"
+msgstr "转向"
+
+msgid "Accélérateur"
+msgstr "油门"
+
+msgid "Frein"
+msgstr "刹车"
+
+msgid "Zone morte"
+msgstr "死区"
+
+msgid "Inverser la direction"
+msgstr "反转转向"
+
+msgid "Zone morte du volant (expérimental)"
+msgstr "方向盘死区（实验性）"
+
+msgid "Sensibilité du volant"
+msgstr "方向盘灵敏度"
+
+msgid ""
+"100 %% : linéaire. Plus bas : plus doux près du centre. Plus haut : plus vif.\n"
+"Seulement pour l'axe de direction d'un volant ou joystick ; le braquage complet est conservé."
+msgstr ""
+"100 %% 为线性响应。越低，中心附近越平缓；越高，响应越灵敏。\n"
+"仅影响方向盘或摇杆的转向轴，最大转向幅度不变。"
+
+msgid "Sensibilité du stick (manette)"
+msgstr "手柄摇杆灵敏度"
+
+msgid "Vitesse de braquage (manette)"
+msgstr "手柄转向速度"
+
+msgid "Immédiate"
+msgstr "立即"
+
+msgid ""
+"Stick de la manette seulement. Sensibilité : plus bas, plus doux près du centre (braquage complet gardé).\n"
+"Vitesse : à quelle vitesse le volant du jeu suit le stick, par image (100 %% : aussitôt)."
+msgstr ""
+"仅影响手柄摇杆。降低灵敏度可使中心附近响应更平缓，最大转向幅度不变。\n"
+"速度决定虚拟方向盘每帧跟随摇杆的快慢（100 %% 为立即响应）。"
+
+msgid ""
+"Gâchettes, sticks, volants et pédales sont analogiques. Pour affecter un axe de volant ou de pédale,\n"
+"cliquez sur son bouton, puis tournez le volant ou appuyez sur la pédale aussi loin que vous voulez\n"
+"le braquage ou la course complète, et relâchez : cela fixe sa plage."
+msgstr ""
+"扳机、摇杆、方向盘和踏板均为模拟输入。要绑定方向盘或踏板的轴，\n"
+"点击对应按钮，再将方向盘或踏板移动到希望作为最大幅度的位置，\n"
+"然后松开以设定行程范围。"
+
+msgid "Ancienne prise en charge des volants Logitech (redémarrer le jeu)"
+msgstr "旧版罗技方向盘支持（需重启游戏）"
+
+msgid ""
+"Volants Logitech par le pilote du système : nécessaire pour un volant listé mais qui ne fait\n"
+"rien quand on l'affecte (le Driving Force d'origine). Décoché : le pilote de SDL, qui donne\n"
+"le retour de force aux volants récents sous macOS. Après un changement, redémarrez et\n"
+"affectez de nouveau les commandes du volant."
+msgstr ""
+"对于已列出但绑定时无响应的罗技方向盘（如原版 Driving Force），\n"
+"需使用系统驱动。取消勾选后使用 SDL 驱动，\n"
+"该驱动为 macOS 上较新的方向盘提供力反馈。\n"
+"更改后请重启游戏并重新绑定方向盘。"
+
+msgid "Retour de force (expérimental)"
+msgstr "力反馈（实验性）"
+
+msgid "Coupé"
+msgstr "关闭"
+
+msgid "Inverser la force"
+msgstr "反转反馈力"
+
+msgid "Journal du retour de force"
+msgstr "力反馈日志"
+
+msgid "Centrage calculé par le jeu"
+msgstr "游戏辅助回中"
+
+msgid ""
+"Pour un volant qui pousse aux chocs mais ne se recentre pas dans les virages : son pilote\n"
+"Linux n'a pas d'effet de ressort (la 1re ligne du journal dit \"spring no\").\n"
+"Le recentrage du jeu est alors calculé ici d'après la position du volant et\n"
+"envoyé comme une force constante. Laissez décoché si le volant se recentre déjà."
+msgstr ""
+"如果方向盘有碰撞反馈却不会在弯道回中，Linux 驱动可能不支持弹簧效果。\n"
+"此时日志首行会显示“spring no”。\n"
+"游戏可以根据方向盘位置计算回中力并以恒定力发送。\n"
+"如果方向盘已能回中，请保持关闭。"
+
+msgid ""
+"Le moteur du volant de la borne (recentrage, résistance, volant qui tire), sur l'appareil\n"
+"affecté à la direction ; une manette vibre quand la voiture est poussée. Actuellement : %s.\n"
+"Volants et retour de force ne sont pas encore testés sur du vrai matériel : avis bienvenus.\n"
+"Le journal va dans daytona.log, à côté de launcher.ini sous Windows, sinon dans le terminal."
+msgstr ""
+"在绑定的转向设备上模拟街机方向盘电机的回中、阻力和反拉效果。\n"
+"赛车被撞时，手柄会振动。当前：%s。\n"
+"尚未在实际方向盘硬件上测试力反馈，欢迎反馈。\n"
+"Windows 上日志写入 launcher.ini 旁的 daytona.log，其他系统输出到终端。"
+
+msgid "Commande"
+msgstr "控制项"
+
+msgid "Clavier"
+msgstr "键盘"
+
+msgid "Manette"
+msgstr "手柄"
+
+msgid "Volant / joystick (expérimental)"
+msgstr "方向盘／摇杆（实验性）"
+
+msgid "Appuyez sur une touche..."
+msgstr "请按一个键…"
+
+msgid "Appuyez ou bougez..."
+msgstr "请按下或移动控制器…"
+
+msgid "effacer"
+msgstr "清除"
+
+msgid "Aussi loin que voulu, puis relâchez..."
+msgstr "移到所需位置后松开…"
+
+msgid "Appuyez, ou bougez à fond et relâchez..."
+msgstr "按下或移动到底后松开…"
+
+msgid "Échap annule une affectation ; Retour arrière efface une touche."
+msgstr "按 Esc 取消绑定，按退格键清除按键绑定。"
+
+msgid "Remettre les réglages par défaut"
+msgstr "恢复默认设置"
+
+msgid "Volume"
+msgstr "音量"
+
+msgid "Muet"
+msgstr "静音"
+
+msgid "Musique"
+msgstr "音乐"
+
+msgid "Effets"
+msgstr "音效"
+
+msgid ""
+"L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n"
+"100 %% et 100 %% : le mélange de la carte son de la borne."
+msgstr ""
+"平衡音乐和其他声音（发动机、打滑和碰撞）。\n"
+"音乐和其他声音均为 100 %% 和 100 %% 时，使用街机声卡的原版混音。"
+
+msgid "Arcade"
+msgstr "街机"
+
+msgid "La musique de la borne, jouée par sa carte son. Toujours disponible."
+msgstr "使用街机声卡播放原版音乐，始终可用。"
+
+msgid "Saturn / Windows (CD)"
+msgstr "Saturn / Windows（CD）"
+
+msgid "Les pistes du CD, en fichiers WAV que vous avez extraits de votre disque."
+msgstr "从自有 CD 提取的 WAV 音轨。"
+
+msgid "Dreamcast"
+msgstr "Dreamcast"
+
+msgid "Les pistes de la version Dreamcast, en fichiers WAV extraits de votre disque."
+msgstr "从自有 Dreamcast 光盘提取的 WAV 音轨。"
+
+msgid "Dans la ROM"
+msgstr "内置于 ROM"
+
+msgid "3 pistes sur 3 trouvées"
+msgstr "找到 3/3 首"
+
+msgid "%d pistes sur 3 trouvées"
+msgstr "找到 %d/3 首"
+
+msgid "Fichiers absents"
+msgstr "缺少文件"
+
+msgid "Choisie"
+msgstr "已选择"
+
+msgid "Dossier des musiques (vide : musiques-locales, à côté du jeu)"
+msgstr "音乐文件夹（留空则使用游戏目录中的 musiques-locales）"
+
+msgid "Les fichiers restent sur ce PC : le jeu ne les copie ni ne les envoie. S'il manque une piste, la musique de la borne la remplace."
+msgstr "文件保留在此电脑上。游戏不会复制或上传文件。缺少曲目时将播放街机原曲。"
+
+msgid "Moteur du son"
+msgstr "音频引擎"
+
+msgid "Son natif (expérimental, réinitialiser)"
+msgstr "原生音频（实验性，需重启）"
+
+msgid "Séquenceur et mixeur natifs ; le son de référence reste disponible pour comparer."
+msgstr "使用原生音序器和混音器，仍可切回参考音频进行比较。"
+
+msgid "Impossible de lancer la course."
+msgstr ""
+
+msgid "SÃ©lectionnez votre ROM et activez deux Ã©crans en bureau Ã©tendu."
+msgstr ""
+
+msgid " sur un écran à %.2f Hz"
+msgstr "，屏幕刷新率为 %.2f Hz"
+
+msgid "vitesse de la borne, 57,52 images/s%s"
+msgstr "街机原速，57.52 帧/秒%s"
+
+msgid "à chaque rafraîchissement"
+msgstr "每次刷新"
+
+msgid "tous les %d rafraîchissements"
+msgstr "每 %d 次刷新"
+
+msgid ", vitesse %+.1f %%"
+msgstr "，速度 %+.1f %%"
+
+msgid "calé, %.2f images/s, une image %s%s%s"
+msgstr "已同步，%.2f 帧/秒，每帧%s%s%s"
+
+msgid "VRR, 57,52 images/s, chacune tenue 17,38 ms%s"
+msgstr "VRR，57.52 帧/秒，每帧显示 17.38 毫秒%s"
+
+msgid "Volant générique"
+msgstr ""
+
+msgid "Pédalier générique"
+msgstr ""
+
+msgid "Levier générique (H ou séquentiel)"
+msgstr ""
+
+msgid "Frein à main générique"
+msgstr ""
+
+msgid "Boîtier de boutons générique"
+msgstr ""
+
+msgid "Périphérique générique"
+msgstr ""
+
+msgid "volant (mode compatibilité)"
+msgstr ""
+
+msgid "volant à retour de force"
+msgstr ""
+
+msgid "base libre"
+msgstr ""
+
+msgid "Volant (base et jante)"
+msgstr ""
+
+msgid "Pédalier"
+msgstr ""
+
+msgid "Levier de vitesses"
+msgstr ""
+
+msgid "Frein à main"
+msgstr ""
+
+msgid "Boîtier de boutons"
+msgstr ""
+
+msgid "Périphérique"
+msgstr ""
+
+msgid "aucune fonction"
+msgstr ""
+
+msgid "Volant"
+msgstr ""
+
+msgid "Bouton %d"
+msgstr ""
+
+msgid "Volants, pédaliers et leviers : identifier, tester et affecter. Les affectations sont celles de la course."
+msgstr ""
+
+msgid "Périphériques connectés"
+msgstr ""
+
+msgid "Aucun. Branchez le volant, attendez quelques secondes ; sous Windows, vérifiez qu'il apparaît dans « Configurer les contrôleurs de jeu USB » (joy.cpl)."
+msgstr ""
+
+msgid "Choisissez un périphérique à gauche."
+msgstr ""
+
+msgid "USB %04x:%04x, %d boutons, %d axes, %d croix%s"
+msgstr ""
+
+msgid ", aussi vu comme manette"
+msgstr ""
+
+msgid "Modèle non reconnu%s : profil générique. Choisissez le modèle ci-dessous s'il figure dans la liste."
+msgstr ""
+
+msgid "La jante envoie ses boutons par la base : SDL ne dit pas quelle jante est montée."
+msgstr ""
+
+msgid "Automatique : "
+msgstr ""
+
+msgid "Modèle"
+msgstr ""
+
+msgid " (conflit)"
+msgstr ""
+
+msgid "Axe %d"
+msgstr ""
+
+msgid "Actuellement : %s"
+msgstr ""
+
+msgid "Aucune fonction"
+msgstr ""
+
+msgid "Aussi loin que voulu, puis relâchez... (Échap : annuler)"
+msgstr ""
+
+msgid "Bougez l'axe à fond puis relâchez (Échap : annuler)"
+msgstr ""
+
+msgid ""
+"Bouton %d%s : %s%s\n"
+msgstr ""
+
+msgid " (appuyé)"
+msgstr ""
+
+msgid "Hors dessin : boutons %d à %d. Appuyez pour les voir ici."
+msgstr ""
+
+msgid "Conflit : %s et %s sur la même commande (%s)."
+msgstr ""
+
+msgid "Braquage"
+msgstr ""
+
+msgid "Levier : %s   Grille en H : %s   Séquentiel : %s%s"
+msgstr ""
+
+msgid "affecté"
+msgstr ""
+
+msgid "non affecté"
+msgstr ""
+
+msgid " (non affecté)"
+msgstr ""
+
+msgid "Retour de force et vibrations"
+msgstr ""
+
+msgid "Avant un essai : mains hors du volant, rien autour. L'essai s'arrête seul à la fin."
+msgstr ""
+
+msgid "Intensité de l'essai"
+msgstr ""
+
+msgid "Forte intensité : une base directe peut tourner vivement."
+msgstr ""
+
+msgid "Effet envoyé au périphérique."
+msgstr ""
+
+msgid "Effet refusé : %s"
+msgstr ""
+
+msgid "Non exposé par ce périphérique ou son pilote."
+msgstr ""
+
+msgid "Tester le retour de force (impulsion vers la droite)"
+msgstr ""
+
+msgid "Vers la gauche"
+msgstr ""
+
+msgid "Force constante (1,5 s)"
+msgstr ""
+
+msgid "Ressort (2 s)"
+msgstr ""
+
+msgid "Friction (2 s)"
+msgstr ""
+
+msgid "Vibrations (0,5 s)"
+msgstr ""
+
+msgid "ARRÊT"
+msgstr ""
+
+msgid "Essai en cours..."
+msgstr ""
+
+msgid "Aucun essai en cours."
+msgstr ""
+
+msgid "Indisponible ici : %s."
+msgstr ""
+
+msgid "Pilote du retour de force : %s"
+msgstr ""
+
+msgid "Vibreurs de pédales et pédales actives : pilotés par le logiciel de leur fabricant, pas par SDL ; non pris en charge pour l'instant. Les pédales restent utilisables pour conduire."
+msgstr ""
+
+msgid "L'avez-vous senti tirer vers la droite ?"
+msgstr ""
+
+msgid "L'avez-vous senti tirer vers la gauche ?"
+msgstr ""
+
+msgid "Oui, dans ce sens"
+msgstr ""
+
+msgid "Sens correct : rien à changer."
+msgstr ""
+
+msgid "Non, dans l'autre sens"
+msgstr ""
+
+msgid "« Inverser la force » a été changé ; refaites l'essai pour vérifier."
+msgstr ""
+
+msgid "Rien senti"
+msgstr ""
+
+msgid "Rien senti : augmentez un peu l'intensité, vérifiez le logiciel du fabricant (force globale, mode PC) et que le jeu est autorisé à piloter le volant."
+msgstr ""
+
+msgid "Senti"
+msgstr ""
+
+msgid "Effet senti."
+msgstr ""
+
+msgid "Rien senti : cet effet n'est peut-être pas rendu par ce pilote."
+msgstr ""
+
+msgid "En course : retour de force %d %%%s."
+msgstr ""
+
+msgid ", force inversée"
+msgstr ""
+
+msgid "Journal des commandes (diagnostic)"
+msgstr ""
+
+msgid "Écrit dans daytona.log chaque appui et relâchement, les affectations relues et les actions reçues en course. Utile pour un signalement."
+msgstr ""
+
+# Plus utilisés (no longer used):
+#~ msgid "Réseau"
+
+msgid "Partie en réseau"
+msgstr "网络对战"
+
+msgid "Héberger une partie"
+msgstr "创建对战"
+
+msgid "Partagez le code de la partie avec les autres joueurs."
+msgstr "请将比赛代码分享给其他玩家。"
+
+msgid "Tours sur Beginner, Advanced et Expert. En réseau, l’hôte choisit la durée de la course."
+msgstr "圈数依次对应初级、中级和高级。联网比赛由房主选择赛程。"
+
+msgid "Course terminée"
+msgstr "比赛结束"
+
+msgid "Rejoindre"
+msgstr "加入"
+
+msgid "Collez le code de partie reçu de l'hôte, puis Rejoindre."
+msgstr "粘贴房主发来的对战码，然后点“加入”。"
+
+msgid "Code de partie :"
+msgstr "对战码："
+
+msgid "Copier"
+msgstr "复制"
+
+msgid "Lancer la partie"
+msgstr "开始对战"
+
+msgid "Quitter la partie"
+msgstr "退出对战"
+
+msgid "Les joueurs sur un autre réseau ont besoin que ce port soit ouvert sur votre box."
+msgstr "其他网络的玩家需要你在路由器上开放此端口。"
+
+msgid "Anneau de bornes (ancien mode, réglages à la main)"
+msgstr "机台环网（旧模式，手动设置）"
+
+msgid "Connexion à l'hôte..."
+msgstr "正在连接房主..."
+
+msgid "En attente de joueurs : %d/%d"
+msgstr "等待玩家：%d/%d"
+
+msgid "Dans la partie : %d joueurs. L'hôte lance la course."
+msgstr "已加入：%d名玩家。由房主开始比赛。"
+
+msgid "Relié : borne %d sur %d"
+msgstr "已连接：机台 %d / %d"
+
+msgid "Borne %d sur %d : liaison en cours..."
+msgstr "机台 %d / %d：正在连接..."
+
+msgid "Versions du jeu différentes : l'hôte a la %s, vous la %s."
+msgstr "游戏版本不同：房主是 %s，你是 %s。"
+
+msgid "Port déjà utilisé : impossible d'héberger."
+msgstr "端口已被占用：无法创建对战。"
+
+msgid "Code de partie illisible."
+msgstr "无法识别的对战码。"
+
+msgid "Adresse de l'hôte introuvable."
+msgstr "找不到房主的地址。"
+
+msgid "L'hôte ne répond pas."
+msgstr "房主没有响应。"
+
+msgid "Versions du jeu différentes."
+msgstr "游戏版本不同。"
+
+msgid "La partie est complète (8 bornes)."
+msgstr "对战已满（8台）。"
+
+msgid "La course a déjà commencé."
+msgstr "比赛已经开始。"
+
+msgid "Version de liaison incompatible : mettez le jeu à jour."
+msgstr "联机版本不兼容：请更新游戏。"
+
+msgid "Un joueur a quitté la partie."
+msgstr "有玩家退出了对战。"
+
+msgid "L'hôte a quitté la partie."
+msgstr "房主退出了对战。"
+
+msgid "Un joueur ne suit plus (réseau trop lent)."
+msgstr "有玩家跟不上（网络太慢）。"
+
+msgid "Internet : ouverture du port sur la box..."
+msgstr "互联网：正在路由器上打开端口..."
+
+msgid "Internet : port %d ouvert sur la box (adresse publique %s). Le code marche aussi hors de chez vous."
+msgstr "互联网：路由器端口 %d 已打开（公网地址 %s）。在家以外也能使用此对战码。"
+
+msgid "Internet : la box n'a pas répondu (UPnP désactivé ?). Pour des joueurs hors de chez vous, ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "互联网：路由器没有响应（UPnP 已关闭？）。如需让家以外的玩家加入，请在路由器设置中把 TCP 端口 %d 转发到这台电脑。"
+
+msgid "Internet : la box a refusé d'ouvrir le port. Ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "互联网：路由器拒绝打开端口。请在路由器设置中把 TCP 端口 %d 转发到这台电脑。"
+
+msgid "Internet : la box n'a pas d'adresse publique (partagée par l'opérateur). Seuls les joueurs de votre réseau peuvent rejoindre."
+msgstr "互联网：路由器没有公网地址（与运营商共享）。只有同一网络的玩家可以加入。"
+
+msgid "Relais Internet"
+msgstr "互联网中继"
+
+msgid "Pour jouer avec des amis hors de chez vous sans régler la box. Tous les joueurs mettent la même adresse."
+msgstr "无需设置路由器，就能和家以外的朋友一起玩。所有玩家填写同一个地址。"
+
+msgid "Relais Internet : connexion..."
+msgstr "互联网中继：正在连接..."
+
+msgid "Relais Internet : prêt. Les joueurs hors de chez vous passent par lui si besoin."
+msgstr "互联网中继：已就绪。家以外的玩家在需要时会经由它连接。"
+
+msgid "Partie rejointe par le relais Internet."
+msgstr "已通过互联网中继加入。"
+
+msgid "Relais Internet : en attente de la box..."
+msgstr "互联网中继：正在等待路由器..."
+
+msgid "Passage par le relais Internet..."
+msgstr "正在经由互联网中继..."
+
+msgid "Relais Internet injoignable."
+msgstr "无法连接互联网中继。"
+
+msgid "Le relais Internet a refusé la connexion."
+msgstr "互联网中继拒绝了连接。"
+
+msgid "Adresse du relais Internet illisible."
+msgstr "互联网中继地址无法识别。"
+
+msgid "Relais Internet : impossible d'ouvrir le pont local."
+msgstr "互联网中继：无法打开本地桥接。"
+
+msgid "Le relais ne trouve pas cette partie (l'hôte n'y est pas)."
+msgstr "中继找不到这场对战（主机不在）。"
+
+msgid "Partie pleine sur le relais."
+msgstr "中继上的对战已满。"
+
+msgid "Ce code de partie est déjà utilisé sur le relais."
+msgstr "这个对战码已在中继上使用。"
+
+msgid "Liaison avec le relais Internet perdue."
+msgstr "与互联网中继的连接已断开。"
+
+msgid "Relais Internet non disponible sur ce système."
+msgstr "此系统无法使用互联网中继。"
+
+msgid "Course choisie par l'hôte : %s, %d tours"
+msgstr "主机选择的比赛：%s，%d圈"
+
+msgid "Course terminée. En attente des autres joueurs : %d/%d"
+msgstr "比赛结束。正在等待其他玩家：%d/%d"
+
+msgid "Connexion aux autres joueurs..."
+msgstr "正在连接其他玩家..."
+
+msgid "Sur la ligne de départ : %d joueurs sur %d"
+msgstr "已到起跑线：%d 人，共 %d 人"
+
+msgid "Pilotes prêts : %d/%d"
+msgstr "已准备的车手：%d/%d"
+
+msgid "Je suis prêt"
+msgstr "我准备好了"
+
+msgid "Copier le lien d’invitation"
+msgstr "复制邀请链接"
+
+msgid "Inviter sur Discord"
+msgstr "在 Discord 上邀请"
+
+msgid "Envoi impossible. Réessayez ou copiez le lien."
+msgstr "发送失败。请重试或复制链接。"
+
+msgid "Envoi sur Discord…"
+msgstr "正在发送到 Discord…"
+
+msgid "Invitation publiée sur Discord."
+msgstr "邀请已发布到 Discord。"
+
+msgid "Créer une course et inviter sur Discord"
+msgstr "创建比赛并在 Discord 上邀请"
+
+msgid "Annonce Discord indisponible. Partagez le code ou le lien."
+msgstr "无法发布邀请。请分享代码或链接。"
+
+msgid "Salle d’attente"
+msgstr "比赛大厅"
+
+msgid "Prêt · Annuler"
+msgstr "已准备 · 取消"
+
+msgid "Joueurs dans la salle"
+msgstr "大厅中的玩家"
+
+msgid "Hôte"
+msgstr "房主"
+
+msgid "Vous"
+msgstr "你"
+
+msgid "Autre pilote %d"
+msgstr "其他车手 %d"
+
+msgid "Panneau de Beginner"
+msgstr "Beginner 广告牌"
+
+msgid "Yeux d'origine"
+msgstr "原版眼睛"
+
+msgid "Logo RUA animé"
+msgstr "RUA 动态标志"
+
+msgid "Mire de couleurs"
+msgstr "彩条测试图"
+
+msgid "Sur le panneau avant Sonic, en rendu matériel Direct3D 12."
+msgstr "显示在索尼克前方的广告牌上，需要 Direct3D 12 硬件渲染。"
+
+msgid "Impossible d'enregistrer ce choix."
+msgstr "无法保存此选项。"
+
+msgid "Lecteur en course"
+msgstr "比赛音乐播放器"
+
+msgid "Ma liste de lecture"
+msgstr "我的播放列表"
+
+msgid "Afficher dans le HUD"
+msgstr "在 HUD 中显示"
+
+msgid "Aléatoire"
+msgstr "随机播放"
+
+msgid "Un morceau en boucle"
+msgstr "单曲循环"
+
+msgid "Boucle complète"
+msgstr "列表循环"
+
+msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgstr "循环播放整个列表、单曲循环或随机播放。"
+
+msgid "Choisir un dossier..."
+msgstr "选择文件夹..."
+
+msgid "Actualiser"
+msgstr "刷新"
+
+msgid "Dossier par défaut"
+msgstr "默认文件夹"
+
+msgid "Lecture du dossier..."
+msgstr "正在扫描文件夹..."
+
+msgid "Aucun morceau lisible. Musique habituelle conservée."
+msgstr "没有可播放的曲目。将继续使用原来的配乐。"
+
+msgid "Morceaux disponibles : %d"
+msgstr "可用曲目：%d"
+
+msgid "Précédent"
+msgstr "上一首"
+
+msgid "Lecture / Pause"
+msgstr "播放 / 暂停"
+
+msgid "Suivant"
+msgstr "下一首"
+
+msgid "Mode de lecture"
+msgstr "播放模式"
+
+msgid "Déjà utilisée"
+msgstr "已占用"
+
+msgid "Touche réservée ou déjà attribuée."
+msgstr "按键已保留或已分配。"
+
+msgid "Appuyez sur une touche. Échap pour annuler."
+msgstr "请按一个键。按 Esc 取消。"
+
+msgid "WAV, MP3 et FLAC. Position et taille dans Image et HUD."
+msgstr "支持 WAV、MP3 和 FLAC。可在“画面与 HUD”中调整位置和大小。"
+
+msgid "Rétablir les touches"
+msgstr "重置快捷键"
+
+msgid "Bande-son du circuit"
+msgstr "赛道配乐"
+
+msgid "Répéter la liste / Répéter le titre / Aléatoire"
+msgstr "列表循环 / 单曲循环 / 随机播放"
+
+msgid "Maj G"
+msgstr "左 Shift"
+
+msgid "Maj D"
+msgstr "右 Shift"
+
+msgid "Vérifie la touche dans Réglages > Son"
+msgstr "请在“设置 > 声音”中检查按键"
+
+msgid "Liste vide - voir Son"
+msgstr "列表为空，请查看声音设置"
+
+msgid "Choisir le dossier dans Réglages > Son"
+msgstr "在“设置 > 声音”中选择文件夹"
+
+msgid "Ouvrir le dossier"
+msgstr "打开文件夹"
+
+msgid "Dossier inaccessible. Choisis un dossier dans Réglages > Son."
+msgstr "无法打开此文件夹。请在“设置 > 声音”中选择文件夹。"
+
+msgid "Temps"
+msgstr "圈速"
+
+msgid "Position"
+msgstr "名次"
+
+msgid "Minicarte"
+msgstr "小地图"
+
+msgid "Glissez un élément dans l’image, ou sélectionnez son nom puis cliquez à l’endroit voulu."
+msgstr "拖动画面中的元素，或先选择名称，再点击要放置的位置。"
+
+msgid "Lecteur visible en course"
+msgstr "比赛中显示播放器"
+
+msgid "Taille"
+msgstr "大小"
+
+msgid "Replacer en bas à gauche"
+msgstr "重置到左下角"
+
+msgid "Style du lecteur"
+msgstr "播放器样式"
+
+msgid "Autoradio vert"
+msgstr "绿色车载音响"
+
+msgid "Autoradio ambre"
+msgstr "琥珀色车载音响"
+
+msgid "Moderne"
+msgstr "现代"
+
+msgid "Cassette audio"
+msgstr "磁带"
+
+msgid "Cassette or"
+msgstr "金色磁带"
+
+msgid "Cassette argent"
+msgstr "银色磁带"
+
+msgid "Cassette aléatoire"
+msgstr "随机磁带"
+
+msgid "Masquer après 5 s"
+msgstr "5 秒后隐藏"
+
+msgid "Aperçu. Activez la liste de lecture dans Son."
+msgstr "仅供预览。请在“声音”中启用播放列表。"
+
+msgid "Aperçu simulé"
+msgstr "模拟预览"
+
+msgid "Rétablir au centre"
+msgstr "重置到中央"
+
+msgid "Rétablir aux bords"
+msgstr "重置到边缘"
+
+msgid "Compact"
+msgstr "紧凑"
+
+msgid "Vol -"
+msgstr "音量 -"
+
+msgid "Vol +"
+msgstr "音量 +"
+
+msgid "Préc."
+msgstr "上一首"
+
+msgid "Suiv."
+msgstr "下一首"
+
+msgid "Lire"
+msgstr "播放"
+
+msgid "Langue / Language"
+msgstr "语言 / Language"
+
+msgid "Pause"
+msgstr "暂停"
+
+msgid "VOL"
+msgstr "音量"
+
+msgid "Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."
+msgstr "在主界面选择 2 人或 3 人，然后点击开始。赛道为白天的 Beginner。双人时可使用两个手柄，无需连接方向盘。其他情况下，1 号玩家使用键盘或方向盘，其余玩家各用一个手柄。"
+
+msgid "Annonces de course"
+msgstr "比赛播报"
+
+msgid "Départ, points de contrôle et dernier tour. Les autres voix restent audibles."
+msgstr "仅控制发车、检查点和最后一圈的播报。其他语音仍会播放。"
+
+msgid "Mode de jeu (cliquer à nouveau : durée)"
+msgstr "游戏模式（再次点击可更改圈数）"
+
+msgid "Normale"
+msgstr "普通"
+
+msgid "%s · %d tours"
+msgstr "%s · %d圈"
+
+msgid "Endurance"
+msgstr "耐力赛"
+
+msgid "Durée de course"
+msgstr "比赛圈数"
+
+msgid "Normale (8, 4 et 2 tours)"
+msgstr "普通赛（8、4、2圈）"
+
+msgid "Grand Prix (20, 10 et 5 tours)"
+msgstr "大奖赛（20、10、5圈）"
+
+msgid "Endurance (80, 40 et 20 tours)"
+msgstr "耐力赛（80、40、20圈）"
+
+msgid "Inviter sur WhatsApp"
+msgstr "在 WhatsApp 上邀请"
+
+msgid "Créer une course et inviter sur WhatsApp"
+msgstr "创建比赛并在 WhatsApp 上邀请"
+
+msgid "Viens courir avec moi sur Daytona Reborn !"
+msgstr "来 Daytona Reborn 和我一起比赛吧！"
+
+msgid "Il te faut le jeu installé, dans la même version que moi : %s"
+msgstr "你需要安装与我相同版本的游戏：%s"
+
+msgid "WhatsApp ne s’est pas ouvert. Copiez le lien."
+msgstr "WhatsApp 未能打开。请复制链接。"
+
+msgid "Mises à jour"
+msgstr "更新"
+
+msgid "Ma musique (MP3)"
+msgstr "我的音乐 (MP3)"
+
+msgid "Choisir mes fichiers audio..."
+msgstr "选择我的音频文件..."
+
+msgid "Remplace la sélection. MP3, WAV, FLAC. Les fichiers restent à leur emplacement."
+msgstr "替换当前选择。支持 MP3、WAV、FLAC。文件保留在原位置。"
+
+msgid "Sélection impossible. Tu peux saisir le chemin complet d’un fichier local :"
+msgstr "无法选择。你可以输入本地文件的完整路径："

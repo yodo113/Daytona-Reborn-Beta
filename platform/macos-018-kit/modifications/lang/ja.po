@@ -1,0 +1,1708 @@
+# Daytona Arcade Native: ja
+
+msgid "Tourner à gauche"
+msgstr "左に曲がる"
+
+msgid "Tourner à droite"
+msgstr "右に曲がる"
+
+msgid "Accélérer"
+msgstr "アクセル"
+
+msgid "Freiner"
+msgstr "ブレーキ"
+
+msgid "Vitesse 1"
+msgstr "1速"
+
+msgid "Vitesse 2"
+msgstr "2速"
+
+msgid "Vitesse 3"
+msgstr "3速"
+
+msgid "Vitesse 4"
+msgstr "4速"
+
+msgid "Monter un rapport"
+msgstr "シフトアップ"
+
+msgid "Descendre un rapport"
+msgstr "シフトダウン"
+
+msgid "Vue 1 (rouge)"
+msgstr "視点1（赤）"
+
+msgid "Vue 2 (bleue)"
+msgstr "視点2（青）"
+
+msgid "Vue 3 (jaune)"
+msgstr "視点3（黄）"
+
+msgid "Vue 4 (verte)"
+msgstr "視点4（緑）"
+
+msgid "Pièce"
+msgstr "コイン"
+
+msgid "Start"
+msgstr "スタート"
+
+msgid "Test"
+msgstr "テスト"
+
+msgid "Service"
+msgstr "サービス"
+
+msgid "Bouton "
+msgstr "ボタン "
+
+msgid "Gâchette "
+msgstr "トリガー "
+
+msgid "Axe "
+msgstr "軸 "
+
+msgid "Croix "
+msgstr "方向キー "
+
+msgid "haut"
+msgstr "上"
+
+msgid "bas"
+msgstr "下"
+
+msgid "gauche"
+msgstr "左"
+
+msgid "droite"
+msgstr "右"
+
+msgid " (non connecté)"
+msgstr "（未接続）"
+
+msgid "volant (retour de force)"
+msgstr "ハンドル（フォースフィードバック）"
+
+msgid "volant (retour de force non ouvert ; nouvel essai)"
+msgstr "ハンドル（フォースフィードバック未接続、再試行中）"
+
+msgid "manette (vibrations)"
+msgstr "ゲームパッド（振動）"
+
+msgid "aucun"
+msgstr "なし"
+
+msgid "Impulsion courte"
+msgstr ""
+
+msgid "Force constante"
+msgstr ""
+
+msgid "Effet ressort"
+msgstr ""
+
+msgid "Friction"
+msgstr ""
+
+msgid "Vibrations"
+msgstr ""
+
+msgid "Aucun périphérique choisi."
+msgstr ""
+
+msgid "Le retour de force n'a pas pu être ouvert : "
+msgstr ""
+
+msgid " (un autre logiciel du volant l'utilise peut-être en exclusivité)."
+msgstr ""
+
+msgid "Ce périphérique ne déclare ni retour de force ni vibrations à SDL : pilote absent, mode de compatibilité, ou effets réservés au logiciel du fabricant."
+msgstr ""
+
+msgid "M O D E L   2    /    É D I T I O N   P C"
+msgstr "MODEL 2    /    PC版"
+
+msgid "Joueur 1"
+msgstr ""
+
+msgid "Joueur 2"
+msgstr ""
+
+msgid "Préparation de la course..."
+msgstr "レースを準備中…"
+
+msgid "Course solo"
+msgstr "シングルレース"
+
+msgid "Préparation de la course à deux…"
+msgstr ""
+
+msgid "Quitter la course à deux"
+msgstr ""
+
+msgid "Retour"
+msgstr "戻る"
+
+msgid "Reprendre"
+msgstr "再開"
+
+msgid "Mode de la prochaine course"
+msgstr "次のレースのモード"
+
+msgid "Mode de jeu"
+msgstr "ゲームモード"
+
+msgid "Course normale"
+msgstr "通常レース"
+
+msgid "Time Attack"
+msgstr "タイムアタック"
+
+msgid "Boîte de la prochaine course"
+msgstr "次のレースの変速方式"
+
+msgid "Boîte de vitesses"
+msgstr "変速方式"
+
+msgid "Manuelle"
+msgstr "マニュアル"
+
+msgid "Automatique"
+msgstr "オートマチック"
+
+msgid "Ambiance de la course"
+msgstr "レースの時間帯"
+
+msgid "Nuit"
+msgstr "夜"
+
+msgid "Jour"
+msgstr "昼"
+
+msgid "Musique de course"
+msgstr "レース BGM"
+
+msgid "Musique du circuit"
+msgstr "コースの曲"
+
+msgid "Créations Retro Upgrade Atelier"
+msgstr "Retro Upgrade Atelier オリジナル曲"
+
+msgid "Jouer"
+msgstr "プレイ"
+
+msgid "Réglages"
+msgstr "設定"
+
+msgid "Volants"
+msgstr ""
+
+msgid "Quitter"
+msgstr "終了"
+
+msgid "Nouvelle course"
+msgstr "新しいレース"
+
+msgid "Rechercher les mises à jour"
+msgstr ""
+
+msgid "Impossible de lancer la recherche de mises à jour."
+msgstr ""
+
+msgid "Deux joueurs · deux écrans"
+msgstr ""
+
+msgid "Expérimental : Beginner, un écran par joueur. J1 : volant ou clavier. J2 : manette Xbox."
+msgstr ""
+
+msgid "Ombres"
+msgstr ""
+
+msgid "Lumière du ciel"
+msgstr ""
+
+msgid "Lissage 120 i/s"
+msgstr ""
+
+msgid "Pris en compte au prochain lancement du jeu"
+msgstr ""
+
+msgid "Demande le rendu Matériel (Réglages > Affichage)"
+msgstr ""
+
+msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
+msgstr ""
+
+msgid "%s   /   %d × %d"
+msgstr "%s   /   %d × %d"
+
+msgid "SDR (HDR10 : Direct3D 12 requis, redémarrer le jeu)"
+msgstr "SDR（HDR10 には Direct3D 12 が必要。ゲームを再起動してください）"
+
+msgid "SDR (HDR désactivé dans Windows pour cet écran)"
+msgstr "SDR（Windows でこのディスプレイの HDR がオフ）"
+
+msgid "SDR (HDR10 refusé par l'écran ou le pilote)"
+msgstr "SDR（ディスプレイまたはドライバーが HDR10 を拒否）"
+
+msgid "SDR (HDR10 indisponible)"
+msgstr "SDR（HDR10 は使用できません）"
+
+msgid "Choisissez de nouveau le jeu de ROM avec Parcourir."
+msgstr "「参照」からROMセットを選び直してください。"
+
+msgid "Choisissez le jeu de ROM %s (.zip ou .7z)."
+msgstr "%s のROMセット（.zipまたは.7z）を選択してください。"
+
+msgid "Les %d fichiers sont vérifiés."
+msgstr "%d 個のファイルを確認しました。"
+
+msgid "%d fichiers sur %d absents ou incorrects : ce n'est pas le jeu %s."
+msgstr "%d 個中 %d 個のファイルが不足または不正です。%s のセットではありません。"
+
+msgid "Choix de la ROM : "
+msgstr "ROMの選択: "
+
+msgid "Jeu de ROM (zip, 7z)"
+msgstr "ROMセット（zip、7z）"
+
+msgid "Tous les fichiers"
+msgstr "すべてのファイル"
+
+msgid "Jeu"
+msgstr "ゲーム"
+
+msgid "Image et HUD"
+msgstr "画面と HUD"
+
+msgid "Améliorations"
+msgstr "画質向上"
+
+msgid "Commandes"
+msgstr "操作設定"
+
+msgid "Son"
+msgstr "サウンド"
+
+msgid "Multijoueur"
+msgstr "マルチプレイ"
+
+msgid "D A Y T O N A   U S A    /    M O D E L   2"
+msgstr ""
+
+msgid "RÉGLAGES"
+msgstr "設定"
+
+msgid "Échap / B"
+msgstr "Esc / B"
+
+msgid "Réinitialiser"
+msgstr "リセット"
+
+msgid "Démarrer"
+msgstr "スタート"
+
+msgid "Onglet : L / R, %s / %s ou les palettes du volant"
+msgstr ""
+
+msgid "Jeu de ROM"
+msgstr "ROMセット"
+
+msgid "Parcourir donne accès à votre ZIP/7z. Une copie vérifiée est gardée dans l'application."
+msgstr "「参照」で ZIP または 7z ファイルを選択します。検証済みのコピーがアプリ内に保存されます。"
+
+msgid "Parcourir..."
+msgstr "参照…"
+
+msgid "Vérifier"
+msgstr "確認"
+
+msgid "Fichiers"
+msgstr "ファイル"
+
+msgid "Démarrage"
+msgstr ""
+
+msgid "Passer le lanceur"
+msgstr "ランチャーを省略"
+
+msgid "(lance le jeu tout de suite ; Échap ouvre ce lanceur)"
+msgstr "（すぐにゲームを開始。Escでランチャーを開きます）"
+
+msgid "Maintenir le bouton Test"
+msgstr "テストボタンを長押し"
+
+msgid "Ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2."
+msgstr "F2キーを使わずにテストメニューを開き、コインやゲーム種別を設定します。"
+
+msgid "(ouvre le menu de test : réglages des pièces, type de partie ; sans touche F2)"
+msgstr "（F2を使わずにテストメニューを開き、コインやゲーム種別を設定します）"
+
+msgid ""
+"Cochez, puis Démarrer ou Reprendre : une fois le jeu lancé, le bouton Test est maintenu\n"
+"3 secondes, ce qui ouvre le menu de test, puis la case se décoche toute seule.\n"
+"F2, ou tout bouton affecté à Test, fonctionne toujours."
+msgstr ""
+"チェックして「スタート」または「再開」を選ぶと、ゲーム開始時にテストボタンを\n"
+"3秒間押してテストメニューを開きます。その後、チェックは自動で外れます。\n"
+"F2やテストに割り当てたボタンは引き続き使えます。"
+
+msgid "Arcade 4:3 (la borne d'origine)"
+msgstr "アーケード 4:3（オリジナル筐体）"
+
+msgid "21:9 (ultra-large)"
+msgstr "21:9（ウルトラワイド）"
+
+msgid "Format de l'image"
+msgstr "画面の比率"
+
+msgid ""
+"Arcade 4:3 : le cadrage de la borne, centré, avec des bandes sur les côtés d'un écran large.\n"
+"Automatique : la forme de la fenêtre en rendu natif, sinon le 4:3 d'origine.\n"
+"16:10, 16:9, 21:9, 32:9, 48:9 : la scène s'élargit sur les côtés, la voiture garde ses proportions."
+msgstr ""
+"アーケード 4:3：筐体と同じ画面を中央に表示し、ワイド画面では左右に帯が入ります。\n"
+"自動：ネイティブ描画ではウィンドウに合わせ、それ以外は元の4:3で表示します。\n"
+"16:10、16:9、21:9、32:9、48:9：左右に表示範囲を広げ、車の縦横比は維持します。"
+
+msgid "Affichage"
+msgstr "画面"
+
+msgid "API graphique (redémarrer le jeu)"
+msgstr "グラフィックスAPI（再起動が必要）"
+
+msgid "Logiciel (exact)"
+msgstr "ソフトウェア（正確）"
+
+msgid "Matériel (expérimental)"
+msgstr "ハードウェア（試験的）"
+
+msgid "Rendu"
+msgstr "レンダラー"
+
+msgid ""
+"Logiciel : la 3D est calculée par le processeur, comme sur la carte d'arcade. Matériel :\n"
+"par la carte graphique ; en développement, très proche mais pas encore exact au pixel près."
+msgstr ""
+"ソフトウェア：アーケード基板と同様にCPUで3Dを描画。ハードウェア：\n"
+"GPUで描画します。開発中で、元の描画に近いものの画素単位では差があります。"
+
+msgid "Plein écran"
+msgstr "フルスクリーン"
+
+msgid "Cacher la souris pendant le jeu"
+msgstr "プレイ中にマウスポインターを隠す"
+
+msgid ""
+"Pas de pointeur de souris pendant la partie. Il revient quand ce lanceur\n"
+"s'ouvre (Échap) et disparaît de nouveau avec Reprendre."
+msgstr ""
+"レース中はマウスポインターを隠します。Escでランチャーを開くと再表示し、\n"
+"「再開」で再び隠れます。"
+
+msgid "Bureau (sans bordure)"
+msgstr "デスクトップ（ボーダーレス）"
+
+msgid "Mode plein écran"
+msgstr "フルスクリーンモード"
+
+msgid ""
+"Bureau : plein écran à la résolution et à la fréquence du bureau.\n"
+"Un mode : plein écran exclusif à cette résolution et cette fréquence, par exemple\n"
+"un mode à 57,52 Hz créé dans les réglages du pilote graphique."
+msgstr ""
+"デスクトップ：デスクトップと同じ解像度とリフレッシュレートで全画面表示。\n"
+"個別モード：選択した解像度とリフレッシュレートで排他的全画面表示。\n"
+"例：グラフィックスドライバーで作成した57.52 Hzのモード。"
+
+msgid "Cadence d'affichage"
+msgstr "フレーム表示間隔"
+
+msgid "(tout décoché : la vitesse de la borne sur tout écran)"
+msgstr "（すべてオフ：どの画面でもアーケード版の速度）"
+
+msgid "Cadence fluide sur un écran à 57,52 Hz"
+msgstr "57.52 Hzの画面で滑らかに表示"
+
+msgid ""
+"Sur un écran réglé à 57,52 Hz (ou 115,05 Hz), une image du jeu par rafraîchissement (ou deux) :\n"
+"aucune image doublée ou sautée. La vitesse reste celle de la borne, à 1 %% près.\n"
+"Sans effet aux autres fréquences."
+msgstr ""
+"57.52 Hzまたは115.05 Hzでは、ゲームの1フレームを1回または2回の更新で表示します。\n"
+"フレームを重複・スキップせず、アーケードとの差は1 %%以内です。\n"
+"他のリフレッシュレートでは効果がありません。"
+
+msgid "Caler sur l'écran (change la vitesse du jeu)"
+msgstr "画面に同期（ゲーム速度が変化）"
+
+msgid ""
+"Fait tourner le jeu à une cadence qui divise exactement celle de l'écran : chaque image\n"
+"reste affichée le même temps et le mouvement est parfaitement fluide. Sur un écran à\n"
+"60, 120, 180 ou 240 Hz, le jeu tourne à 60 images/s, environ 4 %% plus vite que la borne\n"
+"(57,52) ; avec le son de référence, le son est aussi un peu plus rapide. Sans effet\n"
+"sur un écran à 144 ou 165 Hz, qui ne peut pas caler une cadence proche de la borne :\n"
+"utilisez alors la cadence VRR si l'écran gère G-Sync ou FreeSync.\n"
+"Décoché : le jeu tourne toujours à la vitesse de la borne."
+msgstr ""
+"画面のリフレッシュレートを整数分の一にしたフレームレートで動作し、\n"
+"各フレームを同じ時間表示します。\n"
+"60、120、180、240 Hzでは60フレーム/秒となり、アーケード（57.52）より\n"
+"約4 %%速くなります。基準音声も少し速くなります。\n"
+"144 Hzまたは165 Hzでは、アーケードに近い速度に同期できないため効果がありません。\n"
+"画面がG-SyncまたはFreeSyncに対応していればVRRを使用してください。\n"
+"オフにすると常にアーケード版の速度で動作します。"
+
+msgid "Cadence VRR (G-Sync / FreeSync)"
+msgstr "VRR表示（G-Sync / FreeSync）"
+
+msgid ""
+"Pour un écran à fréquence variable : chaque image dure exactement 1/57,52 s, l'écran\n"
+"se rafraîchit au rythme du jeu et chaque image reste affichée le même temps.\n"
+"Le VRR doit être actif dans l'écran et le pilote graphique ; sur un écran à\n"
+"fréquence fixe, le résultat ressemble au réglage par défaut."
+msgstr ""
+"可変リフレッシュレートの画面向け。各フレームは正確に1/57.52秒続き、\n"
+"画面はゲームに合わせて更新され、各フレームを同じ時間表示します。\n"
+"画面とグラフィックスドライバーの両方でVRRを有効にしてください。\n"
+"固定リフレッシュレートの画面では既定の設定に近い結果になります。"
+
+msgid "Actuellement : %s."
+msgstr "現在：%s。"
+
+msgid "Double tampon"
+msgstr "ダブルバッファ"
+
+msgid "Simple tampon"
+msgstr "シングルバッファ"
+
+msgid "Une image sur trois"
+msgstr "3フレームに1回"
+
+msgid "Mode de dessin"
+msgstr "描画モード"
+
+msgid ""
+"Double tampon : chaque image est dessinée, comme dans le jeu. Simple tampon : une sur deux ;\n"
+"une image sur trois : une sur trois. Plus rapide ; le jeu lui-même n'est pas ralenti."
+msgstr ""
+"ダブルバッファは全フレーム、シングルバッファは2フレームに1回描画します。\n"
+"3フレームに1回なら負荷がさらに下がります。ゲーム速度は変わりません。"
+
+msgid "Natif 2x"
+msgstr "ネイティブ2倍"
+
+msgid "Désactivé"
+msgstr "オフ"
+
+msgid "Natif direct"
+msgstr "ネイティブ直接描画"
+
+msgid "Résolution du rendu"
+msgstr "描画解像度"
+
+msgid ""
+"Les modes natifs suivent la fenêtre sous Direct3D 12.\n"
+"2x à 4x agrandissent la résolution d'origine."
+msgstr ""
+"Direct3D 12のネイティブモードはウィンドウサイズに合わせます。\n"
+"2倍から4倍は元の解像度を拡大します。"
+
+msgid "Compteurs au bord de l'écran (expérimental)"
+msgstr "計器を画面端に配置（試験的）"
+
+msgid "Étirer le fond du ciel (expérimental)"
+msgstr "空の背景を引き伸ばす（試験的）"
+
+msgid ""
+"Montre davantage de la scène sur les côtés. Les compteurs restent en 4:3 au centre, ou bien\n"
+"les temps au tour, la position et les cartes passent sur les bords. En course, le ciel\n"
+"des côtés est bleu uni, ou bien l'image du ciel du jeu étirée sur tout l'écran."
+msgstr ""
+"左右に表示する背景の範囲を広げます。計器は中央の4:3内に表示するか、\n"
+"ラップタイム、順位、マップを画面端に移せます。レース中の空は左右を青一色にするか、\n"
+"ゲームの空画像を画面全体まで引き伸ばせます。"
+
+msgid "La plus courte"
+msgstr "最短"
+
+msgid "Plus courte"
+msgstr "短い"
+
+msgid "Par défaut"
+msgstr "既定"
+
+msgid "Plus loin"
+msgstr "長い"
+
+msgid "Le plus loin"
+msgstr "最長"
+
+msgid "Distance d'affichage"
+msgstr "描画距離"
+
+msgid ""
+"Le décor autour du circuit. L'écran large ajoute aussi le décor sur les côtés.\n"
+"Plus court réduit la portée ; plus loin ajoute arbres et bâtiments, pas la route."
+msgstr ""
+"コース周辺の背景を調整します。ワイド画面では左右の背景も増えます。\n"
+"短くすると描画範囲が狭まり、長くすると木や建物が増えます。道路の範囲は変わりません。"
+
+msgid "Décor en volume"
+msgstr "立体背景"
+
+msgid ""
+"Sapins en volume, tribunes pleines, piliers sous le pont de Dinosaur Canyon.\n"
+"Pris en compte au prochain lancement du jeu."
+msgstr ""
+"立体的な針葉樹、観客席の補完、Dinosaur Canyonの橋脚を表示します。\n"
+"次回起動時に適用されます。"
+
+msgid "Voitures adverses toujours détaillées"
+msgstr "ライバル車を常に高精細に表示"
+
+msgid ""
+"Un seul modèle, le plus détaillé, à toutes les distances : plus de voitures\n"
+"qui changent d'aspect en approchant. Pris en compte au prochain lancement du jeu."
+msgstr ""
+"すべての距離で同じ高精細モデルを使い、\n"
+"近づいたときに車の見た目が変わるのを防ぎます。次回起動時に適用されます。"
+
+msgid "Ombres du soleil (ray tracing, expérimental)"
+msgstr "太陽の影（レイトレーシング、試験的）"
+
+msgid ""
+"Ombres projetées par le soleil du jeu (Direct3D 12, carte compatible ray tracing,\n"
+"résolution native). Pris en compte au prochain lancement du jeu."
+msgstr ""
+"ゲーム内の太陽による影を表示します。Direct3D 12、レイトレーシング対応GPU、\n"
+"ネイティブ解像度が必要です。次回起動時に適用されます。"
+
+msgid "Lumière du ciel (expérimental)"
+msgstr "天空光（試験的）"
+
+msgid ""
+"Le ciel éclaire de partout : plus sombre sous les voitures, sous le portique,\n"
+"au pied des murs. Pris en compte au prochain lancement du jeu."
+msgstr ""
+"空から全方向に光が届き、車の下、ゲートの下、壁の根元は暗くなります。\n"
+"次回起動時に適用されます。"
+
+msgid "%d degrés"
+msgstr "%d 度"
+
+msgid "celle du jeu"
+msgstr "ゲーム既定"
+
+msgid "Hauteur du soleil"
+msgstr "太陽の高度"
+
+msgid ""
+"La direction reste celle du soleil du jeu. Plus bas, les ombres s'allongent\n"
+"(comme en fin d'après-midi). Pris en compte au prochain lancement du jeu."
+msgstr ""
+"太陽の方角は元のままです。高度を下げると夕方のように影が長くなります。\n"
+"次回起動時に適用されます。"
+
+msgid "Lissage 120 images/s (expérimental)"
+msgstr "120フレーム/秒の補間（試験的）"
+
+msgid ""
+"Images intermédiaires entre celles du jeu. Demande le rendu Matériel et le double\n"
+"tampon.\n"
+"Pris en compte au prochain lancement du jeu."
+msgstr ""
+"ゲームのフレーム間を補間します。ハードウェア描画と\n"
+"ダブルバッファが必要です。\n"
+"次回起動時に適用されます。"
+
+msgid "PC (sRGB)"
+msgstr "PC（sRGB）"
+
+msgid "Borne %d,%d"
+msgstr "アーケード %d.%d"
+
+msgid "Couleurs de l'écran (redémarrer le jeu)"
+msgstr "画面の色（再起動が必要）"
+
+msgid ""
+"Borne 2,2 à 2,6 : les couleurs du jeu comme sur l'écran à tube de la borne,\n"
+"plus profondes et moins délavées. Conseillé : 2,4 (réglage par défaut).\n"
+"PC : les mêmes couleurs avec la courbe d'un écran de PC, plus claires."
+msgstr ""
+"アーケード 2.2〜2.6：筐体のブラウン管モニターに近い色合いで、\n"
+"より深みがあり、白っぽさが抑えられます。推奨値は 2.4（既定値）です。\n"
+"PC：同じ色を PC モニターの特性で表示し、より明るく見えます。"
+
+msgid "Saturation des couleurs (redémarrer le jeu)"
+msgstr "彩度（再起動が必要）"
+
+msgid "100 %% (origine)"
+msgstr "100 %%（オリジナル）"
+
+msgid "Plus de 100 %% : des couleurs plus vives. 100 %% : les couleurs du jeu telles quelles."
+msgstr "100 %%を超えると色が鮮やかになり、100 %%では元の色合いになります。"
+
+msgid "Affichage HDR10"
+msgstr "HDR10 出力"
+
+msgid "Sortie actuelle : %s"
+msgstr "現在の出力：%s"
+
+msgid ""
+"Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\n"
+"S'applique tout de suite ; le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."
+msgstr ""
+"Windows で HDR に設定したディスプレイ向け（ハードウェア描画）。API が自動のときは Direct3D 12 を使用します。\n"
+"すぐに反映されます。ゲームメニューの右下に、映像が HDR10 か SDR かを表示します。"
+
+msgid "Intensité des couleurs RTX"
+msgstr ""
+
+msgid "Profondeur des noirs HDR10"
+msgstr ""
+
+msgid "En direct. 0 % retrouve les noirs d’origine. Maintenez F8 pour comparer en jeu."
+msgstr ""
+
+msgid "Personnalisé"
+msgstr "カスタム"
+
+msgid "Budget de polygones"
+msgstr "ポリゴン上限"
+
+msgid "Allocation personnalisée"
+msgstr "カスタム上限"
+
+msgid ""
+"Remplace l'allocation automatique. De 1 à 1 000 000.\n"
+"Trop bas, du décor peut manquer ; trop haut, le jeu peut ralentir."
+msgstr ""
+"自動の上限を置き換えます。範囲は1〜1,000,000です。\n"
+"低すぎると背景の一部が消え、高すぎるとゲームが重くなる場合があります。"
+
+msgid ""
+"Allocation actuelle : %u. Elle suit l'écran large et la distance d'affichage.\n"
+"La résolution et le suréchantillonnage ne la changent pas."
+msgstr ""
+"現在の上限は %u です。ワイド画面と描画距離に応じて変わります。\n"
+"解像度とスーパーサンプリングの設定は上限に影響しません。"
+
+msgid "Course de nuit"
+msgstr ""
+
+msgid "Courir de nuit"
+msgstr ""
+
+msgid "Le même interrupteur que « Ambiance » sur l'accueil. Pris en compte à la prochaine course."
+msgstr ""
+
+msgid "Ce que la nuit change"
+msgstr ""
+
+msgid "La nuit a son propre rendu : Matériel Direct3D 12, résolution Natif direct, double tampon, lissage 120 images/s et décor en volume."
+msgstr ""
+
+msgid "Vos réglages de jour restent enregistrés : ils reviennent dès que vous repassez en Jour."
+msgstr ""
+
+msgid "Rendu de nuit en cours ; réglages de jour gardés de côté."
+msgstr ""
+
+msgid "Lumière"
+msgstr ""
+
+msgid "Les mêmes boutons que sur l'accueil ; ils valent de jour comme de nuit."
+msgstr ""
+
+msgid "Ombres et lumière du ciel : version avec tracé de rayons seulement."
+msgstr ""
+
+msgid "Deux pilotes sur le même ordinateur, chacun sur son écran et avec sa propre manette ou son volant. Il faut deux écrans branchés. Lancez-le avec le bouton « Deux joueurs · deux écrans » de l'accueil."
+msgstr ""
+
+msgid "Trois pilotes : à l'étude, pas encore possible."
+msgstr ""
+
+msgid "Jeu en réseau (expérimental, réinitialiser)"
+msgstr "通信プレイ（試験的、再起動が必要）"
+
+msgid "Relier à d'autres bornes"
+msgstr "他のアーケード筐体と接続"
+
+msgid "Port de cette borne"
+msgstr "この筐体のポート"
+
+msgid "Borne suivante (hôte:port)"
+msgstr "次の筐体（ホスト:ポート）"
+
+msgid "Synchroniser les images (chaque borne attend la principale)"
+msgstr "フレームを同期（各筐体は親機を待つ）"
+
+msgid "Réseau : %s"
+msgstr "ネットワーク：%s"
+
+msgid ""
+"Les bornes se relient en anneau par le réseau (Wi-Fi ou câble) : chacune écoute sur son\n"
+"port et se connecte à la suivante ; à deux, chacune a l'autre pour suivante. Tous les\n"
+"ordinateurs peuvent prendre le même port, par exemple 15112, et Borne suivante =\n"
+"adresse de l'autre ordinateur:15112. En mode test (F2) > GAME SYSTEM, régler LINK ID\n"
+"(une MASTER, les autres SLAVE) et un CAR NUMBER différent sur chacune. Le jeu de 1994\n"
+"(révision A) permet le jeu en réseau."
+msgstr ""
+"筐体をWi-Fiまたは有線LANでリング状に接続します。各筐体は自分のポートで待ち受け、\n"
+"次の筐体に接続します。2台なら互いに接続します。全PCで同じポート、\n"
+"例えば15112を使えます。「次の筐体」に相手のアドレスと :15112 を指定します。\n"
+"テストモード（F2）のGAME SYSTEMでLINK ID（1台をMASTER、残りをSLAVE）を設定し、\n"
+"各筐体のCAR NUMBERを別々に設定します。\n"
+"1994年版（Revision A）は通信プレイに対応しています。"
+
+msgid "Manette : %s"
+msgstr "ゲームパッド：%s"
+
+msgid "aucune connectée"
+msgstr "未接続"
+
+msgid "Volants et joysticks : %s"
+msgstr "ハンドルとジョイスティック：%s"
+
+msgid "aucun connecté"
+msgstr "未接続"
+
+msgid "Direction"
+msgstr "ステアリング"
+
+msgid "Accélérateur"
+msgstr "アクセル"
+
+msgid "Frein"
+msgstr "ブレーキ"
+
+msgid "Zone morte"
+msgstr "デッドゾーン"
+
+msgid "Inverser la direction"
+msgstr "ステアリングを反転"
+
+msgid "Zone morte du volant (expérimental)"
+msgstr "ハンドルのデッドゾーン（試験的）"
+
+msgid "Sensibilité du volant"
+msgstr "ハンドルの感度"
+
+msgid ""
+"100 %% : linéaire. Plus bas : plus doux près du centre. Plus haut : plus vif.\n"
+"Seulement pour l'axe de direction d'un volant ou joystick ; le braquage complet est conservé."
+msgstr ""
+"100 %%で線形、低いほど中心付近で穏やかに、高いほど敏感に反応します。\n"
+"ハンドルとジョイスティックのステアリング軸のみ変更し、最大舵角は維持します。"
+
+msgid "Sensibilité du stick (manette)"
+msgstr "スティック感度（ゲームパッド）"
+
+msgid "Vitesse de braquage (manette)"
+msgstr "ステアリング速度（ゲームパッド）"
+
+msgid "Immédiate"
+msgstr "即時"
+
+msgid ""
+"Stick de la manette seulement. Sensibilité : plus bas, plus doux près du centre (braquage complet gardé).\n"
+"Vitesse : à quelle vitesse le volant du jeu suit le stick, par image (100 %% : aussitôt)."
+msgstr ""
+"ゲームパッドのスティックのみ対象です。感度を下げると中心付近の反応が穏やかになり、最大舵角は維持されます。\n"
+"速度はゲーム内のハンドルが各フレームでスティックに追従する速さです（100 %%で即時）。"
+
+msgid ""
+"Gâchettes, sticks, volants et pédales sont analogiques. Pour affecter un axe de volant ou de pédale,\n"
+"cliquez sur son bouton, puis tournez le volant ou appuyez sur la pédale aussi loin que vous voulez\n"
+"le braquage ou la course complète, et relâchez : cela fixe sa plage."
+msgstr ""
+"トリガー、スティック、ハンドル、ペダルはアナログ入力です。ハンドルやペダルの軸を割り当てるには、\n"
+"対応するボタンをクリックし、最大にしたい位置までハンドルを回すかペダルを踏み込み、\n"
+"離して入力範囲を設定します。"
+
+msgid "Ancienne prise en charge des volants Logitech (redémarrer le jeu)"
+msgstr "旧型Logitechハンドルのサポート（再起動が必要）"
+
+msgid ""
+"Volants Logitech par le pilote du système : nécessaire pour un volant listé mais qui ne fait\n"
+"rien quand on l'affecte (le Driving Force d'origine). Décoché : le pilote de SDL, qui donne\n"
+"le retour de force aux volants récents sous macOS. Après un changement, redémarrez et\n"
+"affectez de nouveau les commandes du volant."
+msgstr ""
+"元祖Driving Forceのように一覧には出るものの割り当て時に反応しないLogitech製ハンドルには、\n"
+"システムドライバーが必要です。オフにするとSDLのドライバーを使用し、\n"
+"macOSの新しいハンドルでフォースフィードバックを利用できます。\n"
+"変更後は再起動し、ハンドルを割り当て直してください。"
+
+msgid "Retour de force (expérimental)"
+msgstr "フォースフィードバック（試験的）"
+
+msgid "Coupé"
+msgstr "オフ"
+
+msgid "Inverser la force"
+msgstr "力の向きを反転"
+
+msgid "Journal du retour de force"
+msgstr "フォースフィードバックログ"
+
+msgid "Centrage calculé par le jeu"
+msgstr "ゲームによるセンタリング"
+
+msgid ""
+"Pour un volant qui pousse aux chocs mais ne se recentre pas dans les virages : son pilote\n"
+"Linux n'a pas d'effet de ressort (la 1re ligne du journal dit \"spring no\").\n"
+"Le recentrage du jeu est alors calculé ici d'après la position du volant et\n"
+"envoyé comme une force constante. Laissez décoché si le volant se recentre déjà."
+msgstr ""
+"衝突の反力はあってもカーブでセンターに戻らないハンドルは、Linuxドライバーが\n"
+"スプリング効果に対応していない場合があります（ログの1行目が「spring no」）。\n"
+"この場合はハンドルの位置からゲーム側でセンタリングを計算し、\n"
+"一定の力として送信します。すでにセンターに戻る場合はオフにしてください。"
+
+msgid ""
+"Le moteur du volant de la borne (recentrage, résistance, volant qui tire), sur l'appareil\n"
+"affecté à la direction ; une manette vibre quand la voiture est poussée. Actuellement : %s.\n"
+"Volants et retour de force ne sont pas encore testés sur du vrai matériel : avis bienvenus.\n"
+"Le journal va dans daytona.log, à côté de launcher.ini sous Windows, sinon dans le terminal."
+msgstr ""
+"アーケードのハンドルモーター（センタリング、抵抗、引っ張り）をステアリングに割り当てた機器で再現します。\n"
+"車が押されるとゲームパッドが振動します。現在：%s。\n"
+"実機のハンドルとフォースフィードバックは未検証です。ご意見をお寄せください。\n"
+"Windowsではlauncher.iniと同じ場所のdaytona.log、その他では端末にログを出力します。"
+
+msgid "Commande"
+msgstr "操作項目"
+
+msgid "Clavier"
+msgstr "キーボード"
+
+msgid "Manette"
+msgstr "ゲームパッド"
+
+msgid "Volant / joystick (expérimental)"
+msgstr "ハンドル / ジョイスティック（試験的）"
+
+msgid "Appuyez sur une touche..."
+msgstr "キーを押してください…"
+
+msgid "Appuyez ou bougez..."
+msgstr "押すか動かしてください…"
+
+msgid "effacer"
+msgstr "解除"
+
+msgid "Aussi loin que voulu, puis relâchez..."
+msgstr "設定したい最大位置まで動かして離してください…"
+
+msgid "Appuyez, ou bougez à fond et relâchez..."
+msgstr "押すか最大まで動かしてから離してください…"
+
+msgid "Échap annule une affectation ; Retour arrière efface une touche."
+msgstr "Escで割り当てをキャンセル、Backspaceでキー割り当てを消去します。"
+
+msgid "Remettre les réglages par défaut"
+msgstr "設定を既定値に戻す"
+
+msgid "Volume"
+msgstr "音量"
+
+msgid "Muet"
+msgstr "ミュート"
+
+msgid "Musique"
+msgstr "音楽"
+
+msgid "Effets"
+msgstr "効果音"
+
+msgid ""
+"L'équilibre entre la musique et tout le reste (moteur, dérapages, chocs).\n"
+"100 %% et 100 %% : le mélange de la carte son de la borne."
+msgstr ""
+"音楽とその他の音（エンジン、スキッド、衝突音）のバランスです。\n"
+"100 %% と100 %% のとき、アーケードのサウンド基板と同じミックスになります。"
+
+msgid "Arcade"
+msgstr "アーケード"
+
+msgid "La musique de la borne, jouée par sa carte son. Toujours disponible."
+msgstr "筐体の音源で再生するオリジナル曲。いつでも使用できます。"
+
+msgid "Saturn / Windows (CD)"
+msgstr "セガサターン / Windows（CD）"
+
+msgid "Les pistes du CD, en fichiers WAV que vous avez extraits de votre disque."
+msgstr "お持ちの CD から抽出した WAV ファイル。"
+
+msgid "Dreamcast"
+msgstr "ドリームキャスト"
+
+msgid "Les pistes de la version Dreamcast, en fichiers WAV extraits de votre disque."
+msgstr "お持ちのドリームキャスト版ディスクから抽出した WAV ファイル。"
+
+msgid "Dans la ROM"
+msgstr "ROM 内蔵"
+
+msgid "3 pistes sur 3 trouvées"
+msgstr "3曲中3曲あり"
+
+msgid "%d pistes sur 3 trouvées"
+msgstr "全3曲中%d曲あり"
+
+msgid "Fichiers absents"
+msgstr "ファイルなし"
+
+msgid "Choisie"
+msgstr "選択中"
+
+msgid "Dossier des musiques (vide : musiques-locales, à côté du jeu)"
+msgstr "音楽フォルダー（空欄の場合はゲームと同じ場所の musiques-locales）"
+
+msgid "Les fichiers restent sur ce PC : le jeu ne les copie ni ne les envoie. S'il manque une piste, la musique de la borne la remplace."
+msgstr "ファイルはこの PC に保存され、ゲームがコピーや送信を行うことはありません。曲がない場合はアーケード版を再生します。"
+
+msgid "Moteur du son"
+msgstr "サウンドエンジン"
+
+msgid "Son natif (expérimental, réinitialiser)"
+msgstr "ネイティブ音声（試験的、再起動が必要）"
+
+msgid "Séquenceur et mixeur natifs ; le son de référence reste disponible pour comparer."
+msgstr "ネイティブのシーケンサーとミキサーを使用します。比較用の基準音声も選べます。"
+
+msgid "Impossible de lancer la course."
+msgstr ""
+
+msgid "SÃ©lectionnez votre ROM et activez deux Ã©crans en bureau Ã©tendu."
+msgstr ""
+
+msgid " sur un écran à %.2f Hz"
+msgstr "（画面 %.2f Hz）"
+
+msgid "vitesse de la borne, 57,52 images/s%s"
+msgstr "アーケード速度、57.52フレーム/秒%s"
+
+msgid "à chaque rafraîchissement"
+msgstr "更新ごと"
+
+msgid "tous les %d rafraîchissements"
+msgstr "%d 回の更新ごと"
+
+msgid ", vitesse %+.1f %%"
+msgstr "、速度 %+.1f %%"
+
+msgid "calé, %.2f images/s, une image %s%s%s"
+msgstr "同期中、%.2fフレーム/秒、1フレーム%s%s%s"
+
+msgid "VRR, 57,52 images/s, chacune tenue 17,38 ms%s"
+msgstr "VRR、57.52フレーム/秒、各フレーム17.38 ms%s"
+
+msgid "Volant générique"
+msgstr ""
+
+msgid "Pédalier générique"
+msgstr ""
+
+msgid "Levier générique (H ou séquentiel)"
+msgstr ""
+
+msgid "Frein à main générique"
+msgstr ""
+
+msgid "Boîtier de boutons générique"
+msgstr ""
+
+msgid "Périphérique générique"
+msgstr ""
+
+msgid "volant (mode compatibilité)"
+msgstr ""
+
+msgid "volant à retour de force"
+msgstr ""
+
+msgid "base libre"
+msgstr ""
+
+msgid "Volant (base et jante)"
+msgstr ""
+
+msgid "Pédalier"
+msgstr ""
+
+msgid "Levier de vitesses"
+msgstr ""
+
+msgid "Frein à main"
+msgstr ""
+
+msgid "Boîtier de boutons"
+msgstr ""
+
+msgid "Périphérique"
+msgstr ""
+
+msgid "aucune fonction"
+msgstr ""
+
+msgid "Volant"
+msgstr ""
+
+msgid "Bouton %d"
+msgstr ""
+
+msgid "Volants, pédaliers et leviers : identifier, tester et affecter. Les affectations sont celles de la course."
+msgstr ""
+
+msgid "Périphériques connectés"
+msgstr ""
+
+msgid "Aucun. Branchez le volant, attendez quelques secondes ; sous Windows, vérifiez qu'il apparaît dans « Configurer les contrôleurs de jeu USB » (joy.cpl)."
+msgstr ""
+
+msgid "Choisissez un périphérique à gauche."
+msgstr ""
+
+msgid "USB %04x:%04x, %d boutons, %d axes, %d croix%s"
+msgstr ""
+
+msgid ", aussi vu comme manette"
+msgstr ""
+
+msgid "Modèle non reconnu%s : profil générique. Choisissez le modèle ci-dessous s'il figure dans la liste."
+msgstr ""
+
+msgid "La jante envoie ses boutons par la base : SDL ne dit pas quelle jante est montée."
+msgstr ""
+
+msgid "Automatique : "
+msgstr ""
+
+msgid "Modèle"
+msgstr ""
+
+msgid " (conflit)"
+msgstr ""
+
+msgid "Axe %d"
+msgstr ""
+
+msgid "Actuellement : %s"
+msgstr ""
+
+msgid "Aucune fonction"
+msgstr ""
+
+msgid "Aussi loin que voulu, puis relâchez... (Échap : annuler)"
+msgstr ""
+
+msgid "Bougez l'axe à fond puis relâchez (Échap : annuler)"
+msgstr ""
+
+msgid ""
+"Bouton %d%s : %s%s\n"
+msgstr ""
+
+msgid " (appuyé)"
+msgstr ""
+
+msgid "Hors dessin : boutons %d à %d. Appuyez pour les voir ici."
+msgstr ""
+
+msgid "Conflit : %s et %s sur la même commande (%s)."
+msgstr ""
+
+msgid "Braquage"
+msgstr ""
+
+msgid "Levier : %s   Grille en H : %s   Séquentiel : %s%s"
+msgstr ""
+
+msgid "affecté"
+msgstr ""
+
+msgid "non affecté"
+msgstr ""
+
+msgid " (non affecté)"
+msgstr ""
+
+msgid "Retour de force et vibrations"
+msgstr ""
+
+msgid "Avant un essai : mains hors du volant, rien autour. L'essai s'arrête seul à la fin."
+msgstr ""
+
+msgid "Intensité de l'essai"
+msgstr ""
+
+msgid "Forte intensité : une base directe peut tourner vivement."
+msgstr ""
+
+msgid "Effet envoyé au périphérique."
+msgstr ""
+
+msgid "Effet refusé : %s"
+msgstr ""
+
+msgid "Non exposé par ce périphérique ou son pilote."
+msgstr ""
+
+msgid "Tester le retour de force (impulsion vers la droite)"
+msgstr ""
+
+msgid "Vers la gauche"
+msgstr ""
+
+msgid "Force constante (1,5 s)"
+msgstr ""
+
+msgid "Ressort (2 s)"
+msgstr ""
+
+msgid "Friction (2 s)"
+msgstr ""
+
+msgid "Vibrations (0,5 s)"
+msgstr ""
+
+msgid "ARRÊT"
+msgstr ""
+
+msgid "Essai en cours..."
+msgstr ""
+
+msgid "Aucun essai en cours."
+msgstr ""
+
+msgid "Indisponible ici : %s."
+msgstr ""
+
+msgid "Pilote du retour de force : %s"
+msgstr ""
+
+msgid "Vibreurs de pédales et pédales actives : pilotés par le logiciel de leur fabricant, pas par SDL ; non pris en charge pour l'instant. Les pédales restent utilisables pour conduire."
+msgstr ""
+
+msgid "L'avez-vous senti tirer vers la droite ?"
+msgstr ""
+
+msgid "L'avez-vous senti tirer vers la gauche ?"
+msgstr ""
+
+msgid "Oui, dans ce sens"
+msgstr ""
+
+msgid "Sens correct : rien à changer."
+msgstr ""
+
+msgid "Non, dans l'autre sens"
+msgstr ""
+
+msgid "« Inverser la force » a été changé ; refaites l'essai pour vérifier."
+msgstr ""
+
+msgid "Rien senti"
+msgstr ""
+
+msgid "Rien senti : augmentez un peu l'intensité, vérifiez le logiciel du fabricant (force globale, mode PC) et que le jeu est autorisé à piloter le volant."
+msgstr ""
+
+msgid "Senti"
+msgstr ""
+
+msgid "Effet senti."
+msgstr ""
+
+msgid "Rien senti : cet effet n'est peut-être pas rendu par ce pilote."
+msgstr ""
+
+msgid "En course : retour de force %d %%%s."
+msgstr ""
+
+msgid ", force inversée"
+msgstr ""
+
+msgid "Journal des commandes (diagnostic)"
+msgstr ""
+
+msgid "Écrit dans daytona.log chaque appui et relâchement, les affectations relues et les actions reçues en course. Utile pour un signalement."
+msgstr ""
+
+# Plus utilisés (no longer used):
+#~ msgid "Réseau"
+
+msgid "Partie en réseau"
+msgstr "ネットワーク対戦"
+
+msgid "Héberger une partie"
+msgstr "対戦を開く"
+
+msgid "Partagez le code de la partie avec les autres joueurs."
+msgstr "ほかのプレイヤーに参加コードを共有してください。"
+
+msgid "Tours sur Beginner, Advanced et Expert. En réseau, l’hôte choisit la durée de la course."
+msgstr "周回数は初級・中級・上級の順です。オンラインではホストが周回数を選びます。"
+
+msgid "Course terminée"
+msgstr "レース終了"
+
+msgid "Rejoindre"
+msgstr "参加"
+
+msgid "Collez le code de partie reçu de l'hôte, puis Rejoindre."
+msgstr "ホストから届いた対戦コードを貼り付けて「参加」を押してください。"
+
+msgid "Code de partie :"
+msgstr "対戦コード："
+
+msgid "Copier"
+msgstr "コピー"
+
+msgid "Lancer la partie"
+msgstr "対戦を開始"
+
+msgid "Quitter la partie"
+msgstr "対戦をやめる"
+
+msgid "Les joueurs sur un autre réseau ont besoin que ce port soit ouvert sur votre box."
+msgstr "別のネットワークのプレイヤーが参加するには、ルーターでこのポートを開放する必要があります。"
+
+msgid "Anneau de bornes (ancien mode, réglages à la main)"
+msgstr "筐体リング（旧方式・手動設定）"
+
+msgid "Connexion à l'hôte..."
+msgstr "ホストに接続中..."
+
+msgid "En attente de joueurs : %d/%d"
+msgstr "プレイヤー待ち：%d/%d"
+
+msgid "Dans la partie : %d joueurs. L'hôte lance la course."
+msgstr "対戦中：%d人。ホストがレースを開始します。"
+
+msgid "Relié : borne %d sur %d"
+msgstr "接続済み：筐体 %d / %d"
+
+msgid "Borne %d sur %d : liaison en cours..."
+msgstr "筐体 %d / %d：接続中..."
+
+msgid "Versions du jeu différentes : l'hôte a la %s, vous la %s."
+msgstr "ゲームのバージョンが違います：ホストは %s、あなたは %s です。"
+
+msgid "Port déjà utilisé : impossible d'héberger."
+msgstr "ポートが使用中のため、対戦を開けません。"
+
+msgid "Code de partie illisible."
+msgstr "対戦コードが読み取れません。"
+
+msgid "Adresse de l'hôte introuvable."
+msgstr "ホストのアドレスが見つかりません。"
+
+msgid "L'hôte ne répond pas."
+msgstr "ホストが応答しません。"
+
+msgid "Versions du jeu différentes."
+msgstr "ゲームのバージョンが違います。"
+
+msgid "La partie est complète (8 bornes)."
+msgstr "対戦は満員です（8台）。"
+
+msgid "La course a déjà commencé."
+msgstr "レースはすでに始まっています。"
+
+msgid "Version de liaison incompatible : mettez le jeu à jour."
+msgstr "通信のバージョンが合いません。ゲームを更新してください。"
+
+msgid "Un joueur a quitté la partie."
+msgstr "プレイヤーが対戦を抜けました。"
+
+msgid "L'hôte a quitté la partie."
+msgstr "ホストが対戦を抜けました。"
+
+msgid "Un joueur ne suit plus (réseau trop lent)."
+msgstr "プレイヤーが遅れています（ネットワークが遅すぎます）。"
+
+msgid "Internet : ouverture du port sur la box..."
+msgstr "インターネット：ルーターのポートを開いています..."
+
+msgid "Internet : port %d ouvert sur la box (adresse publique %s). Le code marche aussi hors de chez vous."
+msgstr "インターネット：ルーターのポート %d を開きました（グローバルアドレス %s）。このコードは家の外からも使えます。"
+
+msgid "Internet : la box n'a pas répondu (UPnP désactivé ?). Pour des joueurs hors de chez vous, ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "インターネット：ルーターが応答しません（UPnPが無効？）。家の外のプレイヤーのために、ルーターの設定でTCPポート %d をこのPCへ転送してください。"
+
+msgid "Internet : la box a refusé d'ouvrir le port. Ouvrez le port TCP %d vers ce PC dans les réglages de la box."
+msgstr "インターネット：ルーターがポートの開放を拒否しました。ルーターの設定でTCPポート %d をこのPCへ転送してください。"
+
+msgid "Internet : la box n'a pas d'adresse publique (partagée par l'opérateur). Seuls les joueurs de votre réseau peuvent rejoindre."
+msgstr "インターネット：ルーターにグローバルアドレスがありません（プロバイダーと共有）。同じネットワークのプレイヤーだけが参加できます。"
+
+msgid "Relais Internet"
+msgstr "インターネット中継"
+
+msgid "Pour jouer avec des amis hors de chez vous sans régler la box. Tous les joueurs mettent la même adresse."
+msgstr "ルーターを設定せずに、家の外の友だちと遊べます。全員が同じアドレスを入力します。"
+
+msgid "Relais Internet : connexion..."
+msgstr "インターネット中継：接続中..."
+
+msgid "Relais Internet : prêt. Les joueurs hors de chez vous passent par lui si besoin."
+msgstr "インターネット中継：準備完了。家の外のプレイヤーは必要に応じてここを経由します。"
+
+msgid "Partie rejointe par le relais Internet."
+msgstr "インターネット中継で参加しました。"
+
+msgid "Relais Internet : en attente de la box..."
+msgstr "インターネット中継：ルーターの応答を待っています..."
+
+msgid "Passage par le relais Internet..."
+msgstr "インターネット中継を経由しています..."
+
+msgid "Relais Internet injoignable."
+msgstr "インターネット中継に接続できません。"
+
+msgid "Le relais Internet a refusé la connexion."
+msgstr "インターネット中継が接続を拒否しました。"
+
+msgid "Adresse du relais Internet illisible."
+msgstr "インターネット中継のアドレスが読み取れません。"
+
+msgid "Relais Internet : impossible d'ouvrir le pont local."
+msgstr "インターネット中継：ローカルのブリッジを開けません。"
+
+msgid "Le relais ne trouve pas cette partie (l'hôte n'y est pas)."
+msgstr "中継にこの対戦が見つかりません（ホストがいません）。"
+
+msgid "Partie pleine sur le relais."
+msgstr "中継上の対戦が満員です。"
+
+msgid "Ce code de partie est déjà utilisé sur le relais."
+msgstr "この対戦コードは中継ですでに使われています。"
+
+msgid "Liaison avec le relais Internet perdue."
+msgstr "インターネット中継との接続が切れました。"
+
+msgid "Relais Internet non disponible sur ce système."
+msgstr "このシステムではインターネット中継を使えません。"
+
+msgid "Course choisie par l'hôte : %s, %d tours"
+msgstr "ホストが選んだレース：%s、%d周"
+
+msgid "Course terminée. En attente des autres joueurs : %d/%d"
+msgstr "レース終了。ほかのプレイヤーを待っています：%d/%d"
+
+msgid "Connexion aux autres joueurs..."
+msgstr "ほかのプレイヤーに接続中..."
+
+msgid "Sur la ligne de départ : %d joueurs sur %d"
+msgstr "スタートライン：%d人（全%d人）"
+
+msgid "Pilotes prêts : %d/%d"
+msgstr "準備完了：%d/%d 人"
+
+msgid "Je suis prêt"
+msgstr "準備完了"
+
+msgid "Copier le lien d’invitation"
+msgstr "招待リンクをコピー"
+
+msgid "Inviter sur Discord"
+msgstr "Discord で招待"
+
+msgid "Envoi impossible. Réessayez ou copiez le lien."
+msgstr "送信できませんでした。再試行するかリンクをコピーしてください。"
+
+msgid "Envoi sur Discord…"
+msgstr "Discord に送信中…"
+
+msgid "Invitation publiée sur Discord."
+msgstr "Discord に招待を投稿しました。"
+
+msgid "Créer une course et inviter sur Discord"
+msgstr "レースを作成して Discord で招待"
+
+msgid "Annonce Discord indisponible. Partagez le code ou le lien."
+msgstr "Discord に投稿できません。コードまたはリンクを共有してください。"
+
+msgid "Salle d’attente"
+msgstr "レースロビー"
+
+msgid "Prêt · Annuler"
+msgstr "準備完了・取り消す"
+
+msgid "Joueurs dans la salle"
+msgstr "ロビーのプレイヤー"
+
+msgid "Hôte"
+msgstr "ホスト"
+
+msgid "Vous"
+msgstr "あなた"
+
+msgid "Autre pilote %d"
+msgstr "他のドライバー %d"
+
+msgid "Panneau de Beginner"
+msgstr "Beginner の看板"
+
+msgid "Yeux d'origine"
+msgstr "オリジナルの目"
+
+msgid "Logo RUA animé"
+msgstr "RUA アニメロゴ"
+
+msgid "Mire de couleurs"
+msgstr "カラーバー"
+
+msgid "Sur le panneau avant Sonic, en rendu matériel Direct3D 12."
+msgstr "ソニックの手前の看板に表示します。Direct3D 12 ハードウェア描画が必要です。"
+
+msgid "Impossible d'enregistrer ce choix."
+msgstr "設定を保存できませんでした。"
+
+msgid "Lecteur en course"
+msgstr "レース中のプレーヤー"
+
+msgid "Ma liste de lecture"
+msgstr "マイプレイリスト"
+
+msgid "Afficher dans le HUD"
+msgstr "HUD に表示"
+
+msgid "Aléatoire"
+msgstr "シャッフル"
+
+msgid "Un morceau en boucle"
+msgstr "1曲リピート"
+
+msgid "Boucle complète"
+msgstr "全曲リピート"
+
+msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgstr "全曲リピート、1曲リピート、シャッフルを切り替えます。"
+
+msgid "Choisir un dossier..."
+msgstr "フォルダーを選択..."
+
+msgid "Actualiser"
+msgstr "更新"
+
+msgid "Dossier par défaut"
+msgstr "既定のフォルダー"
+
+msgid "Lecture du dossier..."
+msgstr "フォルダーを読み込み中..."
+
+msgid "Aucun morceau lisible. Musique habituelle conservée."
+msgstr "再生できる曲がないため、通常の BGM を使用します。"
+
+msgid "Morceaux disponibles : %d"
+msgstr "再生可能な曲数：%d"
+
+msgid "Précédent"
+msgstr "前の曲"
+
+msgid "Lecture / Pause"
+msgstr "再生 / 一時停止"
+
+msgid "Suivant"
+msgstr "次の曲"
+
+msgid "Mode de lecture"
+msgstr "再生モード"
+
+msgid "Déjà utilisée"
+msgstr "使用中"
+
+msgid "Touche réservée ou déjà attribuée."
+msgstr "予約済みまたは割り当て済みのキーです。"
+
+msgid "Appuyez sur une touche. Échap pour annuler."
+msgstr "キーを押してください。Esc でキャンセルします。"
+
+msgid "WAV, MP3 et FLAC. Position et taille dans Image et HUD."
+msgstr "WAV、MP3、FLAC に対応。「画面と HUD」で位置とサイズを調整できます。"
+
+msgid "Rétablir les touches"
+msgstr "キー設定を初期化"
+
+msgid "Bande-son du circuit"
+msgstr "コースの BGM"
+
+msgid "Répéter la liste / Répéter le titre / Aléatoire"
+msgstr "全曲リピート / 1曲リピート / シャッフル"
+
+msgid "Maj G"
+msgstr "左Shift"
+
+msgid "Maj D"
+msgstr "右Shift"
+
+msgid "Vérifie la touche dans Réglages > Son"
+msgstr "「設定 > サウンド」でキーを確認してください"
+
+msgid "Liste vide - voir Son"
+msgstr "曲なし（サウンドを確認）"
+
+msgid "Choisir le dossier dans Réglages > Son"
+msgstr "「設定 > サウンド」でフォルダーを選択"
+
+msgid "Ouvrir le dossier"
+msgstr "フォルダーを開く"
+
+msgid "Dossier inaccessible. Choisis un dossier dans Réglages > Son."
+msgstr "フォルダーを開けません。「設定 > サウンド」で選択してください。"
+
+msgid "Temps"
+msgstr "ラップタイム"
+
+msgid "Position"
+msgstr "順位"
+
+msgid "Minicarte"
+msgstr "ミニマップ"
+
+msgid "Glissez un élément dans l’image, ou sélectionnez son nom puis cliquez à l’endroit voulu."
+msgstr "画像内の項目をドラッグするか、名前を選んで置きたい場所をクリックします。"
+
+msgid "Lecteur visible en course"
+msgstr "レース中にプレーヤーを表示"
+
+msgid "Taille"
+msgstr "サイズ"
+
+msgid "Replacer en bas à gauche"
+msgstr "左下に戻す"
+
+msgid "Style du lecteur"
+msgstr "プレーヤーの外観"
+
+msgid "Autoradio vert"
+msgstr "カーオーディオ（緑）"
+
+msgid "Autoradio ambre"
+msgstr "カーオーディオ（琥珀色）"
+
+msgid "Moderne"
+msgstr "モダン"
+
+msgid "Cassette audio"
+msgstr "カセットテープ"
+
+msgid "Cassette or"
+msgstr "ゴールドカセット"
+
+msgid "Cassette argent"
+msgstr "シルバーカセット"
+
+msgid "Cassette aléatoire"
+msgstr "ランダムカセット"
+
+msgid "Masquer après 5 s"
+msgstr "5秒後に隠す"
+
+msgid "Aperçu. Activez la liste de lecture dans Son."
+msgstr "プレビューです。「サウンド」でプレイリストを有効にしてください。"
+
+msgid "Aperçu simulé"
+msgstr "表示例"
+
+msgid "Rétablir au centre"
+msgstr "中央に戻す"
+
+msgid "Rétablir aux bords"
+msgstr "端に戻す"
+
+msgid "Compact"
+msgstr "コンパクト"
+
+msgid "Vol -"
+msgstr "音量 -"
+
+msgid "Vol +"
+msgstr "音量 +"
+
+msgid "Préc."
+msgstr "前へ"
+
+msgid "Suiv."
+msgstr "次へ"
+
+msgid "Lire"
+msgstr "再生"
+
+msgid "Langue / Language"
+msgstr "言語 / Language"
+
+msgid "Pause"
+msgstr "一時停止"
+
+msgid "VOL"
+msgstr "音量"
+
+msgid "Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."
+msgstr "ホームで2人または3人を選び、プレイを押します。コースは昼のBeginnerです。2人ならハンドルを接続せずにゲームパッドを2台使えます。それ以外は1Pがキーボードかハンドル、ほかのプレイヤーは各自ゲームパッドを使います。"
+
+msgid "Annonces de course"
+msgstr "レースアナウンス"
+
+msgid "Départ, points de contrôle et dernier tour. Les autres voix restent audibles."
+msgstr "スタート、チェックポイント、最終ラップのアナウンスを切り替えます。その他の音声は流れます。"
+
+msgid "Mode de jeu (cliquer à nouveau : durée)"
+msgstr "ゲームモード（もう一度押すと周回数を変更）"
+
+msgid "Normale"
+msgstr "通常"
+
+msgid "%s · %d tours"
+msgstr "%s · %d周"
+
+msgid "Endurance"
+msgstr "耐久"
+
+msgid "Durée de course"
+msgstr "周回数"
+
+msgid "Normale (8, 4 et 2 tours)"
+msgstr "通常（8、4、2周）"
+
+msgid "Grand Prix (20, 10 et 5 tours)"
+msgstr "グランプリ（20、10、5周）"
+
+msgid "Endurance (80, 40 et 20 tours)"
+msgstr "耐久（80、40、20周）"
+
+msgid "Inviter sur WhatsApp"
+msgstr "WhatsApp で招待"
+
+msgid "Créer une course et inviter sur WhatsApp"
+msgstr "レースを作成して WhatsApp で招待"
+
+msgid "Viens courir avec moi sur Daytona Reborn !"
+msgstr "Daytona Reborn で一緒にレースしよう！"
+
+msgid "Il te faut le jeu installé, dans la même version que moi : %s"
+msgstr "同じバージョンのゲームのインストールが必要です：%s"
+
+msgid "WhatsApp ne s’est pas ouvert. Copiez le lien."
+msgstr "WhatsApp を開けませんでした。リンクをコピーしてください。"
+
+msgid "Mises à jour"
+msgstr "アップデート"
+
+msgid "Ma musique (MP3)"
+msgstr "自分の音楽 (MP3)"
+
+msgid "Choisir mes fichiers audio..."
+msgstr "音声ファイルを選択..."
+
+msgid "Remplace la sélection. MP3, WAV, FLAC. Les fichiers restent à leur emplacement."
+msgstr "選択内容を置き換えます。MP3、WAV、FLAC に対応。ファイルは元の場所に残ります。"
+
+msgid "Sélection impossible. Tu peux saisir le chemin complet d’un fichier local :"
+msgstr "選択できません。ローカルファイルのフルパスを入力できます："

@@ -1,0 +1,117 @@
+[
+ {
+  "path": "CMakeLists.txt",
+  "sha256": "68e2c790f9a93880d49d9646a16215fdc0715fb1abda88ec37ef883e541c8f24",
+  "bytes": 54094
+ },
+ {
+  "path": "lang/ar.po",
+  "sha256": "c351f4e32462c538fe11cc05beb7370359530d2494f4cf415bb98b6fbb8a893a",
+  "bytes": 56344
+ },
+ {
+  "path": "lang/de.po",
+  "sha256": "6b3dafd96cfce9b6fd02f49d3cb733626a81bf3981f9926b8906d65b03188804",
+  "bytes": 54668
+ },
+ {
+  "path": "lang/en.po",
+  "sha256": "9eb83d88aa0880aaeadf98489c5d1ac4c88f8661c14dd5830e301bd6ea4af57e",
+  "bytes": 49534
+ },
+ {
+  "path": "lang/es.po",
+  "sha256": "c48642b29c3754d41ade65bb62c00ba534749affa00b0f1361458097ed9471f0",
+  "bytes": 48757
+ },
+ {
+  "path": "lang/it.po",
+  "sha256": "2b24d16d992b85e9bd66d54a552d757dc83577ce93732944e9d526bd953613f2",
+  "bytes": 54174
+ },
+ {
+  "path": "lang/ja.po",
+  "sha256": "6cc11e97d855fea98fe390ed95e83828d30c2059344aaba78d386785ab648663",
+  "bytes": 52909
+ },
+ {
+  "path": "lang/ko.po",
+  "sha256": "043a8fffaaa9089e528efea52468db142209b4193fde68f13ec0d2b86120693d",
+  "bytes": 58061
+ },
+ {
+  "path": "lang/messages.pot",
+  "sha256": "c5d17872ab06fa40af22b8ee1599f6c3161d68323121e7aa02261df61942a5eb",
+  "bytes": 32913
+ },
+ {
+  "path": "lang/pt.po",
+  "sha256": "070ddab0810eaa36f448747bdfafbd8dbddc4fbc9e03c87dcc12f8f0c934c424",
+  "bytes": 48514
+ },
+ {
+  "path": "lang/ru.po",
+  "sha256": "51c351b9ae25a5a5f2d2a9a750f16d7d26085916591dd8a44cefe481dfc8c800",
+  "bytes": 65683
+ },
+ {
+  "path": "lang/zh.po",
+  "sha256": "6a176fed134239888ac32607ffd80287b86ee5984d480713330ee2c33a229f59",
+  "bytes": 46574
+ },
+ {
+  "path": "scripts/recompile.py",
+  "sha256": "bb90e95c36286307c435a7043bc4a5458fed4ba4359d038528203393c2dab937",
+  "bytes": 8417
+ },
+ {
+  "path": "src/app/config.cpp",
+  "sha256": "82f3dbadad98aebf573792d3bdc7890178537b7916c7b3ecb5a73c0dbbfd96a8",
+  "bytes": 18064
+ },
+ {
+  "path": "src/app/folder_player.cpp",
+  "sha256": "272350a2df716c9c110e87d5071523fbae4c120982d55cbbcf6e0a080f410dcb",
+  "bytes": 12035
+ },
+ {
+  "path": "src/app/folder_player.h",
+  "sha256": "e722af82379af4a18baa02af05939b20b9df4c4636657688e82a31f978e470a3",
+  "bytes": 2306
+ },
+ {
+  "path": "src/app/home_menu.cpp",
+  "sha256": "4a394697be7491afdca6aacc966f3af62c12e82558fd9392737e02776e132db2",
+  "bytes": 33129
+ },
+ {
+  "path": "src/app/home_menu.h",
+  "sha256": "d79e7f4b55c3c3b1a7c27a352a7bd0abf908ab679589cebec13239e371ddad01",
+  "bytes": 3824
+ },
+ {
+  "path": "src/app/launcher.cpp",
+  "sha256": "abdd8ef9af2ccaef25029ffa7e8266da84698249e375924e66799500a88279ef",
+  "bytes": 88148
+ },
+ {
+  "path": "src/app/launcher.h",
+  "sha256": "8bdda6cc2a69dccbf56fbb269caaba40b7fe16d638138bfa4eea5a925a60ebd7",
+  "bytes": 7669
+ },
+ {
+  "path": "src/app/main.cpp",
+  "sha256": "10351903955f4630bcae9d31df5418a2fcdc1186f5e3cc9ac98227a3f40dfd04",
+  "bytes": 191354
+ },
+ {
+  "path": "src/app/music_files.h",
+  "sha256": "10056538dcf6a3ab259c3c0228125979758343812e919642829cbf980feaa9a2",
+  "bytes": 1563
+ },
+ {
+  "path": "src/app/music_panel.h",
+  "sha256": "f0e5da33bff10a5caaedf5e148243c10648feb380bafedc896bd44363796b31b",
+  "bytes": 4840
+ }
+]
