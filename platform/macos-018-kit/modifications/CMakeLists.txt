@@ -460,12 +460,15 @@ if(EXISTS ${GEN_DIR}/gen_table.cpp AND EXISTS ${TGP_GEN} AND EXISTS ${SND_GEN})
                 DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/assets/rua-96.bin" VERBATIM)
             add_dependencies(daytona daytona_billboard)
         endif()
-        add_custom_command(TARGET daytona POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CMAKE_CURRENT_SOURCE_DIR}/assets/hud-preview.bmp" "$<TARGET_FILE_DIR:daytona>/hud-preview.bmp" VERBATIM)
-        add_custom_command(TARGET daytona POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CMAKE_CURRENT_SOURCE_DIR}/assets/sakura-branches.bin" "$<TARGET_FILE_DIR:daytona>/sakura-branches.bin" VERBATIM)
-        add_custom_command(TARGET daytona POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CMAKE_CURRENT_SOURCE_DIR}/assets/allee-lointaine.bin" "$<TARGET_FILE_DIR:daytona>/allee-lointaine.bin" VERBATIM)
+        # Mac desktop code-only kit: the runtime already falls back when artwork is absent.
+        if(NOT (APPLE AND NOT M2_MOBILE))
+            add_custom_command(TARGET daytona POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/assets/hud-preview.bmp" "$<TARGET_FILE_DIR:daytona>/hud-preview.bmp" VERBATIM)
+            add_custom_command(TARGET daytona POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/assets/sakura-branches.bin" "$<TARGET_FILE_DIR:daytona>/sakura-branches.bin" VERBATIM)
+            add_custom_command(TARGET daytona POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/assets/allee-lointaine.bin" "$<TARGET_FILE_DIR:daytona>/allee-lointaine.bin" VERBATIM)
+        endif()
         # Refresh translations even if only the PO files changed.
         add_custom_target(daytona_languages
             COMMAND ${CMAKE_COMMAND} -E copy_directory

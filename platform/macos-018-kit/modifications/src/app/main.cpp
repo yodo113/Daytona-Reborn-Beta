@@ -514,14 +514,14 @@ int main(int argc, char **argv) {
     const auto *bundle_base = SDL_GetBasePath();
     const auto resources = std::filesystem::path(bundle_base ? bundle_base : "");
     std::error_code bundle_error;
-    const bool mac_kit = !resources.empty() && std::filesystem::is_regular_file(resources / "rua-mac-018-m1-r2.txt", bundle_error);
+    const bool mac_kit = !resources.empty() && std::filesystem::is_regular_file(resources / "mac-018-m1-r3.txt", bundle_error);
     if (argc == 2 && !std::strcmp(argv[1], "--check-mac-bundle")) {
         if (!pc_home || !mac_kit) return 1;
-        for (auto file : {"lang/en.po", "hud-preview.bmp", "rua-96.bin", "sakura-branches.bin", "allee-lointaine.bin", "rua.icns"})
+        for (auto file : {"lang/ar.po", "lang/de.po", "lang/en.po", "lang/es.po", "lang/it.po", "lang/ja.po", "lang/ko.po", "lang/pt.po", "lang/ru.po", "lang/zh.po"})
             if (!std::filesystem::is_regular_file(resources / file, bundle_error)) return 1;
         return 0;
     }
-    if (mac_kit && app::Config::profile == "pc-solo") app::Config::profile = "mac-018-m1-r2";
+    if (mac_kit && app::Config::profile == "pc-solo") app::Config::profile = "mac-018-m1-r3";
 #endif
     open_log();
     app::Config cfg;

@@ -1,5 +1,2 @@
-# Contrôle de développement Mac 0.18 M1-R2
-
-Cette branche de validation dispose d'un workflow dédié déclenché uniquement par un push sur mac-018-m1-r2-validation. Le workflow compile une sonde inerte sans ROM, teste le bundle natif et le supprime. Aucun export de jeu, aucun upload d'artefact, aucune exécution sur un runner payant. Le checkout source est filtré selon le manifeste de 589 fichiers et n'inclut ni audio ni ROM.
-
-Les jobs macos-15 et macos-15-intel s'exécutent séparément. Le code de la vraie course n'est pas construit par cette sonde et nécessite une compilation locale à partir de la ROM personnelle du joueur. Aucun feu vert de diffusion avant les résultats. Voir VALIDATION.md et LISEZ-MOI.txt.
+# Contrôle de développement Mac 0.18 M1-R3
+Seul le push sur mac-018-m1-r3-validation déclenche le workflow dédié. Standard macos-15 et macos-15-intel, permissions lecture, trente minutes maximum. Le checkout source filtré couvre uniquement le code et les langues, sans visuels ajoutés, musique, ROM, ou jeu généré. La sonde lie des points d'entrée inertes, vérifie le bundle temporaire puis le supprime. Aucun export d'artefact. Le vrai jeu demeure construit localement par le joueur à partir de sa ROM. Ne pas annoncer une course ou un rendu Metal validés.

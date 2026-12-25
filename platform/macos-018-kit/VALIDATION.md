@@ -1,10 +1,3 @@
-# Mac 0.18 M1-R2: validation source (not a player release)
- 
-Reference: 0.18-beta, commit bfd31f2aebe26cef4942da0a7adaab5bca7c1a67.
-The previous 0.16.5 Mac test remains available historically. The installer uses a verified local source folder; it refuses to overwrite an existing version and never sends or copies a ROM to the application. Personal music files remain local.
-
-The 0.18 core is retained. The Mac candidate adds a personal-file music selector, native architecture checks and isolated preferences, with direct LAN (same 0.18 game version) still awaiting testing. Automatic router mapping and Internet relay are disabled. Windows-only HDR10/DXR, Nightona and local multi-process helper are outside this candidate.
-
-Preliminary host checks (Linux x86_64, not macOS): nine targeted CTest checks, eleven assembly tests, three simulated desktop selection journeys passed using digital silence. The candidate itself has no audio files, ROM or game binary. No Apple hardware, native build or real race is certified.
-
-The branch's CI is strictly a ROM-free developer probe on standard public macOS ARM64 and Intel runners. It links inert entry points, verifies a temporary bundle and deletes it. A genuine game build is local to the player using their own ROM. No release or player download is advertised from this branch. Real macOS hardware tests, Metal, audio, fullscreen, controls and cross-platform LAN remain necessary.
+# Mac 0.18 M1-R3 — isolated code-only smoke candidate
+Reference: bfd31f2aebe26cef4942da0a7adaab5bca7c1a67 (0.18-beta). R2 0658ee3503732efa16e6f31dd834a1d4a6632173 validated ROM-free on native macOS 15 Intel and ARM64, no race/GPU. R3 removes the five nonessential visual assets from the kit and probe; no original music, ROM or game binary is included. Only code and locales, 584 reference files, are requested and assembled.
+The game's physics, AI/rules, rendering/shaders and network/music logic remain unchanged from R2. The project already has a drawn HUD preview when the optional photo is missing, hides the absent home logo, and uses the original billboard/trees if the optional art is absent (the extra branch/avenue textures are DXIL-only). The Finder icon is generic. There is no claim of actual Mac visual validation. The game identifier stays 0.18 and the isolated profile is M1-R3. This branch is ROM-free native smoke validation, not a player release.

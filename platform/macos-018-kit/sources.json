@@ -20,36 +20,6 @@
    "git": "87c3b2d472c1193267523930c38650fc0fcfc221"
   },
   {
-   "path": "assets/allee-lointaine.bin",
-   "sha256": "ef9a24565a91a82f6f12d4a8a2b0f9ce91497d6673166f2973a26add2dfc0f50",
-   "bytes": 16427440,
-   "git": "78f15debcc02126d968b262646882952804fb7d5"
-  },
-  {
-   "path": "assets/billboard/rua-96.rgba.zlib",
-   "sha256": "efb339db150407f0d3ec93d271d3d1855fe15ad163ed3a229e84424594b9faeb",
-   "bytes": 10281169,
-   "git": "3bb0bc16c90ca2ea7a2a8e8989071ea3a851ec4e"
-  },
-  {
-   "path": "assets/hud-preview.bmp",
-   "sha256": "9ee19792f0e6399f8e5008a3a781a184db8b53e3e05367857bfd5bd8b5f0ab9a",
-   "bytes": 1666734,
-   "git": "6ef1aa3fafdc2109aed5f5ffbdef7ba4ba201a91"
-  },
-  {
-   "path": "assets/sakura-branches.bin",
-   "sha256": "b1ab7c1e102f80701df53418eb0689b7e613f7f0152f67ddd94eeb1a5aafa52d",
-   "bytes": 1747620,
-   "git": "926629bdfba8aaa9119fc0f777a10ad7d9f211a4"
-  },
-  {
-   "path": "assets/windows/rua.ico",
-   "sha256": "9594c2255c8fbfba64eb8a113b33fa5cefdad4ba2c0f99df2a3dcb847f82c812",
-   "bytes": 190953,
-   "git": "ae3629d245a519bd52a6bab793adad799d630f8d"
-  },
-  {
    "path": "cmake/softfloat-portable/platform.h",
    "sha256": "d5e37f896cbb95d72635c8956238389de9ed0becd304bdc4dcc20a4ddf54b26e",
    "bytes": 518,

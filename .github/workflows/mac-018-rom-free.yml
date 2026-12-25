@@ -4,12 +4,12 @@
 name: Mac 0.18 (ROM-free developer smoke)
 on:
   push:
-    branches: [mac-018-m1-r2-validation]
+    branches: [mac-018-m1-r3-validation]
 permissions:
   contents: read
 jobs:
   mac:
-    if: github.ref == 'refs/heads/mac-018-m1-r2-validation'
+    if: github.ref == 'refs/heads/mac-018-m1-r3-validation'
     strategy:
       fail-fast: false
       matrix:
@@ -46,11 +46,6 @@ jobs:
             /src/
             /tests/
             /tools/
-            /assets/windows/rua.ico
-            /assets/hud-preview.bmp
-            /assets/sakura-branches.bin
-            /assets/allee-lointaine.bin
-            /assets/billboard/rua-96.rgba.zlib
       - name: Require native architecture and Apple SDK
         shell: bash
         run: |

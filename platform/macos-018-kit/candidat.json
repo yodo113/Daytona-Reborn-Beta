@@ -1,8 +1,8 @@
 [
  {
   "path": "CMakeLists.txt",
-  "sha256": "68e2c790f9a93880d49d9646a16215fdc0715fb1abda88ec37ef883e541c8f24",
-  "bytes": 54094
+  "sha256": "49ae85910d9f2dcb447b915e35643bd055573de1ad5eb7a427568eed035b83f9",
+  "bytes": 54268
  },
  {
   "path": "lang/ar.po",
@@ -101,8 +101,8 @@
  },
  {
   "path": "src/app/main.cpp",
-  "sha256": "10351903955f4630bcae9d31df5418a2fcdc1186f5e3cc9ac98227a3f40dfd04",
-  "bytes": 191354
+  "sha256": "6176cf2cb1dfa66525b5361ca5621ec7d213c0bddbbbb0cc25e2b9c4c8fd66d7",
+  "bytes": 191385
  },
  {
   "path": "src/app/music_files.h",

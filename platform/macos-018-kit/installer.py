@@ -1,8 +1,8 @@
-"""Private local assembly and ROM-free native smoke test. 0.18 Mac M1-R2."""
-import argparse, hashlib, json, os, platform, plistlib, shutil, struct, subprocess, sys, tempfile
+"""Private local assembly and ROM-free native smoke test. 0.18 Mac M1-R3."""
+import argparse, hashlib, json, os, platform, plistlib, shutil, subprocess, sys, tempfile
 from pathlib import Path, PurePosixPath
 KIT = Path(__file__).resolve().parent
-APP = 'Daytona Reborn 0.18 Mac M1-R2.app'
+APP = 'Daytona Reborn 0.18 Mac M1-R3.app'
 REF = 'bfd31f2aebe26cef4942da0a7adaab5bca7c1a67'
 CM_URL = ('https://files.pythonhosted.org/packages/7f/09/516b0d709672bc430eb13278f0316acd34869269447744f5d136daeef689/'
           'cmake-3.31.6-py3-none-macosx_10_10_universal2.whl')
@@ -41,6 +41,13 @@ def prepare(source,dest):
 def pick(kind,prompt):
     out=subprocess.check_output(['/usr/bin/osascript','-e',f'POSIX path of (choose {kind} with prompt "{prompt}")'],text=True)
     return Path(out.rstrip('\n')).resolve(strict=True)
+def choose_source(explicit=None):
+    if explicit is not None:
+        return explicit
+    bundled=KIT/'Source-0.18'
+    if bundled.is_dir() and not bundled.is_symlink() and (bundled/'CMakeLists.txt').is_file():
+        return bundled
+    return pick('folder','1. Choisis les sources officielles 0.18 décompressées (CMakeLists.txt).')
 def choose_rom(p):
     if not p.is_file() or p.name.lower() not in ('daytona.zip','daytona.7z') or any(ord(c)<32 for c in str(p)):
         raise ValueError('Choisis ta propre archive arcade Daytona révision A.')
@@ -56,28 +63,19 @@ def cmake(temp):
         if filehash(f)!=CM_SHA:raise ValueError('Empreinte CMake incorrecte')
     subprocess.run(['/usr/bin/ditto','-x','-k',archive,tools],check=True)
     return str(tools/'cmake/data/bin/cmake')
-def icon(ico,out):
-    data=ico.read_bytes();types={16:b'icp4',32:b'icp5',64:b'icp6',128:b'ic07',256:b'ic08'};frames=[]
-    for i in range(struct.unpack_from('<H',data,4)[0]):
-        side,size,pos=struct.unpack_from('<B7xII',data,6+i*16);kind=types.get(side or 256);png=data[pos:pos+size]
-        if kind:
-            if len(png)!=size or not png.startswith(b'\x89PNG\r\n\x1a\n'):raise ValueError('Icône RUA invalide')
-            frames.append(kind+struct.pack('>I',size+8)+png)
-    if not frames:raise ValueError('Icône vide')
-    b=b''.join(frames);out.write_bytes(b'icns'+struct.pack('>I',len(b)+8)+b)
 def stage(src,exe,app):
     contents=app/'Contents';resources=contents/'Resources'
     resources.mkdir(parents=True);(contents/'MacOS').mkdir();shutil.copy2(exe,contents/'MacOS/daytona')
-    info=dict(CFBundleExecutable='daytona',CFBundlePackageType='APPL',CFBundleIdentifier='com.retroupgradeatelier.daytona-reborn.mac018.m1r2',
-        CFBundleShortVersionString='0.18',CFBundleVersion='18.2',CFBundleName='Daytona Reborn 0.18 Mac M1-R2',CFBundleIconFile='rua.icns',
+    info=dict(CFBundleExecutable='daytona',CFBundlePackageType='APPL',CFBundleIdentifier='com.retroupgradeatelier.daytona-reborn.mac018.m1r3',
+        CFBundleShortVersionString='0.18',CFBundleVersion='18.3',CFBundleName='Daytona Reborn 0.18 Mac M1-R3',
         NSHighResolutionCapable=True,SDL_FILESYSTEM_BASE_DIR_TYPE='resource',
         NSLocalNetworkUsageDescription='Jouer à Daytona avec les autres appareils de ton réseau local.')
     (contents/'Info.plist').write_bytes(plistlib.dumps(info))
-    (resources/'rua-mac-018-m1-r2.txt').write_text('0.18 Mac M1-R2\n'+REF+'\n')
-    icon(src/'assets/windows/rua.ico',resources/'rua.icns')
+    (resources/'mac-018-m1-r3.txt').write_text('0.18 Mac M1-R3\n'+REF+'\n')
+    # The five visual additions are not shipped. The game already has a drawn
+    # HUD preview and gracefully handles absent optional logo/decor textures.
+    # Finder uses its generic app icon. No copied or reconstructed artwork.
     shutil.copytree(src/'lang',resources/'lang')
-    for n in ('hud-preview.bmp','sakura-branches.bin','allee-lointaine.bin'):shutil.copyfile(src/'assets'/n,resources/n)
-    subprocess.run([sys.executable,'-B',str(src/'scripts/unpack_billboard.py'),str(src/'assets/billboard/rua-96.rgba.zlib'),str(resources/'rua-96.bin')],check=True)
     return contents/'MacOS/daytona'
 def check_runtime_links(otool_output):
     lines=otool_output.splitlines()
@@ -85,7 +83,16 @@ def check_runtime_links(otool_output):
     for line in lines[1:]:
         dep=line.strip().partition(' (compatibility version')[0]
         if not (dep.startswith('/System/Library/') or dep.startswith('/usr/lib/')):raise ValueError('Bibliothèque hors système non embarquée : '+dep)
+def verify_code_only_resources(app):
+    resources=app/'Contents/Resources'
+    forbidden={'hud-preview.bmp','rua-96.bin','rua.icns','sakura-branches.bin','allee-lointaine.bin'}
+    for p in resources.rglob('*'):
+        if p.is_file() and (p.name in forbidden or p.suffix.lower() in ('.wav','.mp3','.flac','.ogg','.zip','.7z','.rom')):
+            raise ValueError('Ressource inattendue dans le bundle code-only : '+p.name)
+    info=plistlib.loads((app/'Contents/Info.plist').read_bytes())
+    if 'CFBundleIconFile' in info:raise ValueError('Icône générique macOS attendue')
 def verify_mac(app,arch):
+    verify_code_only_resources(app)
     exe=app/'Contents/MacOS/daytona'
     archs=subprocess.check_output(['/usr/bin/lipo','-archs',exe],text=True).split()
     if archs!=[arch]:raise ValueError('Architecture du binaire inattendue : '+' '.join(archs))
@@ -117,13 +124,13 @@ def main():
     if arch not in ('arm64','x86_64'):raise ValueError('Architecture non couverte : '+arch)
     if arch=='x86_64' and subprocess.run(['/usr/sbin/sysctl','-in','sysctl.proc_translated'],capture_output=True,text=True).stdout.strip()=='1':
         raise ValueError('Rouvre dans une session native Apple Silicon, sans Rosetta.')
-    step('0.18 Mac M1-R2 : aucun réglage de sécurité modifié, aucune donnée de jeu envoyée.')
-    target_dir=Path.home()/'Applications';holder=target_dir/'RUA Daytona Mac 0.18 M1-R2';dest=holder/APP
+    step('0.18 Mac M1-R3 : aucun réglage de sécurité modifié, aucune donnée de jeu envoyée.')
+    target_dir=Path.home()/'Applications';holder=target_dir/'RUA Daytona Mac 0.18 M1-R3';dest=holder/APP
     if not probe:
         if holder.exists() or holder.is_symlink():raise ValueError('Cette version existe déjà. Aucun remplacement : '+str(holder))
         target_dir.mkdir(exist_ok=True)
-    source=opts.source if opts.source else pick('folder','1. Choisis les sources officielles 0.18 décompressées (CMakeLists.txt).')
-    rom=None if probe else choose_rom(pick('file','2. Choisis ta propre archive arcade Daytona révision A.'))
+    source=choose_source(opts.source)
+    rom=None if probe else choose_rom(pick('file','Choisis ta propre archive arcade Daytona révision A / Select your own arcade Revision A archive.'))
     with tempfile.TemporaryDirectory(prefix='daytona-mac-018-') as td:
         t=Path(td);src=t/'Source';build=t/'build'
         step('1/5 · Vérification et copie séparée.');prepare(source,src)
@@ -143,13 +150,13 @@ def main():
             app=t/APP;stage(src,build/'daytona',app);verify_mac(app,arch)
             moved=t/'Déplacée';moved.mkdir();app=app.rename(moved/APP)
             run(app/'Contents/MacOS/daytona','--check-mac-bundle')
-            step('Sonde réussie sur '+arch+' : liaison, signature locale et ressources après déplacement ; ni course ni GPU testés.')
+            step('Sonde réussie sur '+arch+' : liaison, signature locale, langues après déplacement ; aucun des cinq visuels inclus, icône générique ; ni course ni GPU testés.')
             return
         step('3/5 · Validation locale de la ROM, puis construction du jeu.')
         run(cm,'--build',build,'--target','m2import','--parallel','4');run(build/'m2import',rom,build/'rom_cache/daytona')
         run(sys.executable,'-B','scripts/recompile.py','--set','daytona','--build-dir',build,'--game-only')
         step('4/5 · Assemblage et vérification de l’application et de ses bibliothèques.')
-        with tempfile.TemporaryDirectory(prefix='.daytona-m1-r2-',dir=target_dir) as stage_dir:
+        with tempfile.TemporaryDirectory(prefix='.daytona-m1-r3-',dir=target_dir) as stage_dir:
             app=Path(stage_dir)/APP;stage(src,build/'daytona',app);verify_mac(app,arch)
             install_exclusive(app,holder,rom,run)
     step('Application locale créée : '+str(dest)+'\nAucune course exécutée. Ne partage pas cette application privée.')
