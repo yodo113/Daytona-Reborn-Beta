@@ -1,8 +1,0 @@
-{
-    "git.ignoredRepositories": [
-        "extern/mame",
-        "extern/dr_libs",
-        "extern/daytona-extended",
-        "extern/kos-dc"
-    ]
-}

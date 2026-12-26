@@ -1,2 +1,0 @@
-# Contrôle de développement Mac 0.18 M1-R3
-Seul le push sur mac-018-m1-r3-validation déclenche le workflow dédié. Standard macos-15 et macos-15-intel, permissions lecture, trente minutes maximum. Le checkout source filtré couvre uniquement le code et les langues, sans visuels ajoutés, musique, ROM, ou jeu généré. La sonde lie des points d'entrée inertes, vérifie le bundle temporaire puis le supprime. Aucun export d'artefact. Le vrai jeu demeure construit localement par le joueur à partir de sa ROM. Ne pas annoncer une course ou un rendu Metal validés.

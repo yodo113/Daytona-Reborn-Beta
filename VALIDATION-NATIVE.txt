@@ -1,0 +1,13 @@
+Mac 0.18 Test 1 — technical validation / validation technique
+
+Reference source: bfd31f2aebe26cef4942da0a7adaab5bca7c1a67
+Mac M1-R3: 3d70937ec1c7134c03148052a40a436744f4abf8
+Native smoke run / contrôle natif : https://github.com/yodo113/Daytona-Reborn-Beta/actions/runs/51867137588
+Intel macOS 15: https://github.com/yodo113/Daytona-Reborn-Beta/actions/runs/51867137588/job/160355387250
+Apple Silicon macOS 15: https://github.com/yodo113/Daytona-Reborn-Beta/actions/runs/51867137588/job/160355387612
+
+A smoke test links temporary inert entry points and checks the bundle, arch, system libraries, local signature and language resources. It is not a real race or GPU test.
+Une sonde utilise des points d'entrée inertes ; elle ne valide ni une vraie course ni le GPU.
+
+The complete source is included. No optional visual assets, no music or ROM, no game executable. Finder uses a generic app icon.
+Les sources nécessaires sont incluses. Aucun visuel additionnel, aucune musique, ROM ou exécutable du jeu. Icône macOS générique.
