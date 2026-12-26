@@ -59,6 +59,25 @@ template<class Poll,class Pred>void wait_for(Poll tick,Pred pred,const char* rea
     while(!pred()&&std::chrono::steady_clock::now()<until){tick();std::this_thread::sleep_for(std::chrono::milliseconds(2));}
     check(pred(),reason);
 }
+void cancel_host_before_ready(const char* cert){
+    Pair hp;hp.ca=cert;host_pair=&hp;guest_pair=nullptr;CurlRelayWebSocket::select_fixture=select_fixture;
+    auto h=app::mac_relay::host_session(true,"https://relay.test");
+    check(bool(h)&&h->hub&&h->relay,"cancel test WSS host local");
+    char byte;check(::read(hp.fd[1],&byte,1)==1,"bridge ClientHello started, no TLS response");
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    check(h->relay->state()==B::State::Connecting&&h->relay->invitation().url.empty(),"connecting not ready");
+    auto t=std::chrono::steady_clock::now();
+    h->request_cancel();auto request=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-t).count();
+    check(h->relay->state()==B::State::Closed&&h->relay->invitation().url.empty(),"cancel invalidates pending invitation");
+    check(!app::mac_relay::ready_to_start(*h->hub,*h->relay),"canceled host cannot start");
+    h.reset(); // relay destroyed before private hub; silent peer still open
+    auto joined=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-t).count();
+    std::printf("CANCEL stage=bridge_host request_us=%lld joined_us=%lld ready=0\n",(long long)request,(long long)joined);
+    std::fflush(stdout);
+    check(request<100000,"bridge cancel request <100ms");
+    check(joined<3500000,"bridge cancel cleanup <3500ms with silent peer");
+    CurlRelayWebSocket::select_fixture=nullptr;host_pair=nullptr;
+}
 void trial(const char* cert,const char* key,bool mismatch){
     Pair hp,gp;hp.ca=gp.ca=cert;host_pair=&hp;guest_pair=&gp;CurlRelayWebSocket::select_fixture=select_fixture;
     std::atomic<bool> stop=false;std::atomic<unsigned> forwards=0,admits=0;
@@ -133,6 +152,7 @@ int main(int argc,char** argv){
 #else
     std::signal(SIGPIPE,SIG_IGN); // OpenSSL fixture on Linux only
 #endif
+    cancel_host_before_ready(argv[1]);
     trial(argv[1],argv[2],false);trial(argv[1],argv[2],true);
     puts("PASS no live relay: both TLS peers on AF_UNIX socketpairs; TCP listeners only private numeric loopback.");
 }

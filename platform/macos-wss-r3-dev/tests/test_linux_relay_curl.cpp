@@ -1,5 +1,6 @@
 #define M2_CURL_RELAY_TEST 1
 #include "private_tls_pair.h"
+#include <future>
 static void one(bool secure,const char*cert,const char*key) {
     Pair p;if(secure)p.ca=cert; CurlRelayWebSocket w;p.attach(w);
     std::thread server([&]{Peer peer(p.fd[1]);if(secure)check(peer.tls(cert,key),"TLS accept");peer.handshake();
@@ -30,6 +31,76 @@ static void backpressure(){
     check(!w.receive(recv)&&w.close_code()==1000,"close after large frame");server.join();
     puts("PASS 262144-byte masked frame under backpressure and multi-chunk receive; exact bytes.");
 }
+static void canceled(CurlRelayWebSocket& w,std::thread& worker,bool& connected,const char* stage){
+    using namespace std::chrono;
+    auto t=CurlRelayWebSocket::Clock::now();
+    w.request_stop();
+    auto request=duration_cast<microseconds>(CurlRelayWebSocket::Clock::now()-t).count();
+    worker.join();
+    w.close();
+    auto joined=duration_cast<microseconds>(CurlRelayWebSocket::Clock::now()-t).count();
+    std::printf("CANCEL stage=%s request_us=%lld joined_us=%lld connected=%d\n",
+        stage,(long long)request,(long long)joined,int(connected));
+    std::fflush(stdout);
+    check(request<100000,"stop signal nonblocking <100ms");
+    check(!connected,"canceled handshake must not connect");
+    check(joined<3500000,"canceled TLS handshake bounded <3500ms");
+    check(!w.connect(true,"relay.test",443,"/v1/fixture"),"canceled object cannot reconnect");
+    w.close(); // idempotent cleanup on already closed session
+}
+static void stall_before_tls(const char* cert){
+    Pair p;p.ca=cert;CurlRelayWebSocket w;p.attach(w);
+    bool connected=true;std::atomic<bool> finished=false;
+    std::thread worker([&]{connected=w.connect(true,"relay.test",443,"/v1/fixture");finished=true;});
+    char byte;
+    check(::read(p.fd[1],&byte,1)==1,"TLS ClientHello started on private socketpair");
+    // Give the worker several polling quanta while the peer remains silent.
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    check(!finished,"TLS transfer stayed stalled before cancellation");
+    // Never close/rescue the peer before measuring worker completion.
+    canceled(w,worker,connected,"clienthello");
+}
+static void stall_after_tls(const char* cert,const char* key){
+    Pair p;p.ca=cert;CurlRelayWebSocket w;p.attach(w);
+    std::promise<void> received;auto request=received.get_future();
+    std::atomic<bool> release=false;
+    std::thread peer([&]{
+        Peer q(p.fd[1]);check(q.tls(cert,key),"TLS established before silent HTTP upgrade");
+        std::string h;char b=0;
+        while(!h.ends_with("\r\n\r\n")&&h.size()<16384){
+            check(q.readn(&b,1),"HTTP upgrade request arrived");h+=b;
+        }
+        check(h.ends_with("\r\n\r\n")&&h.find("Sec-WebSocket-Key: ")!=h.npos,"full upgrade request received");
+        received.set_value();
+        // Keep TLS open and never send HTTP 101 or close while timing.
+        while(!release)std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    });
+    bool connected=true;std::atomic<bool> finished=false;
+    std::thread worker([&]{connected=w.connect(true,"relay.test",443,"/v1/fixture");finished=true;});
+    check(request.wait_for(std::chrono::seconds(5))==std::future_status::ready,"silent upgrade test synchronization");
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    check(!finished,"HTTP upgrade stayed stalled before cancellation");
+    canceled(w,worker,connected,"before_upgrade");
+    release=true;peer.join();
+}
+static void retry_after_failure(const char* cert,const char* key){
+    CurlRelayWebSocket w;
+    {Pair p;p.ca=cert;p.attach(w);
+        std::thread q([&]{Peer peer(p.fd[1]);peer.tls(cert,key);});
+        check(!w.connect(true,"wrong.test",443,"/v1/fixture"),"failed hostname leaves no stale connection");
+        q.join();}
+    {Pair p;p.ca=cert;p.attach(w);
+        std::thread q([&]{Peer peer(p.fd[1]);check(peer.tls(cert,key),"new verified TLS connection");peer.handshake();
+            peer.frame(0x82,{17,18});peer.frame(0x88,{0x03,0xE8});});
+        check(w.connect(true,"relay.test",443,"/v1/fixture"),"retry after error uses fresh private multi");
+        check(w.error().empty(),"no stale error on retry");
+        std::vector<uint8_t> v;
+        check(w.receive(v)&&v==std::vector<uint8_t>({17,18}),"retry received exact data");
+        check(!w.receive(v)&&w.close_code()==1000,"retry close");
+        q.join();}
+    w.close();w.close();
+    puts("PASS cleanup of failed multi and independent fresh upgrade, idempotent close.");
+}
 int main(int argc,char**argv){
     check(argc==3,"fixture cert and key");std::signal(SIGPIPE,SIG_IGN);
     check(CurlRelayWebSocket::supported(false)&&CurlRelayWebSocket::supported(true),"libcurl ws/wss runtime");
@@ -47,17 +118,11 @@ int main(int argc,char**argv){
         std::this_thread::sleep_for(std::chrono::milliseconds(30));auto t=CurlRelayWebSocket::Clock::now();w.request_stop();reader.join();w.close();peer.join();
         check(!got&&CurlRelayWebSocket::Clock::now()-t<std::chrono::milliseconds(500),"cancel unblocks idle reader");
     }
-    // Cancellation while TLS handshake is blocked on an anonymous socket.
-    // The test peer never speaks TLS; request_stop itself must not block.
-    {Pair p;p.ca=argv[1];CurlRelayWebSocket w;p.attach(w);
-        bool connected=true;std::thread worker([&]{connected=w.connect(true,"relay.test",443,"/v1/fixture");});
-        char byte;check(::read(p.fd[1],&byte,1)==1,"TLS handshake started on private socketpair");
-        auto t=CurlRelayWebSocket::Clock::now();w.request_stop();
-        check(CurlRelayWebSocket::Clock::now()-t<std::chrono::milliseconds(100),"stop signal nonblocking");
-        worker.join();w.close();
-        check(!connected&&CurlRelayWebSocket::Clock::now()-t<std::chrono::milliseconds(3500),"canceled TLS handshake bounded");
+    for(int repeat=0;repeat<3;++repeat){
+        stall_before_tls(argv[1]);stall_after_tls(argv[1],argv[2]);
     }
+    retry_after_failure(argv[1],argv[2]);
     {CurlRelayWebSocket w;w.request_stop();check(!w.connect(true,"relay.test",443,"/v1/fixture"),"canceled before socket");}
     {CurlRelayWebSocket w;check(!w.connect(true,"a@b",443,"/v1/fixture"),"userinfo rejected before connection");}
-    puts("PASS untrusted CA and hostname rejection, bounded close/unblock, stop before connection, canceled TLS handshake, oversize and malformed host refused. No TCP listener and no remote DNS/network.");
+    puts("PASS untrusted CA and hostname rejection, bounded close/unblock, stop before connection, canceled TLS handshake/HTTP upgrade, oversize and malformed host refused. No TCP listener and no remote DNS/network.");
 }

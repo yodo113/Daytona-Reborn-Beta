@@ -50,7 +50,8 @@ public:
     }
     bool connect(bool secure,const std::string& host,uint16_t port,const std::string& path){
         std::lock_guard<std::mutex> g(io_);
-        if(stopping_||easy_)return false;
+        if(stopping_||easy_||multi_)return false;
+        error_.clear();code_=0;
 #ifndef M2_CURL_RELAY_TEST
         // Explicit HTTPS/WSS required for Linux Internet play. ws is allowed
         // only in the isolated socketpair fixture. Never downgrade TLS.
@@ -82,7 +83,10 @@ public:
         if(select_fixture && !select_fixture(*this,host,path))return fail(TX_KEY("Relais Internet injoignable."));
         if(!fixture_options || !fixture_options(easy_,fixture_ptr))return fail(TX_KEY("Relais Internet injoignable."));
 #endif
-        const CURLcode result=curl_easy_perform(easy_);
+        // Easy's internal wait during a silent handshake need not observe XFERINFO
+        // promptly on all libcurl/TLS versions. Drive one private multi with a
+        // short polling quantum, observing the same atomic stop between calls.
+        const CURLcode result=upgrade_locked();
         long http=0;curl_easy_getinfo(easy_,CURLINFO_RESPONSE_CODE,&http);
         if(result!=CURLE_OK||http!=101||stopping_)return fail(http&&http!=101?
             TX_KEY("Le relais Internet a refusé la connexion."):TX_KEY("Relais Internet injoignable."));
@@ -151,7 +155,7 @@ public:
     void close(){
         request_stop();
         std::lock_guard<std::mutex> lk(io_);
-        if(easy_){curl_easy_cleanup(easy_);easy_=nullptr;}
+        cleanup_locked();
     }
 private:
 #ifdef __APPLE__
@@ -163,7 +167,46 @@ private:
         return static_cast<CurlRelayWebSocket*>(self)->stopping_ ? 1 : 0;
     }
     template<class T>bool opt(CURLoption o,T v){return curl_easy_setopt(easy_,o,v)==CURLE_OK;}
-    bool fail(const char* why){error_=why;if(easy_){curl_easy_cleanup(easy_);easy_=nullptr;}return false;}
+    // Called with io_ held. Do not share a multi between sessions. In
+    // CONNECT_ONLY=2 the upgraded socket remains associated with the multi:
+    // keep the easy attached until the last send/receive is done.
+    CURLcode upgrade_locked(){
+        if(stopping_)return CURLE_ABORTED_BY_CALLBACK;
+        multi_=curl_multi_init();
+        if(!multi_)return CURLE_OUT_OF_MEMORY;
+        if(curl_multi_add_handle(multi_,easy_)!=CURLM_OK)return CURLE_FAILED_INIT;
+        attached_=true;
+        for(;;){
+            if(stopping_)return CURLE_ABORTED_BY_CALLBACK;
+            int running=0;
+            if(curl_multi_perform(multi_,&running)!=CURLM_OK)return CURLE_RECV_ERROR;
+            if(stopping_)return CURLE_ABORTED_BY_CALLBACK;
+            int pending=0;
+            while(auto* msg=curl_multi_info_read(multi_,&pending)){
+                if(msg->msg==CURLMSG_DONE && msg->easy_handle==easy_)
+                    return msg->data.result;
+            }
+            if(!running)return CURLE_RECV_ERROR;
+            // Polling bound only; CURLOPT_CONNECTTIMEOUT_MS and TIMEOUT_MS
+            // remain exactly 8000. No curl call from the menu thread.
+            if(curl_multi_poll(multi_,nullptr,0,25,nullptr)!=CURLM_OK)
+                return CURLE_RECV_ERROR;
+        }
+    }
+    void cleanup_locked(){
+        if(attached_){
+            // We own both valid handles and call outside any curl callback.
+            // If removal ever reports an error, destroy the multi before
+            // releasing easy so there is no remaining reference to it.
+            if(curl_multi_remove_handle(multi_,easy_)!=CURLM_OK){
+                curl_multi_cleanup(multi_);multi_=nullptr;
+            }
+            attached_=false;
+        }
+        if(easy_){curl_easy_cleanup(easy_);easy_=nullptr;}
+        if(multi_){curl_multi_cleanup(multi_);multi_=nullptr;}
+    }
+    bool fail(const char* why){error_=why;cleanup_locked();return false;}
     static bool safe_host(const std::string& h){
         if(h.empty()||h.size()>253)return false;
         for(unsigned char c:h)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||
@@ -176,7 +219,8 @@ private:
         std::unique_lock<std::mutex> lk(wait_);
         wake_.wait_for(lk,std::chrono::milliseconds(2),[this]{return stopping_.load();});
     }
-    CURL* easy_=nullptr;std::string url_,error_;
+    CURL* easy_=nullptr; CURLM* multi_=nullptr; bool attached_=false;
+    std::string url_,error_;
     std::mutex io_,send_,wait_;std::condition_variable wake_;
     std::atomic<bool> stopping_{false};std::atomic<int> code_{0};
 };

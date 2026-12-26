@@ -1,0 +1,235 @@
+--- a/src/app/relay_curl_websocket.h
++++ b/src/app/relay_curl_websocket.h
+@@ -50,7 +50,8 @@
+     }
+     bool connect(bool secure,const std::string& host,uint16_t port,const std::string& path){
+         std::lock_guard<std::mutex> g(io_);
+-        if(stopping_||easy_)return false;
++        if(stopping_||easy_||multi_)return false;
++        error_.clear();code_=0;
+ #ifndef M2_CURL_RELAY_TEST
+         // Explicit HTTPS/WSS required for Linux Internet play. ws is allowed
+         // only in the isolated socketpair fixture. Never downgrade TLS.
+@@ -82,7 +83,10 @@
+         if(select_fixture && !select_fixture(*this,host,path))return fail(TX_KEY("Relais Internet injoignable."));
+         if(!fixture_options || !fixture_options(easy_,fixture_ptr))return fail(TX_KEY("Relais Internet injoignable."));
+ #endif
+-        const CURLcode result=curl_easy_perform(easy_);
++        // Easy's internal wait during a silent handshake need not observe XFERINFO
++        // promptly on all libcurl/TLS versions. Drive one private multi with a
++        // short polling quantum, observing the same atomic stop between calls.
++        const CURLcode result=upgrade_locked();
+         long http=0;curl_easy_getinfo(easy_,CURLINFO_RESPONSE_CODE,&http);
+         if(result!=CURLE_OK||http!=101||stopping_)return fail(http&&http!=101?
+             TX_KEY("Le relais Internet a refusé la connexion."):TX_KEY("Relais Internet injoignable."));
+@@ -151,7 +155,7 @@
+     void close(){
+         request_stop();
+         std::lock_guard<std::mutex> lk(io_);
+-        if(easy_){curl_easy_cleanup(easy_);easy_=nullptr;}
++        cleanup_locked();
+     }
+ private:
+ #ifdef __APPLE__
+@@ -163,7 +167,46 @@
+         return static_cast<CurlRelayWebSocket*>(self)->stopping_ ? 1 : 0;
+     }
+     template<class T>bool opt(CURLoption o,T v){return curl_easy_setopt(easy_,o,v)==CURLE_OK;}
+-    bool fail(const char* why){error_=why;if(easy_){curl_easy_cleanup(easy_);easy_=nullptr;}return false;}
++    // Called with io_ held. Do not share a multi between sessions. In
++    // CONNECT_ONLY=2 the upgraded socket remains associated with the multi:
++    // keep the easy attached until the last send/receive is done.
++    CURLcode upgrade_locked(){
++        if(stopping_)return CURLE_ABORTED_BY_CALLBACK;
++        multi_=curl_multi_init();
++        if(!multi_)return CURLE_OUT_OF_MEMORY;
++        if(curl_multi_add_handle(multi_,easy_)!=CURLM_OK)return CURLE_FAILED_INIT;
++        attached_=true;
++        for(;;){
++            if(stopping_)return CURLE_ABORTED_BY_CALLBACK;
++            int running=0;
++            if(curl_multi_perform(multi_,&running)!=CURLM_OK)return CURLE_RECV_ERROR;
++            if(stopping_)return CURLE_ABORTED_BY_CALLBACK;
++            int pending=0;
++            while(auto* msg=curl_multi_info_read(multi_,&pending)){
++                if(msg->msg==CURLMSG_DONE && msg->easy_handle==easy_)
++                    return msg->data.result;
++            }
++            if(!running)return CURLE_RECV_ERROR;
++            // Polling bound only; CURLOPT_CONNECTTIMEOUT_MS and TIMEOUT_MS
++            // remain exactly 8000. No curl call from the menu thread.
++            if(curl_multi_poll(multi_,nullptr,0,25,nullptr)!=CURLM_OK)
++                return CURLE_RECV_ERROR;
++        }
++    }
++    void cleanup_locked(){
++        if(attached_){
++            // We own both valid handles and call outside any curl callback.
++            // If removal ever reports an error, destroy the multi before
++            // releasing easy so there is no remaining reference to it.
++            if(curl_multi_remove_handle(multi_,easy_)!=CURLM_OK){
++                curl_multi_cleanup(multi_);multi_=nullptr;
++            }
++            attached_=false;
++        }
++        if(easy_){curl_easy_cleanup(easy_);easy_=nullptr;}
++        if(multi_){curl_multi_cleanup(multi_);multi_=nullptr;}
++    }
++    bool fail(const char* why){error_=why;cleanup_locked();return false;}
+     static bool safe_host(const std::string& h){
+         if(h.empty()||h.size()>253)return false;
+         for(unsigned char c:h)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||
+@@ -176,7 +219,8 @@
+         std::unique_lock<std::mutex> lk(wait_);
+         wake_.wait_for(lk,std::chrono::milliseconds(2),[this]{return stopping_.load();});
+     }
+-    CURL* easy_=nullptr;std::string url_,error_;
++    CURL* easy_=nullptr; CURLM* multi_=nullptr; bool attached_=false;
++    std::string url_,error_;
+     std::mutex io_,send_,wait_;std::condition_variable wake_;
+     std::atomic<bool> stopping_{false};std::atomic<int> code_{0};
+ };
+--- a/tests/test_bridge_end_to_end.cpp
++++ b/tests/test_bridge_end_to_end.cpp
+@@ -58,6 +58,25 @@
+     auto until=std::chrono::steady_clock::now()+std::chrono::seconds(6);
+     while(!pred()&&std::chrono::steady_clock::now()<until){tick();std::this_thread::sleep_for(std::chrono::milliseconds(2));}
+     check(pred(),reason);
++}
++void cancel_host_before_ready(const char* cert){
++    Pair hp;hp.ca=cert;host_pair=&hp;guest_pair=nullptr;CurlRelayWebSocket::select_fixture=select_fixture;
++    auto h=app::mac_relay::host_session(true,"https://relay.test");
++    check(bool(h)&&h->hub&&h->relay,"cancel test WSS host local");
++    char byte;check(::read(hp.fd[1],&byte,1)==1,"bridge ClientHello started, no TLS response");
++    std::this_thread::sleep_for(std::chrono::milliseconds(100));
++    check(h->relay->state()==B::State::Connecting&&h->relay->invitation().url.empty(),"connecting not ready");
++    auto t=std::chrono::steady_clock::now();
++    h->request_cancel();auto request=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-t).count();
++    check(h->relay->state()==B::State::Closed&&h->relay->invitation().url.empty(),"cancel invalidates pending invitation");
++    check(!app::mac_relay::ready_to_start(*h->hub,*h->relay),"canceled host cannot start");
++    h.reset(); // relay destroyed before private hub; silent peer still open
++    auto joined=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-t).count();
++    std::printf("CANCEL stage=bridge_host request_us=%lld joined_us=%lld ready=0\n",(long long)request,(long long)joined);
++    std::fflush(stdout);
++    check(request<100000,"bridge cancel request <100ms");
++    check(joined<3500000,"bridge cancel cleanup <3500ms with silent peer");
++    CurlRelayWebSocket::select_fixture=nullptr;host_pair=nullptr;
+ }
+ void trial(const char* cert,const char* key,bool mismatch){
+     Pair hp,gp;hp.ca=gp.ca=cert;host_pair=&hp;guest_pair=&gp;CurlRelayWebSocket::select_fixture=select_fixture;
+@@ -133,6 +152,7 @@
+ #else
+     std::signal(SIGPIPE,SIG_IGN); // OpenSSL fixture on Linux only
+ #endif
++    cancel_host_before_ready(argv[1]);
+     trial(argv[1],argv[2],false);trial(argv[1],argv[2],true);
+     puts("PASS no live relay: both TLS peers on AF_UNIX socketpairs; TCP listeners only private numeric loopback.");
+ }
+--- a/tests/test_linux_relay_curl.cpp
++++ b/tests/test_linux_relay_curl.cpp
+@@ -1,5 +1,6 @@
+ #define M2_CURL_RELAY_TEST 1
+ #include "private_tls_pair.h"
++#include <future>
+ static void one(bool secure,const char*cert,const char*key) {
+     Pair p;if(secure)p.ca=cert; CurlRelayWebSocket w;p.attach(w);
+     std::thread server([&]{Peer peer(p.fd[1]);if(secure)check(peer.tls(cert,key),"TLS accept");peer.handshake();
+@@ -30,6 +31,76 @@
+     check(!w.receive(recv)&&w.close_code()==1000,"close after large frame");server.join();
+     puts("PASS 262144-byte masked frame under backpressure and multi-chunk receive; exact bytes.");
+ }
++static void canceled(CurlRelayWebSocket& w,std::thread& worker,bool& connected,const char* stage){
++    using namespace std::chrono;
++    auto t=CurlRelayWebSocket::Clock::now();
++    w.request_stop();
++    auto request=duration_cast<microseconds>(CurlRelayWebSocket::Clock::now()-t).count();
++    worker.join();
++    w.close();
++    auto joined=duration_cast<microseconds>(CurlRelayWebSocket::Clock::now()-t).count();
++    std::printf("CANCEL stage=%s request_us=%lld joined_us=%lld connected=%d\n",
++        stage,(long long)request,(long long)joined,int(connected));
++    std::fflush(stdout);
++    check(request<100000,"stop signal nonblocking <100ms");
++    check(!connected,"canceled handshake must not connect");
++    check(joined<3500000,"canceled TLS handshake bounded <3500ms");
++    check(!w.connect(true,"relay.test",443,"/v1/fixture"),"canceled object cannot reconnect");
++    w.close(); // idempotent cleanup on already closed session
++}
++static void stall_before_tls(const char* cert){
++    Pair p;p.ca=cert;CurlRelayWebSocket w;p.attach(w);
++    bool connected=true;std::atomic<bool> finished=false;
++    std::thread worker([&]{connected=w.connect(true,"relay.test",443,"/v1/fixture");finished=true;});
++    char byte;
++    check(::read(p.fd[1],&byte,1)==1,"TLS ClientHello started on private socketpair");
++    // Give the worker several polling quanta while the peer remains silent.
++    std::this_thread::sleep_for(std::chrono::milliseconds(100));
++    check(!finished,"TLS transfer stayed stalled before cancellation");
++    // Never close/rescue the peer before measuring worker completion.
++    canceled(w,worker,connected,"clienthello");
++}
++static void stall_after_tls(const char* cert,const char* key){
++    Pair p;p.ca=cert;CurlRelayWebSocket w;p.attach(w);
++    std::promise<void> received;auto request=received.get_future();
++    std::atomic<bool> release=false;
++    std::thread peer([&]{
++        Peer q(p.fd[1]);check(q.tls(cert,key),"TLS established before silent HTTP upgrade");
++        std::string h;char b=0;
++        while(!h.ends_with("\r\n\r\n")&&h.size()<16384){
++            check(q.readn(&b,1),"HTTP upgrade request arrived");h+=b;
++        }
++        check(h.ends_with("\r\n\r\n")&&h.find("Sec-WebSocket-Key: ")!=h.npos,"full upgrade request received");
++        received.set_value();
++        // Keep TLS open and never send HTTP 101 or close while timing.
++        while(!release)std::this_thread::sleep_for(std::chrono::milliseconds(2));
++    });
++    bool connected=true;std::atomic<bool> finished=false;
++    std::thread worker([&]{connected=w.connect(true,"relay.test",443,"/v1/fixture");finished=true;});
++    check(request.wait_for(std::chrono::seconds(5))==std::future_status::ready,"silent upgrade test synchronization");
++    std::this_thread::sleep_for(std::chrono::milliseconds(100));
++    check(!finished,"HTTP upgrade stayed stalled before cancellation");
++    canceled(w,worker,connected,"before_upgrade");
++    release=true;peer.join();
++}
++static void retry_after_failure(const char* cert,const char* key){
++    CurlRelayWebSocket w;
++    {Pair p;p.ca=cert;p.attach(w);
++        std::thread q([&]{Peer peer(p.fd[1]);peer.tls(cert,key);});
++        check(!w.connect(true,"wrong.test",443,"/v1/fixture"),"failed hostname leaves no stale connection");
++        q.join();}
++    {Pair p;p.ca=cert;p.attach(w);
++        std::thread q([&]{Peer peer(p.fd[1]);check(peer.tls(cert,key),"new verified TLS connection");peer.handshake();
++            peer.frame(0x82,{17,18});peer.frame(0x88,{0x03,0xE8});});
++        check(w.connect(true,"relay.test",443,"/v1/fixture"),"retry after error uses fresh private multi");
++        check(w.error().empty(),"no stale error on retry");
++        std::vector<uint8_t> v;
++        check(w.receive(v)&&v==std::vector<uint8_t>({17,18}),"retry received exact data");
++        check(!w.receive(v)&&w.close_code()==1000,"retry close");
++        q.join();}
++    w.close();w.close();
++    puts("PASS cleanup of failed multi and independent fresh upgrade, idempotent close.");
++}
+ int main(int argc,char**argv){
+     check(argc==3,"fixture cert and key");std::signal(SIGPIPE,SIG_IGN);
+     check(CurlRelayWebSocket::supported(false)&&CurlRelayWebSocket::supported(true),"libcurl ws/wss runtime");
+@@ -47,17 +118,11 @@
+         std::this_thread::sleep_for(std::chrono::milliseconds(30));auto t=CurlRelayWebSocket::Clock::now();w.request_stop();reader.join();w.close();peer.join();
+         check(!got&&CurlRelayWebSocket::Clock::now()-t<std::chrono::milliseconds(500),"cancel unblocks idle reader");
+     }
+-    // Cancellation while TLS handshake is blocked on an anonymous socket.
+-    // The test peer never speaks TLS; request_stop itself must not block.
+-    {Pair p;p.ca=argv[1];CurlRelayWebSocket w;p.attach(w);
+-        bool connected=true;std::thread worker([&]{connected=w.connect(true,"relay.test",443,"/v1/fixture");});
+-        char byte;check(::read(p.fd[1],&byte,1)==1,"TLS handshake started on private socketpair");
+-        auto t=CurlRelayWebSocket::Clock::now();w.request_stop();
+-        check(CurlRelayWebSocket::Clock::now()-t<std::chrono::milliseconds(100),"stop signal nonblocking");
+-        worker.join();w.close();
+-        check(!connected&&CurlRelayWebSocket::Clock::now()-t<std::chrono::milliseconds(3500),"canceled TLS handshake bounded");
++    for(int repeat=0;repeat<3;++repeat){
++        stall_before_tls(argv[1]);stall_after_tls(argv[1],argv[2]);
+     }
++    retry_after_failure(argv[1],argv[2]);
+     {CurlRelayWebSocket w;w.request_stop();check(!w.connect(true,"relay.test",443,"/v1/fixture"),"canceled before socket");}
+     {CurlRelayWebSocket w;check(!w.connect(true,"a@b",443,"/v1/fixture"),"userinfo rejected before connection");}
+-    puts("PASS untrusted CA and hostname rejection, bounded close/unblock, stop before connection, canceled TLS handshake, oversize and malformed host refused. No TCP listener and no remote DNS/network.");
++    puts("PASS untrusted CA and hostname rejection, bounded close/unblock, stop before connection, canceled TLS handshake/HTTP upgrade, oversize and malformed host refused. No TCP listener and no remote DNS/network.");
+ }
