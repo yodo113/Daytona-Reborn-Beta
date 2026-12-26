@@ -1,0 +1,795 @@
+--- a/src/app/hub_link.cpp
++++ b/src/app/hub_link.cpp
+@@ -8,6 +8,9 @@
+ #include <cstring>
+ 
+ #include "app/net_socket.h"
++#include "app/mac_relay_socket.h"
++#include <bit>
++static_assert(std::endian::native==std::endian::little,"DRLK 0.18 wire assumes little endian");
+ #ifdef _WIN32
+ #include <iphlpapi.h>
+ #pragma comment(lib, "iphlpapi.lib")
+@@ -25,13 +28,11 @@
+ constexpr size_t kMaxQueued = 4u << 20;  // a peer that stops reading: dropped past 4 MB
+ constexpr int kMaxMessage = 0xffff;
+ 
+-void tune(long long s) {
+-    set_nonblocking(s);
++bool tune(long long s) {
++    if (!app::mac_relay::for_select(native_socket(s)) || !set_nonblocking(s)) return false;
+     int one = 1;
+     setsockopt(native_socket(s), IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char *>(&one), sizeof one);
+-#ifdef SO_NOSIGPIPE
+-    setsockopt(native_socket(s), SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+-#endif
++    return true;
+ }
+ 
+ // Crockford's base 32: no I, L, O or U.
+@@ -200,27 +201,39 @@
+     return found ? found : 0x7f000001; // no network: this PC only
+ }
+ 
+-std::string HubLink::code(uint32_t public_ipv4) const { return host_ ? encode_code(local_ipv4(), port_, public_ipv4) : std::string(); }
++std::string HubLink::code(uint32_t public_ipv4) const { return host_ && !loopback_ ? encode_code(local_ipv4(), port_, public_ipv4) : std::string(); }
+ 
+ // ---- set up ----
+ 
+ std::unique_ptr<HubLink> HubLink::host(uint16_t port, const std::string &game_version, uint8_t game_length) {
++    return host_impl(port,game_version,game_length,false);
++}
++std::unique_ptr<HubLink> HubLink::host_loopback(const std::string &game_version, uint8_t game_length) {
++    return host_impl(0,game_version,game_length,true);
++}
++std::unique_ptr<HubLink> HubLink::host_impl(uint16_t port,const std::string &game_version,uint8_t game_length,bool private_loopback) {
+     net_init();
+     std::unique_ptr<HubLink> h(new HubLink());
+     h->host_ = true;
++    h->loopback_ = private_loopback;
+     h->seat_ = 1;
+     h->version_ = game_version;
+     h->setup_.length = game_length;
+ #ifdef M2_TEST_LOOPBACK_ONLY
+-    native_socket s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+-    constexpr bool v6 = false;
+-    constexpr auto bind4 = INADDR_LOOPBACK;
++    const bool loopback = true; // fixture only, never production
+ #else
+-    native_socket s = ::socket(AF_INET6, SOCK_STREAM, IPPROTO_TCP);
+-    bool v6 = static_cast<long long>(s) >= 0;
+-    if (!v6) s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+-    constexpr auto bind4 = INADDR_ANY;
++    const bool loopback = private_loopback;
+ #endif
++    native_socket s = ::socket(loopback ? AF_INET : AF_INET6, SOCK_STREAM, IPPROTO_TCP);
++    bool v6 = !loopback && valid(s);
++    if (!loopback && !v6) s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
++    if (!valid(s) || !app::mac_relay::for_select(s)) {
++        if (valid(s)) close_socket(s);
++        h->state_ = State::Failed;
++        h->error_ = TX_KEY("Port déjà utilisé : impossible d'héberger.");
++        return h;
++    }
++    const auto bind4=loopback?INADDR_LOOPBACK:INADDR_ANY;
+     int one = 1, zero = 0;
+ #ifdef _WIN32
+     // Windows' SO_REUSEADDR would let a second host take the same port
+@@ -232,12 +245,18 @@
+     if (v6) {
+         setsockopt(s, IPPROTO_IPV6, IPV6_V6ONLY, reinterpret_cast<const char *>(&zero), sizeof zero);
+         sockaddr_in6 a{};
++#ifdef __APPLE__
++        a.sin6_len=sizeof a;
++#endif
+         a.sin6_family = AF_INET6;
+         a.sin6_addr = in6addr_any;
+         a.sin6_port = htons(port);
+         bound = ::bind(s, reinterpret_cast<sockaddr *>(&a), sizeof a);
+     } else {
+         sockaddr_in a{};
++#ifdef __APPLE__
++        a.sin_len=sizeof a;
++#endif
+         a.sin_family = AF_INET;
+         a.sin_addr.s_addr = htonl(bind4);
+         a.sin_port = htons(port);
+@@ -251,7 +270,15 @@
+     }
+     sockaddr_storage a{};
+     socklen_t len = sizeof a;
+-    getsockname(s, reinterpret_cast<sockaddr *>(&a), &len);
++    const int named = getsockname(s, reinterpret_cast<sockaddr *>(&a), &len);
++    if (loopback && (named != 0 || a.ss_family != AF_INET ||
++        ntohl(reinterpret_cast<sockaddr_in &>(a).sin_addr.s_addr) != INADDR_LOOPBACK ||
++        reinterpret_cast<sockaddr_in &>(a).sin_port == 0)) {
++        close_socket(s);
++        h->state_ = State::Failed;
++        h->error_ = TX_KEY("Relais Internet : impossible d'ouvrir le pont local.");
++        return h;
++    }
+     h->port_ = ntohs(a.ss_family == AF_INET6 ? reinterpret_cast<sockaddr_in6 &>(a).sin6_port
+                                              : reinterpret_cast<sockaddr_in &>(a).sin_port);
+     h->listen_ = s;
+@@ -274,6 +301,18 @@
+     return h;
+ }
+ 
++std::unique_ptr<HubLink> HubLink::join_loopback(uint16_t port,const std::string &game_version) {
++    net_init();
++    std::unique_ptr<HubLink> h(new HubLink());
++    h->version_=game_version;
++    h->loopback_=true;
++    if(!port){h->state_=State::Failed;return h;}
++    h->port_=port;
++    h->candidates_={"127.0.0.1"};
++    h->connect_next();
++    return h;
++}
++
+ // Tries the party's next address (local network, then the Internet).
+ bool HubLink::connect_next() {
+     for (auto &p : peers_)
+@@ -283,7 +322,8 @@
+         const std::string &host = candidates_[next_candidate_++];
+         const bool last = next_candidate_ == candidates_.size();
+         addrinfo hints{}, *res = nullptr;
+-        hints.ai_family = AF_UNSPEC;
++        hints.ai_family = loopback_?AF_INET:AF_UNSPEC;
++        if(loopback_) hints.ai_flags=AI_NUMERICHOST|AI_NUMERICSERV;
+         hints.ai_socktype = SOCK_STREAM;
+         if (getaddrinfo(host.c_str(), std::to_string(port_).c_str(), &hints, &res) != 0 || !res) {
+             error_ = TX_KEY("Adresse de l'hôte introuvable.");
+@@ -295,7 +335,7 @@
+             error_ = TX_KEY("Adresse de l'hôte introuvable.");
+             continue;
+         }
+-        tune(s);
++        if(!tune(static_cast<long long>(s))){close_socket(s);freeaddrinfo(res);continue;}
+         const int r = ::connect(s, res->ai_addr, socklen_t(res->ai_addrlen));
+         freeaddrinfo(res);
+         if (r != 0 && !would_block(last_error())) {
+@@ -558,7 +598,7 @@
+     for (;;) {
+         native_socket s = ::accept(native_socket(listen_), nullptr, nullptr);
+         if (static_cast<long long>(s) < 0) return;
+-        tune(s);
++        if(!tune(static_cast<long long>(s))){close_socket(s);continue;}
+         auto p = std::make_unique<Peer>();
+         p->sock = s;
+         p->connected = true;
+--- a/src/app/hub_link.h
++++ b/src/app/hub_link.h
+@@ -38,6 +38,9 @@
+ 
+     // The host: listens on `port` (0: any free one, see port()).
+     static std::unique_ptr<HubLink> host(uint16_t port, const std::string &game_version, uint8_t game_length = 0);
++    // Independent WSS bridge only: explicit, ephemeral numeric loopback endpoints.
++    static std::unique_ptr<HubLink> host_loopback(const std::string &game_version, uint8_t game_length = 0);
++    static std::unique_ptr<HubLink> join_loopback(uint16_t port, const std::string &game_version);
+     // A guest: `code` as decode_code() reads it.
+     static std::unique_ptr<HubLink> join(const std::string &code, const std::string &game_version);
+     ~HubLink() override;
+@@ -112,7 +115,8 @@
+ private:
+     struct Peer;
+     HubLink() = default;
+-    bool host_ = false;
++    bool host_ = false, loopback_ = false;
++    static std::unique_ptr<HubLink> host_impl(uint16_t port,const std::string &version,uint8_t length,bool loopback);
+     State state_ = State::Connecting;
+     int seat_ = 0, players_ = 1;
+     Setup setup_;
+--- /dev/null
++++ b/src/app/mac_relay_socket.h
+@@ -0,0 +1,21 @@
++// Per-socket SIGPIPE handling. Include net_socket.h first.
++#pragma once
++#include "app/net_socket.h"
++namespace app::mac_relay {
++inline bool without_sigpipe(net::native_socket s){
++    if(!net::valid(s)) return false;
++#if defined(__APPLE__)
++    const int yes=1;
++    return setsockopt(s,SOL_SOCKET,SO_NOSIGPIPE,&yes,sizeof yes)==0;
++#else
++    return true; // POSIX Linux uses MSG_NOSIGNAL; Windows uses Winsock.
++#endif
++}
++inline bool for_select(net::native_socket s){
++#ifdef _WIN32
++    return without_sigpipe(s); // Windows fd_set is a SOCKET array.
++#else
++    return s>=0 && s<FD_SETSIZE && without_sigpipe(s);
++#endif
++}
++}
+--- /dev/null
++++ b/src/app/mac_wss.h
+@@ -0,0 +1,57 @@
++// Dev façade only. Does not launch Daytona, join LAN, open an external app or map any port.
++#pragma once
++#include "app/hub_link.h"
++#include "app/relay_bridge.h"
++#include "app/share_link.h"
++#include <random>
++namespace app::mac_relay {
++inline bool ready_to_start(const HubLink& hub,const RelayBridge& relay) {
++    return hub.can_start() && relay.state()==RelayBridge::State::Ready && !relay.invitation().url.empty();
++}
++// Host and guest entry points never try a LAN endpoint if WSS fails.
++// Destruction order matters: stop/destroy relay before releasing hub port.
++// Destroy this owner OFF the UI thread after request_cancel() on that thread.
++struct Session {
++    std::unique_ptr<HubLink> hub;
++    std::unique_ptr<RelayBridge> relay;
++    void request_cancel(){ if(relay) relay->cancel(); }
++};
++inline std::unique_ptr<Session> host_session(bool explicitly_enabled,const std::string& base,uint8_t length=0,int frames=1) {
++    if(!explicitly_enabled || !RelayBridge::can_use_relay(base)) return {};
++    std::string room;
++    try {
++        constexpr char hex[]="0123456789ABCDEF"; std::random_device rd;
++        for(int i=0;i<16;++i){const auto b=rd()&255u;room+=hex[b>>4];room+=hex[b&15];}
++    } catch(...) {return {};}
++    auto s=std::make_unique<Session>();
++    s->hub=HubLink::host_loopback("0.18",length);
++    if(!s->hub || s->hub->state()!=HubLink::State::Lobby) return {};
++    s->relay=RelayBridge::host(base,room,s->hub->port(),frames);
++    if(!s->relay || s->relay->state()==RelayBridge::State::Failed) return {};
++    return s;
++}
++inline std::unique_ptr<Session> guest_session(bool explicitly_enabled,const std::string& base,const std::string& join_uri,int frames=1) {
++    if(!explicitly_enabled || !RelayBridge::can_use_relay(base)||!join_uri.starts_with("daytona-reborn://room/"))return {};
++    const auto id=RelayBridge::room_of(join_uri);
++    if(id.size()!=96 || id.find_first_not_of("0123456789abcdef")!=id.npos) return {};
++    auto s=std::make_unique<Session>(); s->relay=RelayBridge::guest(base,id,frames);
++    return s->relay && s->relay->state()!=RelayBridge::State::Failed?std::move(s):nullptr;
++}
++inline std::unique_ptr<HubLink> local_guest(const RelayBridge& relay) {
++    if(relay.state()!=RelayBridge::State::Ready || !relay.local_port()) return {};
++    return HubLink::join_loopback(relay.local_port(),"0.18");
++}
++// A public invitation minted by the relay, never a code derived from a private IP.
++inline bool public_invite(const RelayBridge::Invitation& invitation) {
++    const auto& u=invitation.url;
++    const auto j=u.find("/join/",8);
++    return u.starts_with("https://") && j!=u.npos && j>8 &&
++        u.substr(8,j-8).find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-")==u.npos &&
++        u.size()-j==6+96 && u.find_first_not_of("0123456789abcdef",j+6)==u.npos;
++}
++template<class Open> bool share_after_click(bool clicked,RelayBridge::State state,const RelayBridge::Invitation& i,
++                                           const std::string& msg,Open&& open) {
++    if(!clicked || state!=RelayBridge::State::Ready || !public_invite(i)) return false;
++    return open(whatsapp_url(msg,i.url,false)); // external draft, no recipient or send
++}
++}
+--- a/src/app/relay_bridge.cpp
++++ b/src/app/relay_bridge.cpp
+@@ -3,10 +3,15 @@
+ 
+ #include "app/hub_link.h"
+ #include "app/net_socket.h"
++#include "app/mac_relay_socket.h"
++#if defined(M2_RELAY_CURL) && !defined(_WIN32)
++#include "app/relay_curl_websocket.h"
++#endif
+ 
+ #include <algorithm>
+ #include <atomic>
+ #include <cctype>
++#include <charconv>
+ #include <cstring>
+ #include <deque>
+ #include <map>
+@@ -34,7 +39,10 @@
+     return out;
+ }
+ 
+-// ---- a WebSocket client: WinHTTP on Windows (TLS, proxies), none elsewhere ----
++// ---- WebSocket client: WinHTTP on Windows, optional TLS libcurl on Linux ----
++#if defined(M2_RELAY_CURL) && !defined(_WIN32)
++using WebSocket = CurlRelayWebSocket;
++#else
+ class WebSocket {
+ public:
+     ~WebSocket() { close(); }
+@@ -144,6 +152,7 @@
+ bool WebSocket::receive(std::vector<uint8_t> &) { return false; }
+ void WebSocket::close() {}
+ #endif
++#endif // optional libcurl backend
+ 
+ struct Local {
+     long long sock = -1;
+@@ -268,9 +277,15 @@
+ }
+ 
+ bool RelayBridge::Impl::open_channel(uint8_t ch) {
++#ifndef _WIN32
++    if (stop) return false;
++#endif
+     native_socket s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+-    if (!valid(s)) return false;
++    if (!mac_relay::for_select(s)) { if(valid(s)) close_socket(s); return false; }
+     sockaddr_in a{};
++#ifdef __APPLE__
++    a.sin_len=sizeof a;
++#endif
+     a.sin_family = AF_INET;
+     a.sin_port = htons(hub_port);
+     a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+@@ -280,7 +295,10 @@
+     }
+     int one = 1;
+     setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char *>(&one), sizeof one);
+-    set_nonblocking(s);
++    if (!set_nonblocking(s)) { close_socket(s); return false; }
++#ifndef _WIN32
++    if (stop) { close_socket(s); return false; }
++#endif
+     locals[ch].sock = static_cast<long long>(s);
+     return true;
+ }
+@@ -294,6 +312,9 @@
+ }
+ 
+ void RelayBridge::Impl::run() {
++#ifndef _WIN32
++    if (stop) return;
++#endif
+     bool secure = false;
+     std::string host;
+     uint16_t port = 0;
+@@ -301,6 +322,9 @@
+     const std::string route = !is_host && room.size() == 96 ? "/v1/invite/" : "/v1/room/";
+     if (!ws.connect(secure, host, port, route + room + (is_host ? "?role=host" : "?role=guest")))
+         return set(State::Failed, ws.error());
++#ifndef _WIN32
++    if (stop) return;
++#endif
+     receiver = std::thread([this] { receive_loop(); });
+     // a refusal comes as an immediate close: give it a moment before Ready
+     for (int i = 0; i < 40 && !ws_closed && !stop; ++i) {
+@@ -327,18 +351,24 @@
+             in.swap(inbox);
+         }
+         for (auto &m : in) {
++#ifndef _WIN32
++            if (stop) break;
++#endif
+             if (is_host) {
+                 std::vector<Record> records;
+                 parse_records(m.data(), m.size(), records);
+                 for (auto &r : records) {
+-                    if (r.type == Invite && r.bytes.size() == 96) {
+-                        const std::string id(r.bytes.begin(), r.bytes.end());
+-                        if (id.find_first_not_of("0123456789abcdef") == id.npos) {
++#ifndef _WIN32
++                    if (stop) break;
++#endif
++                    if (r.type == Invite) {
++                        const auto decoded = decode_invitation(secure, host, port, r);
++                        if (!decoded.url.empty()) {
+                             std::lock_guard<std::mutex> guard(lock);
+-                            const std::string base = std::string(secure ? "https://" : "http://") + host +
+-                                (port == (secure ? 443 : 80) ? "" : ":" + std::to_string(port));
+-                            invite.url = base + "/join/" + id;
+-                            invite.discord = r.channel == 1;
++                            if (!stop) {
++                                invite.url = decoded.url;
++                                invite.discord = decoded.discord;
++                            }
+                         }
+                     } else if (r.type == Posted || r.type == PostFailed) {
+                         std::lock_guard<std::mutex> guard(lock);
+@@ -358,6 +388,9 @@
+                 l.out.insert(l.out.end(), m.begin(), m.end());
+             }
+         }
++#ifndef _WIN32
++        if (stop) break;
++#endif
+         const bool open = lobby_open.load();
+         if (is_host && open != advertised_open) {
+             const uint8_t value = open ? 1 : 0;
+@@ -387,10 +420,10 @@
+         else std::this_thread::sleep_for(std::chrono::milliseconds(2));
+         if (listener >= 0 && FD_ISSET(native_socket(listener), &r)) {
+             native_socket s = ::accept(native_socket(listener), nullptr, nullptr);
++            if (valid(s) && (!mac_relay::for_select(s) || !set_nonblocking(s))) { close_socket(s); s=-1; }
+             if (valid(s)) {
+                 int one = 1;
+                 setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char *>(&one), sizeof one);
+-                set_nonblocking(s);
+                 locals[0].sock = static_cast<long long>(s);
+             }
+         }
+@@ -432,7 +465,11 @@
+             last_send = now_ms();
+         }
+     }
+-    if (!pending.empty() && !ws_closed && ws.send(pending)) ++sent;
++    if (!pending.empty() && !ws_closed
++#ifndef _WIN32
++        && !stop
++#endif
++        && ws.send(pending)) ++sent;
+     // the relay gone: close the local connections, HubLink sees the others leave
+     for (auto &[ch, l] : locals)
+         if (l.sock >= 0) close_socket(l.sock);
+@@ -448,6 +485,39 @@
+     }
+ }
+ 
++bool RelayBridge::internet_available() {
++#if defined(_WIN32)
++    return true; // WinHTTP backend compiled; network/account still not known
++#elif defined(M2_RELAY_CURL)
++    return CurlRelayWebSocket::supported(true);
++#else
++    return false;
++#endif
++}
++
++bool RelayBridge::can_use_relay(const std::string &relay) {
++    if (!internet_available()) return false;
++    bool secure = false; std::string host; uint16_t port = 0;
++    if (!parse_relay(relay, secure, host, port)) return false;
++#if defined(M2_RELAY_CURL) && !defined(_WIN32)
++    // Require canonical endpoint, not arbitrary URL components which the legacy parser ignores.
++    // Optional single slash (the Windows config's usual endpoint form).
++    auto scheme=relay.find("://"); if(scheme==std::string::npos) return false;
++    auto authority=relay.substr(scheme+3);
++    if(!authority.empty() && authority.back()=='/') authority.pop_back();
++    auto colon=authority.find(':');
++    if(authority.substr(0,colon)!=host) return false;
++    if(colon!=std::string::npos){
++        const auto text=std::string_view(authority).substr(colon+1);
++        unsigned value=0; auto r=std::from_chars(text.data(),text.data()+text.size(),value);
++        if(r.ec!=std::errc{} || r.ptr!=text.data()+text.size() || value!=port) return false;
++    }
++    return CurlRelayWebSocket::public_target(secure, host, port);
++#else
++    return true; // Windows existing WinHTTP config rules
++#endif
++}
++
+ int RelayBridge::batch_ms(int frames) {
+     // a game writes one burst per frame (60 a second): gather `frames` of them
+     frames = std::clamp(frames, 1, 4);
+@@ -460,6 +530,13 @@
+     b->impl_ = std::make_unique<Impl>();
+     Impl &i = *b->impl_;
+     i.is_host = true;
++#ifndef _WIN32
++    if (!can_use_relay(relay) || !hub_port || room.empty()) {
++        i.state = State::Failed;
++        i.error = TX_KEY("Relais Internet non disponible sur ce système.");
++        return b;
++    }
++#endif
+     i.hub_port = hub_port;
+     i.batch = batch_ms(frames);
+     i.relay = relay;
+@@ -473,22 +550,32 @@
+     std::unique_ptr<RelayBridge> b(new RelayBridge());
+     b->impl_ = std::make_unique<Impl>();
+     Impl &i = *b->impl_;
++#ifndef _WIN32
++    if (!can_use_relay(relay) || room.empty()) {
++        i.state = State::Failed;
++        i.error = TX_KEY("Relais Internet non disponible sur ce système.");
++        return b;
++    }
++#endif
+     i.batch = batch_ms(frames);
+     i.relay = relay;
+     i.room = room.size() == 96 ? room : upper_alnum(room);
+     native_socket s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+     sockaddr_in a{};
++#ifdef __APPLE__
++    a.sin_len=sizeof a;
++#endif
+     a.sin_family = AF_INET;
+     a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+     socklen_t len = sizeof a;
+-    if (!valid(s) || ::bind(s, reinterpret_cast<sockaddr *>(&a), sizeof a) != 0 || ::listen(s, 1) != 0 ||
+-        ::getsockname(s, reinterpret_cast<sockaddr *>(&a), &len) != 0) {
++    if (!mac_relay::for_select(s) || !set_nonblocking(s) || ::bind(s, reinterpret_cast<sockaddr *>(&a), sizeof a) != 0 || ::listen(s, 1) != 0 ||
++        ::getsockname(s, reinterpret_cast<sockaddr *>(&a), &len) != 0 ||
++        a.sin_family != AF_INET || ntohl(a.sin_addr.s_addr) != INADDR_LOOPBACK || !a.sin_port) {
+         if (valid(s)) close_socket(s);
+         i.state = State::Failed;
+         i.error = TX_KEY("Relais Internet : impossible d'ouvrir le pont local.");
+         return b;
+     }
+-    set_nonblocking(s);
+     i.listener = static_cast<long long>(s);
+     i.local_port = ntohs(a.sin_port);
+     i.worker = std::thread([&i] { i.run(); });
+@@ -497,7 +584,11 @@
+ 
+ RelayBridge::~RelayBridge() {
+     if (!impl_) return;
++#ifndef _WIN32
++    cancel();
++#else
+     impl_->stop = true;
++#endif
+     if (impl_->worker.joinable()) impl_->worker.join();
+     impl_->ws.close();
+     if (impl_->receiver.joinable()) impl_->receiver.join();
+@@ -514,17 +605,40 @@
+     return impl_->error;
+ }
+ 
+-void RelayBridge::set_lobby_open(bool open) { impl_->lobby_open = open; }
++void RelayBridge::set_lobby_open(bool open) { if (!impl_->stop) impl_->lobby_open = open; }
++
++void RelayBridge::cancel() {
++    impl_->stop = true;
++    impl_->lobby_open = false;
++#if defined(M2_RELAY_CURL) && !defined(_WIN32)
++    impl_->ws.request_stop();
++#endif
++    std::lock_guard<std::mutex> guard(impl_->lock);
++    impl_->invite = {};
++    if (impl_->state != State::Failed) impl_->state = State::Closed;
++}
++
++RelayBridge::Invitation RelayBridge::decode_invitation(bool secure, const std::string &host, uint16_t port, const Record &r) {
++    if (r.type != Invite || r.bytes.size() != 96) return {};
++    const std::string id(r.bytes.begin(), r.bytes.end());
++    if (id.find_first_not_of("0123456789abcdef") != id.npos) return {};
++    const std::string base = std::string(secure ? "https://" : "http://") + host +
++        (port == (secure ? 443 : 80) ? "" : ":" + std::to_string(port));
++    return {base + "/join/" + id, r.channel == 1, Announcement::Available};
++}
+ 
+ RelayBridge::Invitation RelayBridge::invitation() const {
+     std::lock_guard<std::mutex> guard(impl_->lock);
++#ifndef _WIN32
++    if (impl_->stop || impl_->state == State::Closed || impl_->state == State::Failed) return {};
++#endif
+     return impl_->invite;
+ }
+ 
+ void RelayBridge::announce(unsigned course) {
+     std::lock_guard<std::mutex> guard(impl_->lock);
+     auto &invite = impl_->invite;
+-    if (!invite.discord || course > 2 || (invite.status != Announcement::Available && invite.status != Announcement::Failed)) return;
++    if (impl_->stop || !invite.discord || course > 2 || (invite.status != Announcement::Available && invite.status != Announcement::Failed)) return;
+     invite.status = Announcement::Sending;
+     impl_->announce_course = int(course);
+ }
+--- a/src/app/relay_bridge.h
++++ b/src/app/relay_bridge.h
+@@ -23,6 +23,8 @@
+ #include <cstdint>
+ #include <memory>
+ #include <string>
++#include <string_view>
++#include <string_view>
+ #include <vector>
+ 
+ namespace app {
+@@ -60,14 +62,32 @@
+         Announcement status = Announcement::Available;
+     };
+     Invitation invitation() const;
++    // The actual relay Invite record decoder (pure, no network/URL opener).
++    static Invitation decode_invitation(bool secure, const std::string &host, uint16_t port, const Record &r);
+     void announce(unsigned course);
+     void set_lobby_open(bool open);
++    // Stop immediately, clean up asynchronously with the old hub reserved.
++    void cancel();
+     uint16_t local_port() const;   // a guest's: where HubLink joins
+     uint64_t messages_sent() const; // to the relay (what it bills)
+ 
+     static void put_record(std::vector<uint8_t> &out, uint8_t type, uint8_t channel, const uint8_t *bytes, size_t n);
+     static bool parse_records(const uint8_t *data, size_t n, std::vector<Record> &out);
+     // "https://host:port/x" -> secure, host, port; false if not http(s)/ws(s)
++    // Capability only, not a network/admission check. UI must not claim
++    // an invitation is ready until a real relay supplies it.
++    static bool internet_available();
++    // True only when the configured URL can be used by the compiled backend.
++    // Pure capability/address check; neither connects nor creates a room.
++    static bool can_use_relay(const std::string &relay);
++    // A real invitation carries no direct address. Return an empty decoder
++    // input instead of a fictional loopback TCP endpoint.
++    static bool requires_relay(std::string_view code, bool force = false) {
++        return force || code.starts_with("daytona-reborn://room/");
++    }
++    static std::string direct_join_code(const std::string &code, bool force = false) {
++        return requires_relay(code, force) ? std::string() : code;
++    }
+     static bool parse_relay(const std::string &relay, bool &secure, std::string &host, uint16_t &port);
+ 
+     struct Impl;
+--- /dev/null
++++ b/src/app/relay_curl_websocket.h
+@@ -0,0 +1,183 @@
++// Standalone Darwin/portable developer relay transport. Existing relay/HubLink wire bytes
++// and Windows backend are unchanged. No public socket listener here.
++#pragma once
++#include "app/i18n.h"
++#include <curl/curl.h>
++#include "app/mac_relay_socket.h"
++#if LIBCURL_VERSION_NUM < 0x080E01
++#error libcurl_8_14_1_or_newer_required
++#endif
++#include <atomic>
++#include <chrono>
++#include <condition_variable>
++#include <cstdint>
++#include <cstring>
++#include <mutex>
++#include <string>
++#include <vector>
++
++namespace app {
++class CurlRelayWebSocket {
++public:
++    using Clock=std::chrono::steady_clock;
++    static constexpr size_t max_message=8u*1024u*1024u;
++    CurlRelayWebSocket()=default;
++    ~CurlRelayWebSocket(){close();}
++    CurlRelayWebSocket(const CurlRelayWebSocket&)=delete;
++    CurlRelayWebSocket& operator=(const CurlRelayWebSocket&)=delete;
++#ifdef M2_CURL_RELAY_TEST
++    // Compiled ONLY in independent socketpair harness. Never in public app.
++    using FixtureOptions=bool(*)(CURL*,void*);
++    FixtureOptions fixture_options=nullptr;
++    void* fixture_ptr=nullptr;
++    using FixtureSelector=bool(*)(CurlRelayWebSocket&,const std::string&,const std::string&);
++    // Entire bridge fixture target ONLY, configured before worker creation.
++    inline static FixtureSelector select_fixture=nullptr;
++#endif
++    const std::string& error() const { return error_; } // setup error, published after connect returns
++    int close_code() const { return code_.load(); }
++    static bool supported(bool secure){
++        static const bool init=curl_global_init(CURL_GLOBAL_DEFAULT)==CURLE_OK;
++        if(!init)return false;
++        const auto*v=curl_version_info(CURLVERSION_NOW);
++        if(!v || v->version_num<0x080E01 || !v->protocols || !(v->features&CURL_VERSION_ASYNCHDNS))return false;
++        for(auto p=v->protocols;*p;++p)
++            if(std::strcmp(*p,secure?"wss":"ws")==0)return !secure||(v->features&CURL_VERSION_SSL);
++        return false;
++    }
++    static bool public_target(bool secure,const std::string& host,uint16_t port){
++        return secure && port != 0 && safe_host(host) && supported(true);
++    }
++    bool connect(bool secure,const std::string& host,uint16_t port,const std::string& path){
++        std::lock_guard<std::mutex> g(io_);
++        if(stopping_||easy_)return false;
++#ifndef M2_CURL_RELAY_TEST
++        // Explicit HTTPS/WSS required for Linux Internet play. ws is allowed
++        // only in the isolated socketpair fixture. Never downgrade TLS.
++        if(!secure)return fail(TX_KEY("Le relais Internet exige une adresse HTTPS/WSS."));
++#endif
++        if(!supported(secure))return fail(TX_KEY("Relais Internet non disponible sur ce système."));
++        if(!safe_host(host)||!port||path.empty()||path[0]!='/'||
++            path.find_first_of("\r\n\t #")!=std::string::npos)
++            return fail(TX_KEY("Adresse du relais Internet illisible."));
++        url_=(secure?"wss://":"ws://")+host+":"+std::to_string(port)+path;
++        easy_=curl_easy_init();
++        if(!easy_)return fail(TX_KEY("Relais Internet injoignable."));
++        const bool opts=
++            opt(CURLOPT_URL,url_.c_str())&&opt(CURLOPT_PROTOCOLS_STR,secure?"wss":"ws")&&
++            opt(CURLOPT_FOLLOWLOCATION,0L)&&opt(CURLOPT_NOSIGNAL,1L)&&
++            opt(CURLOPT_CONNECT_ONLY,2L)&&opt(CURLOPT_CONNECTTIMEOUT_MS,8000L)&&
++            opt(CURLOPT_TIMEOUT_MS,8000L)&&opt(CURLOPT_SSL_VERIFYPEER,1L)&&opt(CURLOPT_SSL_VERIFYHOST,2L)&&
++            opt(CURLOPT_SSLVERSION,long(CURL_SSLVERSION_TLSv1_2))&&
++            opt(CURLOPT_HTTP_VERSION,long(CURL_HTTP_VERSION_1_1))&&opt(CURLOPT_USERAGENT,"DaytonaReborn")&&
++            opt(CURLOPT_NOPROGRESS,0L)&&opt(CURLOPT_XFERINFOFUNCTION,&CurlRelayWebSocket::progress)&&
++            opt(CURLOPT_XFERINFODATA,this);
++        if(!opts)return fail(TX_KEY("Relais Internet injoignable."));
++#ifdef __APPLE__
++        if(!opt(CURLOPT_SOCKOPTFUNCTION,&CurlRelayWebSocket::socket_options))
++            return fail(TX_KEY("Relais Internet injoignable."));
++#endif
++#ifdef M2_CURL_RELAY_TEST
++        // Test binaries MUST use an injected anonymous socket, never network.
++        if(select_fixture && !select_fixture(*this,host,path))return fail(TX_KEY("Relais Internet injoignable."));
++        if(!fixture_options || !fixture_options(easy_,fixture_ptr))return fail(TX_KEY("Relais Internet injoignable."));
++#endif
++        const CURLcode result=curl_easy_perform(easy_);
++        long http=0;curl_easy_getinfo(easy_,CURLINFO_RESPONSE_CODE,&http);
++        if(result!=CURLE_OK||http!=101||stopping_)return fail(http&&http!=101?
++            TX_KEY("Le relais Internet a refusé la connexion."):TX_KEY("Relais Internet injoignable."));
++        // No idle receive timeout in the room. Individual send operations have
++        // their own bounded deadline. No credentials or TLS opt-outs.
++        return true;
++    }
++    bool send(const std::vector<uint8_t>& bytes){
++        std::lock_guard<std::mutex> writer(send_);
++        if(bytes.size()>max_message)return false;
++        const auto until=Clock::now()+std::chrono::seconds(8);
++        size_t at=0; bool begun=false;
++        do {
++            size_t n=0; CURLcode r=CURLE_ABORTED_BY_CALLBACK;
++            {
++                std::lock_guard<std::mutex> lk(io_);
++                if(stopping_||!easy_)return false;
++                const void* p=bytes.empty()?static_cast<const void*>(""):bytes.data()+at;
++                r=curl_ws_send(easy_,p,bytes.size()-at,&n,begun?0:curl_off_t(bytes.size()),CURLWS_BINARY|CURLWS_OFFSET);
++            }
++            if(n>bytes.size()-at|| (r!=CURLE_OK&&r!=CURLE_AGAIN)){close();return false;}
++            begun=begun||n>0||r==CURLE_OK; at+=n;
++            if(r==CURLE_OK&&at==bytes.size())return true;
++            if(Clock::now()>=until){close();return false;}
++            if(!n||r==CURLE_AGAIN)wait();
++        }while(!stopping_);
++        return false;
++    }
++    bool receive(std::vector<uint8_t>& message){
++        message.clear();std::vector<uint8_t> text_or_binary, close_payload;
++        uint8_t bytes[16384];
++        bool binary=false,kind=false;
++        for(;;){
++            size_t got=0;int flags=0;curl_off_t left=0,offset=0;CURLcode r;
++            {
++                std::lock_guard<std::mutex> lk(io_);
++                if(stopping_||!easy_)return false;
++                const curl_ws_frame* meta=nullptr;
++                r=curl_ws_recv(easy_,bytes,sizeof bytes,&got,&meta);
++                if(r==CURLE_OK&&meta){flags=meta->flags;left=meta->bytesleft;offset=meta->offset;}
++                else if(r==CURLE_OK)r=CURLE_RECV_ERROR;
++            }
++            if(r==CURLE_AGAIN){wait();continue;}
++            if(r!=CURLE_OK){close();return false;}
++            if(left<0||offset<0||got>sizeof bytes){close();return false;}
++            if(flags&CURLWS_CLOSE){
++                if(got>125-close_payload.size()){close();return false;}
++                close_payload.insert(close_payload.end(),bytes,bytes+got);
++                if(left==0){if(close_payload.size()>=2)code_=int(close_payload[0])*256+close_payload[1];close();return false;}
++                continue;
++            }
++            if(flags&(CURLWS_PING|CURLWS_PONG))continue;
++            if(!kind){binary=(flags&CURLWS_BINARY)!=0;kind=true;}
++            if(got>max_message-text_or_binary.size()||uint64_t(left)>max_message-text_or_binary.size()-got){
++                close();return false;
++            }
++            text_or_binary.insert(text_or_binary.end(),bytes,bytes+got);
++            if(left==0&&!(flags&CURLWS_CONT)){
++                if(binary){message.swap(text_or_binary);return true;}
++                kind=false;text_or_binary.clear(); // only binary gameplay messages
++            }
++        }
++    }
++    // Signal cancellation on the menu thread, cleanup remains on the worker.
++    void request_stop(){stopping_=true; wake_.notify_all();}
++    void close(){
++        request_stop();
++        std::lock_guard<std::mutex> lk(io_);
++        if(easy_){curl_easy_cleanup(easy_);easy_=nullptr;}
++    }
++private:
++#ifdef __APPLE__
++    static int socket_options(void*,curl_socket_t fd,curlsocktype) {
++        return mac_relay::without_sigpipe(fd)?CURL_SOCKOPT_OK:CURL_SOCKOPT_ERROR;
++    }
++#endif
++    static int progress(void* self,curl_off_t,curl_off_t,curl_off_t,curl_off_t){
++        return static_cast<CurlRelayWebSocket*>(self)->stopping_ ? 1 : 0;
++    }
++    template<class T>bool opt(CURLoption o,T v){return curl_easy_setopt(easy_,o,v)==CURLE_OK;}
++    bool fail(const char* why){error_=why;if(easy_){curl_easy_cleanup(easy_);easy_=nullptr;}return false;}
++    static bool safe_host(const std::string& h){
++        if(h.empty()||h.size()>253)return false;
++        for(unsigned char c:h)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||
++            (c>='0'&&c<='9')||c=='.'||c=='-'))return false;
++        // Current relay config is a DNS name or IPv4. IPv6 authority parser
++        // needs a separate compatibility test; fail closed rather than guess.
++        return true;
++    }
++    void wait(){
++        std::unique_lock<std::mutex> lk(wait_);
++        wake_.wait_for(lk,std::chrono::milliseconds(2),[this]{return stopping_.load();});
++    }
++    CURL* easy_=nullptr;std::string url_,error_;
++    std::mutex io_,send_,wait_;std::condition_variable wake_;
++    std::atomic<bool> stopping_{false};std::atomic<int> code_{0};
++};
++}

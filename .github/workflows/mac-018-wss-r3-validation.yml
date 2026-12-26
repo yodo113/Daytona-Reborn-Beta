@@ -1,0 +1,33 @@
+# Developer-only native validation, no live relay or game.
+name: Mac 0.18 WSS private fixtures
+on:
+  push:
+    branches: [mac-018-wss-r3-validation]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.ref == 'refs/heads/mac-018-wss-r3-validation'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, arch: arm64}
+          - {runner: macos-15-intel, arch: x86_64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout only the standalone source kit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /platform/macos-wss-r3-dev/
+      - name: Native private fixtures OFF and ON
+        shell: bash
+        run: |
+          cd platform/macos-wss-r3-dev
+          sh tests/native-mac-check.sh "${{ matrix.arch }}"
