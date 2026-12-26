@@ -1,9 +1,6 @@
-# Intended placement, after review/authorization only:
-#   .github/workflows/mac-shadow-m2.yml
-#   platform/mac-shadow-m2/Daytona-Mac-0.18-Ombres-M2.patch
-# Triggers ONLY the dedicated validation branch. No release, upload, checkout of
-# the user's PC, secrets, or game data. Standard public-hosted runners only.
-name: Mac 0.18 M2 static shadows (ROM-free developer validation)
+# Dedicated test-only extension. Same clean Test1 source and exact M2 engine patch.
+# Only this workflow lives on the validation branch; no game data or uploads.
+name: Mac 0.18 M2 (bridge witness and Intel capability review)
 on:
   push:
     branches: [mac-018-shadow-m2-validation]
@@ -21,7 +18,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     steps:
-      - name: Checkout reviewed M2 patch only
+      - name: Checkout the three reviewed patches only
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -30,6 +27,8 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /platform/mac-shadow-m2/Daytona-Mac-0.18-Ombres-M2.patch
+            /platform/mac-shadow-m2/Daytona-M2-bridge-test-only.patch
+            /platform/mac-shadow-m2/Daytona-M2-intel-capability-test-only.patch
       - name: Checkout exact clean Mac Test 1 source and overlays
         uses: actions/checkout@v4
         with:
@@ -41,77 +40,118 @@ jobs:
             /Source-0.18/
             /modifications/
             /sonde-inerte/
-      - name: Assemble the source-only baseline and apply M2
+      - name: Apply exact engine patch and the two test-only extensions
         shell: bash
         run: |
           set -eu
           umask 077
           test "$(uname -m)" = "${{ matrix.arch }}"
           test "$(git -C r3 rev-parse HEAD)" = cf67b2cd306bddf43e39fd99b72e16413c4e1806
+          root="$PWD/candidate/platform/mac-shadow-m2"
+          printf '%s  %s\n' \
+            3b91dd39f481b18c3ebfb0f50ea0d4fe0fb6174388123cf30ce2f307b2ee5020 "$root/Daytona-Mac-0.18-Ombres-M2.patch" \
+            761857751d624ae343c2822b6318ad30a00858ef21bb3706002dbc7231966835 "$root/Daytona-M2-bridge-test-only.patch" \
+            54068fa3b970b5739bd87822994dc5f7d128a7b9b6a996e303ddd013890d94ae "$root/Daytona-M2-intel-capability-test-only.patch" | shasum -a 256 -c -
           cp -R r3/Source-0.18 assembled
           cp -R r3/modifications/. assembled/
-          test "$(shasum -a 256 candidate/platform/mac-shadow-m2/Daytona-Mac-0.18-Ombres-M2.patch | cut -d' ' -f1)" = 3b91dd39f481b18c3ebfb0f50ea0d4fe0fb6174388123cf30ce2f307b2ee5020
           cd assembled
-          git apply --whitespace=nowarn --check ../candidate/platform/mac-shadow-m2/Daytona-Mac-0.18-Ombres-M2.patch
-          git apply --whitespace=nowarn ../candidate/platform/mac-shadow-m2/Daytona-Mac-0.18-Ombres-M2.patch
-          python3 -B scripts/mac-shadow/check_integrated.py
-      - name: Compile real MSL and run native offscreen witness if a Metal device exists
-        id: metal
+          for patch in Daytona-Mac-0.18-Ombres-M2.patch Daytona-M2-bridge-test-only.patch Daytona-M2-intel-capability-test-only.patch; do
+            git apply --whitespace=nowarn --check "$root/$patch"
+            git apply --whitespace=nowarn "$root/$patch"
+          done
+          /usr/bin/python3 -B scripts/mac-shadow/check_integrated.py
+      - name: 1 - Compile new MSL and run direct Metal readback
+        id: native
         shell: bash
+        working-directory: assembled
         run: |
           set -eu
           /usr/bin/xcrun --find metal
           /usr/bin/xcrun --find clang++
-          cd assembled
           set +e
           /usr/bin/python3 -B scripts/mac-shadow/verify.py src/app/gpu/shaders_gen.h --metal
           r=$?
           set -e
+          echo "DIRECT_METAL exit=$r"
           case "$r" in
             0) echo 'gpu=present' >> "$GITHUB_OUTPUT" ;;
-            77) echo 'gpu=absent' >> "$GITHUB_OUTPUT"; echo '::warning::Both new MSL stages compiled; native Metal device unavailable, GPU readback NOT validated.' ;;
+            77) echo 'gpu=absent' >> "$GITHUB_OUTPUT"; echo '::warning::MSL compiled but no native device; pixels unvalidated.' ;;
             *) exit "$r" ;;
           esac
-      - name: Compile patched runtime, actual SDL renderer and desktop application objects
+      - name: Prepare pinned open source dependencies and build capability probe
         shell: bash
         working-directory: assembled
         run: |
           set -eu
-          cmake --version
           /usr/bin/python3 -B scripts/setup.py --no-build
+          cmake -S tests/mac_gpu_capability -B build-capability -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-capability --parallel 3 --target mac_gpu_capability
+      - name: 2a - Default SDL Metal capability and SDR UNORM witness
+        id: default_cap
+        continue-on-error: true
+        shell: bash
+        working-directory: assembled
+        run: |
+          set +e
+          ./build-capability/mac_gpu_capability --default
+          r=$?
+          echo "DEFAULT_CAPABILITY exit=$r"
+          echo "exit_code=$r" >> "$GITHUB_OUTPUT"
+          exit "$r"
+      - name: 2b - Isolated Family1 opt-in capability only (not the game)
+        id: family1_cap
+        continue-on-error: true
+        shell: bash
+        working-directory: assembled
+        run: |
+          set +e
+          ./build-capability/mac_gpu_capability --allow-family1
+          r=$?
+          echo "FAMILY1_CAPABILITY exit=$r"
+          echo "exit_code=$r" >> "$GITHUB_OUTPUT"
+          exit "$r"
+      - name: Compile exact M2 runtime and the extended synthetic witnesses
+        shell: bash
+        working-directory: assembled
+        run: |
+          set -eu
           mkdir -p build/gen
           cp -R ../r3/sonde-inerte/. build/gen/
           cmake -S . -B build -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE=Release -DM2_ROMSET=daytona -DM2_RAY_TRACING=OFF -DM2_TEST_MAC_STATIC_SHADOW=ON
-          cmake --build build --parallel 3 --target daytona_app test_c5_sun_map test_dc_shadow_catalog test_mac_shadow_metal
-      - name: CPU / production geometry checks
+          cmake --build build --parallel 3 --target daytona_app test_c5_sun_map test_dc_shadow_catalog test_mac_bridge_reference test_mac_shadow_metal
+      - name: 3a - Fixed geometry and bridge-without-caster CPU checks
         shell: bash
         working-directory: assembled
         run: |
-          set -eu
-          ctest --test-dir build --no-tests=error --output-on-failure -V -R '^test_(c5_sun_map|dc_shadow_catalog)$'
-      - name: Native SDL/Metal winning-fragment readback (required if native device was present)
-        if: steps.metal.outputs.gpu == 'present'
+          ctest --test-dir build --no-tests=error --output-on-failure -V -R '^test_(c5_sun_map|dc_shadow_catalog|mac_bridge_reference)$'
+      - name: 3b - Default SDL Metal readback of hill, bridge top, road below and no-caster control
+        id: bridge_gpu
+        if: steps.native.outputs.gpu == 'present'
+        continue-on-error: true
         shell: bash
         working-directory: assembled
         env:
           DAYTONA_REQUIRE_MAC_GPU: '1'
           SDL_AUDIO_DRIVER: dummy
         run: |
-          set -eu
+          set +e
           ./build/test_mac_shadow_metal
-          echo 'SDL/Metal synthetic readback passed; this was not a course, display or performance qualification.' >> "$GITHUB_STEP_SUMMARY"
-      - name: No hardware on runner
-        if: steps.metal.outputs.gpu == 'absent'
-        run: echo 'MSL and C++ compilation plus CPU checks only. Offscreen Metal pixels still require hardware.' >> "$GITHUB_STEP_SUMMARY"
-      - name: Compile optional course branch using synthetic declarations only
+          r=$?
+          echo "DEFAULT_SDL_BRIDGE exit=$r"
+          echo "exit_code=$r" >> "$GITHUB_OUTPUT"
+          exit "$r"
+      - name: Gate preserves default SDL failures (Family1 cannot override)
         shell: bash
-        working-directory: assembled
+        env:
+          GPU: ${{ steps.native.outputs.gpu }}
+          DEFAULT_STATUS: ${{ steps.default_cap.outputs.exit_code }}
+          FAMILY1_STATUS: ${{ steps.family1_cap.outputs.exit_code }}
+          SDL_BRIDGE_STATUS: ${{ steps.bridge_gpu.outputs.exit_code }}
         run: |
           set -eu
-          mkdir synthetic-extra
-          python3 - <<'PYCODE'
-          from pathlib import Path
-          Path('synthetic-extra/reborn_courses.inc').write_text(''.join(f'    {{"Synthetic fixture {i}", {{1,1,1}}, {{0,0,0,0,0}}}},\n' for i in range(5)))
-          PYCODE
-          cmake -S . -B build -DM2_EXTRA_COURSES="$PWD/synthetic-extra"
-          cmake --build build --parallel 3 --target daytona_app gpurender
+          echo "DIRECT_GPU=$GPU DEFAULT_CAPABILITY=$DEFAULT_STATUS FAMILY1_DIAGNOSTIC=$FAMILY1_STATUS DEFAULT_SDL_BRIDGE=$SDL_BRIDGE_STATUS"
+          echo "DIRECT_GPU=$GPU; default capability=$DEFAULT_STATUS; isolated Family1=$FAMILY1_STATUS; default SDL bridge=$SDL_BRIDGE_STATUS. No game, display or performance qualification." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$GPU" != present ] || [ "$DEFAULT_STATUS" != 0 ] || [ "$SDL_BRIDGE_STATUS" != 0 ]; then
+            echo '::error::Default SDL path not validated. Isolated Family1 results cannot convert it to success.'
+            exit 1
+          fi

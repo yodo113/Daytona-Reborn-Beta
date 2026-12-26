@@ -1,0 +1,104 @@
+diff --git a/tests/mac_gpu_capability/CMakeLists.txt b/tests/mac_gpu_capability/CMakeLists.txt
+new file mode 100644
+--- /dev/null
++++ b/tests/mac_gpu_capability/CMakeLists.txt
+@@ -0,0 +1,21 @@
++cmake_minimum_required(VERSION 3.20)
++project(mac_gpu_capability LANGUAGES C CXX OBJCXX)
++if(NOT APPLE OR IOS)
++    message(FATAL_ERROR "Mac desktop SDK required; not a Linux GPU test")
++endif()
++# Already prepared pinned SDL from the existing ROM-free setup (no downloads here).
++set(M2_SDL_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../../extern/sdl3" CACHE PATH "Local pinned SDL source")
++execute_process(COMMAND git -C "${M2_SDL_SOURCE}" rev-parse HEAD
++    RESULT_VARIABLE probe_rc OUTPUT_VARIABLE probe_sha OUTPUT_STRIP_TRAILING_WHITESPACE)
++if(NOT probe_rc EQUAL 0 OR NOT probe_sha STREQUAL "fa2c02bb6e21974a89ea9824bc53c9932abe5f9c")
++    message(FATAL_ERROR "Wrong SDL revision; do not substitute a different installed SDL")
++endif()
++set(SDL_SHARED OFF CACHE BOOL "" FORCE)
++set(SDL_STATIC ON CACHE BOOL "" FORCE)
++set(SDL_TESTS OFF CACHE BOOL "" FORCE)
++set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
++add_subdirectory("${M2_SDL_SOURCE}" sdl3 EXCLUDE_FROM_ALL)
++add_executable(mac_gpu_capability metal_capability.mm)
++set_target_properties(mac_gpu_capability PROPERTIES OBJCXX_STANDARD 17 OBJCXX_STANDARD_REQUIRED ON)
++target_compile_options(mac_gpu_capability PRIVATE -fobjc-arc -Wall -Wextra)
++target_link_libraries(mac_gpu_capability PRIVATE SDL3::SDL3-static "-framework Foundation" "-framework Metal")
+diff --git a/tests/mac_gpu_capability/metal_capability.mm b/tests/mac_gpu_capability/metal_capability.mm
+new file mode 100644
+--- /dev/null
++++ b/tests/mac_gpu_capability/metal_capability.mm
+@@ -0,0 +1,73 @@
++// Standalone diagnostic only. Does not launch Daytona or alter global settings.
++#import <Foundation/Foundation.h>
++#import <Metal/Metal.h>
++#include <SDL3/SDL.h>
++#include <array>
++#include <cmath>
++#include <cstdio>
++#include <cstring>
++#include <stdexcept>
++#include <string>
++static void req(bool b,const char* why){if(!b)throw std::runtime_error(std::string(why)+": "+SDL_GetError());}
++struct Probe {
++    SDL_GPUDevice* dev=nullptr;SDL_Window* win=nullptr;bool claimed=false;
++    SDL_GPUTexture* target=nullptr;SDL_GPUTransferBuffer* down=nullptr;
++    ~Probe(){if(dev){SDL_WaitForGPUIdle(dev);if(down)SDL_ReleaseGPUTransferBuffer(dev,down);if(target)SDL_ReleaseGPUTexture(dev,target);if(claimed)SDL_ReleaseWindowFromGPUDevice(dev,win);SDL_DestroyGPUDevice(dev);}if(win)SDL_DestroyWindow(win);SDL_Quit();}
++};
++int main(int argc,char**argv){@autoreleasepool {try{
++    const bool allow=argc==2&&!std::strcmp(argv[1],"--allow-family1");
++    if(argc>2||(argc==2&&!allow&&std::strcmp(argv[1],"--default")))return 64;
++    auto native=MTLCreateSystemDefaultDevice();
++    if(!native){fprintf(stderr,"NO_NATIVE_METAL_DEVICE; capability unmeasured\n");return 77;}
++    const bool mac1=[native supportsFamily:MTLGPUFamilyMac1],mac2=[native supportsFamily:MTLGPUFamilyMac2];
++    printf("Native default Metal device %s; supports MacFamily1=%d MacFamily2=%d; allow-family1=%d\n",native.name.UTF8String,int(mac1),int(mac2),int(allow));
++    fflush(stdout);
++    // Opt-in is restricted to this standalone probe, never the game or setting.
++    if(allow&&!mac1){fprintf(stderr,"MacFamily1 not reported; do not lower other requirements.\n");return 2;}
++    Probe p;req(SDL_Init(SDL_INIT_VIDEO),"SDL video");
++    auto props=SDL_CreateProperties();req(props!=0,"SDL properties");
++    bool ok=SDL_SetStringProperty(props,SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING,"metal")&&
++        SDL_SetBooleanProperty(props,SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN,true)&&
++        SDL_SetBooleanProperty(props,SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN,false)&&
++        SDL_SetBooleanProperty(props,SDL_PROP_GPU_DEVICE_CREATE_VERBOSE_BOOLEAN,true)&&
++        SDL_SetBooleanProperty(props,SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN,false)&&
++        SDL_SetBooleanProperty(props,SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN,false)&&
++        SDL_SetBooleanProperty(props,SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN,false)&&
++        SDL_SetBooleanProperty(props,SDL_PROP_GPU_DEVICE_CREATE_METAL_ALLOW_MACFAMILY1_BOOLEAN,allow);
++    if(ok)p.dev=SDL_CreateGPUDeviceWithProperties(props);
++    SDL_DestroyProperties(props);
++    if(!p.dev){fprintf(stderr,"SDL device refused (allow-family1=%d): %s\n",int(allow),SDL_GetError());return 1;}
++    const char* driver=SDL_GetGPUDeviceDriver(p.dev);
++    req(driver&&!strcmp(driver,"metal"),"SDL actually chose Metal");
++    printf("SDL Metal device %s\n",SDL_GetStringProperty(SDL_GetGPUDeviceProperties(p.dev),SDL_PROP_GPU_DEVICE_NAME_STRING,"unknown"));
++    p.win=SDL_CreateWindow("Metal capability (hidden)",64,64,SDL_WINDOW_HIDDEN);req(p.win!=nullptr,"hidden SDL window");
++    p.claimed=SDL_ClaimWindowForGPUDevice(p.dev,p.win);req(p.claimed,"claim SDL window");
++    req(SDL_WindowSupportsGPUSwapchainComposition(p.dev,p.win,SDL_GPU_SWAPCHAINCOMPOSITION_SDR),"SDR supported");
++    req(SDL_SetGPUSwapchainParameters(p.dev,p.win,SDL_GPU_SWAPCHAINCOMPOSITION_SDR,SDL_GPU_PRESENTMODE_VSYNC),"explicit SDR / vsync");
++    const auto fmt=SDL_GetGPUSwapchainTextureFormat(p.dev,p.win);
++    const bool rgba=fmt==SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,bgra=fmt==SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM;
++    printf("SDR swapchain requested; SDL format=%d (%s)\n",int(fmt),rgba?"RGBA8_UNORM":bgra?"BGRA8_UNORM":"unsupported for this probe");
++    // Positive allowlist. No write can occur before non-sRGB format verified.
++    if(!rgba&&!bgra){fprintf(stderr,"Refuse non-plain-UNORM target; no sRGB/HDR or swapchain writes performed.\n");return 3;}
++    // Never draw/present to the window. Same known-safe format, a tiny
++    // private offscreen surface, synthetic clear/readback. No external files.
++    SDL_GPUTextureCreateInfo ti{};ti.type=SDL_GPU_TEXTURETYPE_2D;ti.format=fmt;
++    ti.usage=SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;ti.width=64;ti.height=1;ti.layer_count_or_depth=1;ti.num_levels=1;
++    p.target=SDL_CreateGPUTexture(p.dev,&ti);req(p.target!=nullptr,"non-sRGB offscreen target");
++    SDL_GPUTransferBufferCreateInfo bi{};bi.usage=SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;bi.size=256;
++    p.down=SDL_CreateGPUTransferBuffer(p.dev,&bi);req(p.down!=nullptr,"readback buffer");
++    auto* cmd=SDL_AcquireGPUCommandBuffer(p.dev);req(cmd!=nullptr,"command buffer");
++    SDL_GPUColorTargetInfo ci{};ci.texture=p.target;ci.clear_color={.25f,.5f,.75f,1.f};ci.load_op=SDL_GPU_LOADOP_CLEAR;ci.store_op=SDL_GPU_STOREOP_STORE;
++    auto* pass=SDL_BeginGPURenderPass(cmd,&ci,1,nullptr);if(!pass){SDL_CancelGPUCommandBuffer(cmd);req(false,"non-sRGB clear pass");}
++    SDL_EndGPURenderPass(pass);
++    auto* copy=SDL_BeginGPUCopyPass(cmd);if(!copy){SDL_CancelGPUCommandBuffer(cmd);req(false,"copy pass");}
++    SDL_GPUTextureRegion from{p.target,0,0,0,0,0,64,1,1};SDL_GPUTextureTransferInfo to{p.down,0,64,1};
++    SDL_DownloadFromGPUTexture(copy,&from,&to);SDL_EndGPUCopyPass(copy);
++    auto* fence=SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);req(fence!=nullptr,"fence");
++    bool finished=SDL_WaitForGPUFences(p.dev,true,&fence,1);SDL_ReleaseGPUFence(p.dev,fence);req(finished,"fence completion");
++    const auto bytes=static_cast<const unsigned char*>(SDL_MapGPUTransferBuffer(p.dev,p.down,false));req(bytes!=nullptr,"readback");
++    const std::array<int,4> expected{rgba?64:191,128,rgba?191:64,255};bool pixels=true;
++    for(int i=0;i<64;i++)for(int k=0;k<4;k++)pixels=pixels&&std::abs(int(bytes[i*4+k])-expected[k])<=1;
++    SDL_UnmapGPUTransferBuffer(p.dev,p.down);req(pixels,"synthetic SDR clear pixels");
++    printf("PASS capability mode %s only: 64 offscreen UNORM clear pixels, swapchain format queried but never drawn to. This is not a game or M2 shadow validation.\n",allow?"allow-family1":"default");return 0;
++}catch(const std::exception&e){fprintf(stderr,"Capability probe failed: %s\n",e.what());return 1;}}}

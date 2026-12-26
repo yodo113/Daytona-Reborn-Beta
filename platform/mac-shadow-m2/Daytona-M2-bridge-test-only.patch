@@ -1,0 +1,219 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1014,3 +1014,10 @@
+         set_tests_properties(mac_shadow_metal PROPERTIES SKIP_RETURN_CODE 77 ENVIRONMENT "SDL_AUDIO_DRIVER=dummy")
+     endif()
+ endif()
++
++# Additional test-only bridge caster witness, independent of production.
++if(M2_TEST_MAC_STATIC_SHADOW)
++    add_executable(test_mac_bridge_reference tests/test_mac_bridge_reference.cpp)
++    target_link_libraries(test_mac_bridge_reference PRIVATE runtime)
++    add_test(NAME test_mac_bridge_reference COMMAND test_mac_bridge_reference)
++endif()
+diff --git a/tests/test_c5_sdl_full.cpp b/tests/test_c5_sdl_full.cpp
+--- a/tests/test_c5_sdl_full.cpp
++++ b/tests/test_c5_sdl_full.cpp
+@@ -2,8 +2,10 @@
+ // Never starts GameLoop, looks for a ROM, or opens a user profile.
+ // Compile with C5_REFERENCE_ONLY against C4 for independent byte parity.
+ #include "app/gpu/gpu_renderer.h"
++#include "mac_bridge_pixels.h"
+ #include <SDL3/SDL.h>
+ #include <array>
++#include <algorithm>
+ #include <chrono>
+ #include <cmath>
+ #include <cstdlib>
+@@ -70,20 +72,29 @@
+ #endif
+     return s;
+ }
++rt::Geo::FixedScenery bridge_scene(C c,bool caster,uint64_t serial){
++    // Same independent world geometry as the analytic CPU witness, optionally
++    // remove only the bridge caster; the visible receiver is submitted separately.
++    auto s=scene(c,false,0,serial);s.faces.clear();
++    s.faces.push_back(face({{{-12,0,-12},{12,0,-12},{12,0,12},{-12,0,12}}}));
++    if(caster)s.faces.push_back(face({{{-3,4,-4},{3,4,-4},{3,4,4},{-3,4,4}}}));
++    return s;
++}
+ rt::GeoPoly piece(C c,int plane,int special=0){
+     // plane 0 road, 1 elevated deck, 2 ramp; special 1 front HUD, 2 texture,
+     // 3 fully transparent cutout, 4 checker, 5 same-depth unshadowed overlay
+     rt::GeoPoly p{};p.object_oba=special==1?0x8d6a0f:special==3||special==4||special==5?0x1234:road;
++    if(plane==3)p.object_oba=hill; // upper deck is the same catalogue object as caster
+     p.texheader[0]=special==2?0x4000:special==3?0x6000:special==4?0x8000:0;
+     p.texheader[3]=special==1||special==5?0x0040:0;
+     p.luma=127;p.num_vertices=p.source_num_vertices=4;p.window=0;
+     p.viewport[0]=0;p.viewport[1]=0;p.viewport[2]=495;p.viewport[3]=383;
+     p.center[0]=248;p.center[1]=192;p.object_focus_x=p.object_focus_y=focal;
+     std::copy(c.begin(),c.end(),p.object_matrix);
+-    float sx=special==1?1.5f:9.f,sz=special==1?3.f:9.f;
++    float sx=plane==3?3.f:special==1?1.5f:9.f,sz=plane==3?4.f:special==1?3.f:9.f;
+     const P corners[4]={{-sx,0,-sz},{sx,0,-sz},{sx,0,sz},{-sx,0,sz}};
+     for(int k=0;k<4;k++){
+-        auto w=corners[k];w[1]=plane==1?5.f:plane==2?.12f*w[0]+1.25f:0.f;
++        auto w=corners[k];w[1]=plane==3?4.f:plane==1?5.f:plane==2?.12f*w[0]+1.25f:0.f;
+         if(special==1)w[1]=2.f;
+         auto v=view(w,c);
+         p.v[k].x=v[0]*focal;p.v[k].y=v[1]*focal;p.v[k].p[0]=v[2];
+@@ -195,7 +206,7 @@
+     auto render=[&](Renderer&r,const rt::Geo::FixedScenery* scene,const std::vector<rt::GeoPoly>& p,Size si,bool pose=false){
+         m.frame(p,si.margin);r.gpu.set_fixed_scenery(scene,pose);return d.draw(r.gpu,m,si);
+     };
+-    int compared=0,shadowed=0,lit=0;std::array<int,3> dark_by_plane{};
++    int compared=0,shadowed=0,lit=0;std::array<int,3> dark_by_plane{},checked_by_plane{};
+     auto verify=[&](const Bytes& base,const Bytes& out,C cc,int plane,Size si,float shift=0,bool caster=true){
+         auto origin=inv({0,0,0},cc,true);
+         int logical=rt::Video::W+2*si.margin;
+@@ -213,7 +224,7 @@
+             if(edge)continue;
+             for(int j=0;j<3;j++)require(std::abs(int(out[k+j])-int(std::lround(base[k+j]*(expected?.65:1.))))<=1,"SDL winning pixel matches analytic shadow");
+             require(base[k+3]==out[k+3],"alpha unchanged");
+-            ++compared;shadowed+=expected;lit+=!expected;dark_by_plane[plane]+=expected;
++            ++compared;++checked_by_plane[plane];shadowed+=expected;lit+=!expected;dark_by_plane[plane]+=expected;
+         }
+     };
+     Size deck=cases[3];auto initial=render(off,&s,{piece(c,0)},deck),fixed=render(on,&s,{piece(c,0)},deck);
+@@ -228,6 +239,8 @@
+         }
+     }
+     require(compared>100'000&&shadowed>1000&&lit>1000&&dark_by_plane[1]==0&&dark_by_plane[2]>100,"three support witnesses");
++    require(std::all_of(checked_by_plane.begin(),checked_by_plane.end(),[](int n){return n>1000;}),"positive hill-witness coverage on ground/upper deck/ramp");
++    std::cout<<"Hill witness compared ground/deck/ramp: "<<checked_by_plane[0]<<"/"<<checked_by_plane[1]<<"/"<<checked_by_plane[2]<<" pixels.\n";
+     s=scene(c,true,0,serial);
+     auto restored=render(on,&s,{piece(c,0)},deck);require(restored==fixed,"move cameras A-B-A whole image exact");
+     // Interpolated camera missing on one frame: render reference without
+@@ -261,6 +274,42 @@
+     require(render(on,nullptr,{piece(c,0)},deck)==initial&&Probe::clean(on.gpu)&&Probe::generation(on.gpu)==0,"leave catalogue fully cleans map and buffers");
+     auto wrong=scene(c,true,0,++serial);wrong.converted_catalog=true;
+     require(render(on,&wrong,{piece(c,0)},deck)==initial&&Probe::clean(on.gpu),"wrong course catalogue refused");
++    // Distinct bridge-as-caster witness. Each projected pixel considered by
++    // the CPU oracle must actually have nonblack baseline geometry (no silent
++    // omission based on framebuffer contents). No-caster whole image must be
++    // identical, with the optional pipeline still active. Test top vs below.
++    unsigned bridge_ground_dark=0,bridge_ground_clear=0,bridge_top_clear=0,bridge_edge=0;
++    for(auto cc:{macbridge::camera(),macbridge::camera(3,-2,.23f)})for(auto xy:{macbridge::Size{512,384},macbridge::Size{1280,800}})for(bool upper:{false,true}){
++        Size si{0,xy.w,xy.h};auto receiver=piece(cc,upper?3:0);
++        auto without=bridge_scene(cc,false,++serial),with=bridge_scene(cc,true,++serial);
++        auto base=render(off,&with,{receiver},si);
++        auto no_caster=render(on,&without,{receiver},si);
++        require(Probe::active(on.gpu)&&base==no_caster,"bridge absent: active pipeline matches whole reference image");
++        auto cast=render(on,&with,{receiver},si);
++        require(Probe::active(on.gpu),"bridge present: real pipeline active");
++        unsigned dark=0,clear=0,edges=0;
++        for(int y=0;y<si.ph;++y)for(int x=0;x<si.pw;++x){
++            auto px=macbridge::pixel(cc,xy,x,y,upper);
++            if(px.label==macbridge::Label::Outside)continue;
++            if(px.label==macbridge::Label::Edge){++edges;continue;}
++            const bool expected=px.label==macbridge::Label::Shadow;
++            const size_t k=(size_t(y)*si.pw+x)*4;
++            require(base[k]||base[k+1]||base[k+2],"every predicted interior bridge witness pixel is actually visible");
++            for(int j=0;j<3;j++)require(std::abs(int(cast[k+j])-int(std::lround(base[k+j]*(expected?.65:1.))))<=1,"bridge caster analytic pixel");
++            require(base[k+3]==cast[k+3],"bridge alpha unchanged");
++            if(expected)++dark;else ++clear;
++        }
++        require(clear>1000&&(!upper?dark>1000:dark==0),"bridge ground/top have positive coverage");
++        std::cout<<"Bridge "<<si.pw<<"x"<<si.ph<<(upper?" upper":" ground")<<": dark "<<dark<<", clear "<<clear<<", boundary excluded "<<edges<<"; whole no-caster frame equal.\n";
++        if(upper)bridge_top_clear+=clear;else{bridge_ground_dark+=dark;bridge_ground_clear+=clear;}bridge_edge+=edges;
++    }
++    // Exact runtime expected points are checked above. A libm/edge rounding
++    // difference between Intel and ARM must not invalidate an otherwise exact
++    // image, so use coverage floors rather than freezing Linux libm totals.
++    require(bridge_ground_dark>100000&&bridge_ground_clear>500000&&bridge_top_clear>100000,
++            "bridge projected-pixel coverage of each required category");
++    std::cout<<"PASS Metal bridge caster: ground dark "<<bridge_ground_dark<<" clear "<<bridge_ground_clear
++             <<", upper deck clear "<<bridge_top_clear<<", boundaries excluded "<<bridge_edge<<".\n";
+     s=scene(c,true,0,++serial);auto p=piece(c,0);off.gpu.set_fixed_scenery(&s,false);on.gpu.set_fixed_scenery(&s,false);
+     // Keep polygon vector alive: screen_update stores the live geometry reference.
+     std::vector<rt::GeoPoly> bench_polys{p};m.frame(bench_polys,deck.margin);
+diff --git a/tests/mac_bridge_pixels.h b/tests/mac_bridge_pixels.h
+new file mode 100644
+--- /dev/null
++++ b/tests/mac_bridge_pixels.h
+@@ -0,0 +1,39 @@
++#pragma once
++// Synthetic independent bridge-as-caster witness. No game data.
++#include <array>
++#include <cmath>
++namespace macbridge {
++using Camera=std::array<float,12>;
++using Vec=std::array<double,3>;
++constexpr double top=4,half_x=3,half_z=4, ground_half=9,band=.15;
++struct Size { int w,h; }; // logical viewport fixed at 496x384
++inline Camera camera(float x=0,float z=0,float angle=0,float depth=24){
++    const float c=std::cos(angle),s=std::sin(angle);
++    return {c,-s,0,0,0,-1,s,c,0,x,z,depth};
++}
++inline Vec inverse(Vec p,const Camera&m,bool point){
++    if(point)for(int i=0;i<3;i++)p[i]-=m[9+i];
++    Vec result{};for(int i=0;i<3;i++)for(int j=0;j<3;j++)result[i]+=p[j]*m[3*i+j];return result;
++}
++enum class Label {Outside,Edge,Clear,Shadow};
++struct Pixel {Vec world;Label label;};
++inline Pixel pixel(const Camera& c,Size s,int x,int y,bool deck){
++    // Invert the independent screen ray, intersect a plane at world y=0 or 4.
++    const auto o=inverse({0,0,0},c,true);
++    const auto ray=inverse({((x+.5)*496/s.w-248)/420.,(192-(y+.5)*384/s.h)/420.,1},c,false);
++    const double level=deck?top:0;
++    if(std::abs(ray[1])<1e-8)return {{},Label::Outside};
++    const double t=(level-o[1])/ray[1];
++    if(!(t>0))return {{},Label::Outside};
++    Vec p{o[0]+t*ray[0],level,o[2]+t*ray[2]};
++    if(std::abs(p[0])>(deck?half_x:ground_half)-band || std::abs(p[2])>(deck?half_z:ground_half)-band)
++        return {p,Label::Outside};
++    if(deck)return {p,Label::Clear}; // no caster higher than the bridge top
++    // Sun toward (-1,+1,0). At y=4 its ray is x-4. The bridge shadow's
++    // independent footprint is therefore x=[1,7], z=[-4,4] on y=0.
++    const double tx=p[0]-(top-level),tz=p[2];
++    if((std::abs(std::abs(tx)-half_x)<=band && std::abs(tz)<=half_z+band) ||
++       (std::abs(std::abs(tz)-half_z)<=band && std::abs(tx)<=half_x+band))return {p,Label::Edge};
++    return {p,std::abs(tx)<half_x && std::abs(tz)<half_z?Label::Shadow:Label::Clear};
++}
++}
+diff --git a/tests/test_mac_bridge_reference.cpp b/tests/test_mac_bridge_reference.cpp
+new file mode 100644
+--- /dev/null
++++ b/tests/test_mac_bridge_reference.cpp
+@@ -0,0 +1,40 @@
++#include "mac_bridge_pixels.h"
++#include "app/gpu/dc_sun_map.h"
++#include <iostream>
++#include <stdexcept>
++using namespace app::dcshadow;
++namespace mb=macbridge;
++static void req(bool b,const char* why){if(!b)throw std::runtime_error(why);}
++using Plane=std::array<V,4>;
++static void quad(std::vector<Tri>&t,const Plane&p){t.push_back({p[0],p[1],p[2]});t.push_back({p[0],p[2],p[3]});}
++static D as_d(V a){return {a[0],a[1],a[2]};}
++static bool sample(const SunMap&m,const mb::Vec&p,const Plane&plane){
++    auto q=m.project(p);
++    const auto d=m.bias(m.project(as_d(plane[0])),m.project(as_d(plane[1])),m.project(as_d(plane[2])));
++    q[2]-=d;
++    if(!(q[0]>=0&&q[0]<1&&q[1]>=0&&q[1]<1&&q[2]>0&&q[2]<=1))return false;
++    return q[2]>m.depth[size_t(q[1]*m.side)*m.side+size_t(q[0]*m.side)];
++}
++int main(){try{
++    const Plane bridge={V{-3,4,-4,0},V{3,4,-4,0},V{3,4,4,0},V{-3,4,4,0}};
++    const Plane ground={V{-12,0,-12,0},V{12,0,-12,0},V{12,0,12,0},V{-12,0,12,0}};
++    std::vector<Tri> geometry;quad(geometry,ground);
++    SunMap absent,present;req(absent.build(geometry,{-1,1,0}),"no-caster map");quad(geometry,bridge);req(present.build(geometry,{-1,1,0}),"bridge map");
++    unsigned n_ground_dark=0,n_ground_clear=0,n_top_clear=0,n_edge=0;
++    for(auto camera:{mb::camera(),mb::camera(3,-2,.23f)})for(auto size:{mb::Size{512,384},mb::Size{1280,800}})for(bool deck:{false,true}){
++        unsigned dark=0,clear=0,edge=0;
++        for(int y=0;y<size.h;y++)for(int x=0;x<size.w;x++){
++            auto px=mb::pixel(camera,size,x,y,deck);
++            if(px.label==mb::Label::Outside)continue;
++            if(px.label==mb::Label::Edge){++edge;continue;}
++            const bool expected=px.label==mb::Label::Shadow;
++            req(!sample(absent,px.world,deck?bridge:ground),"no-caster control remains bright");
++            req(sample(present,px.world,deck?bridge:ground)==expected,"fixed bridge map agrees with ray/plane oracle");
++            if(expected)++dark;else ++clear;
++        }
++        req(clear>1000&&(!deck?dark>1000:dark==0),"coverage of both surfaces");
++        std::cout<<size.w<<"x"<<size.h<<" "<<(deck?"upper deck":"ground below")<<" expected dark "<<dark<<", expected clear "<<clear<<", boundary excluded "<<edge<<"; all no-caster control samples clear.\n";
++        if(deck)n_top_clear+=clear;else{n_ground_dark+=dark;n_ground_clear+=clear;}n_edge+=edge;
++    }
++    std::cout<<"PASS bridge CPU projected-pixel oracle: ground "<<n_ground_dark<<" dark + "<<n_ground_clear<<" clear, upper deck "<<n_top_clear<<" clear, "<<n_edge<<" boundary samples excluded; "<<n_ground_dark+n_ground_clear+n_top_clear<<" no-caster controls clear. Not GPU pixels.\n";
++}catch(const std::exception&e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}}
