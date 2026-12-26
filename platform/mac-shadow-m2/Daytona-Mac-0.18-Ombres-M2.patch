@@ -1,0 +1,3278 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -139,6 +139,10 @@
+ )
+ target_include_directories(runtime PUBLIC src)
+ target_compile_definitions(runtime PUBLIC M2_ROMSET="${M2_ROMSET}")
++# The Mac-only optional scene data is part of the shared class layout.
++if(APPLE AND NOT M2_MOBILE)
++    target_compile_definitions(runtime PUBLIC M2_MAC_STATIC_SHADOW=1)
++endif()
+ # 7z ROM sets: the 7-Zip LZMA SDK's decoder (public-domain files only),
+ # fetched by scripts/setup.py into extern/lzma.
+ set(LZMA_DIR ${CMAKE_SOURCE_DIR}/extern/lzma/C)
+@@ -993,3 +997,20 @@
+ else()
+     message(STATUS "extern/mame not found: skipping mame_oracle (run scripts/fetch_mame.sh)")
+ endif()
++
++
++# Developer-only tests (no ROM, game launch, window or audio).
++option(M2_TEST_MAC_STATIC_SHADOW "Build synthetic fixed shadow developer tests" OFF)
++if(M2_TEST_MAC_STATIC_SHADOW)
++    foreach(name IN ITEMS test_c5_sun_map test_dc_shadow_catalog)
++        add_executable(${name} tests/${name}.cpp)
++        target_link_libraries(${name} PRIVATE runtime)
++        add_test(NAME ${name} COMMAND ${name})
++    endforeach()
++    if(TARGET gpurender)
++        add_executable(test_mac_shadow_metal tests/test_c5_sdl_full.cpp)
++        target_link_libraries(test_mac_shadow_metal PRIVATE gpurender)
++        add_test(NAME mac_shadow_metal COMMAND test_mac_shadow_metal)
++        set_tests_properties(mac_shadow_metal PROPERTIES SKIP_RETURN_CODE 77 ENVIRONMENT "SDL_AUDIO_DRIVER=dummy")
++    endif()
++endif()
+diff --git a/src/app/main.cpp b/src/app/main.cpp
+--- a/src/app/main.cpp
++++ b/src/app/main.cpp
+@@ -1408,6 +1408,12 @@
+             }
+             game = std::make_unique<rt::GameLoop>(std::move(images), !native_active && pair.seat <= 1);
+             game->set_imported_course(extra_id != 0);
++#if defined(M2_MAC_STATIC_SHADOW) && defined(M2_EXTRA_COURSES)
++            if (extra_id && SDL_GetHintBoolean("M2_MAC_STATIC_SUN", false)) {
++                const bool ok=game->board().prepare_converted_shadow_catalog(extra_id);
++                SDL_Log("Mac static shadows: converted catalogue %s", ok?"ready":"unavailable");
++            }
++#endif
+             // cars pushed by others stay out of the walls (M2_WALL_GUARD=0: the arcade's own pushes)
+             if (const char *e = std::getenv("M2_WALL_GUARD"); !(e && *e == '0')) game->board().guard_walls = true; if (const char *e = std::getenv("M2_PIN_ROLL"); !(e && *e == '0')) game->board().roll_pinned = true;
+             if (!extra_id && rt::Geo::scenery_course() >= 3) rt::Geo::set_scenery_course(-1);
+@@ -2699,6 +2705,14 @@
+             if (replay_light_clock)
+                 gpu.set_replay_light_time(input_script_path && game ?
+                     float(std::fmod(double(game->board().frame()) / kArcadeHz, 60.0)) : -1.f);
++#if defined(M2_MAC_STATIC_SHADOW)
++            const int sun_course=rt::Geo::scenery_course();
++            const bool static_sun=SDL_GetHintBoolean("M2_MAC_STATIC_SUN", false) &&
++                !hub_in_game && !pair.seat && !game->board().comm_board() &&
++                (sun_course==1 || (sun_course>=3 && sun_course<=7));
++            const auto& sun_scene=game->board().fixed_scenery();
++            gpu.set_fixed_scenery(static_sun?&sun_scene:nullptr,pose_polys!=nullptr);
++#endif
+             if (native_resolution && swap) {
+                 // Round the logical viewport to fit, allowing the even-pixel
+                 // FOV rounding. Preserve proportions outside the supported range.
+@@ -2744,7 +2758,11 @@
+                 const auto &fixed_scenery = game->board().fixed_scenery();
+                 const bool use_fixed = dxr_shadows && fixed_scenery.camera_valid &&
+                                       !fixed_scenery.faces.empty() && (!pose_polys || fixed_scenery.presented_valid);
++#if defined(M2_MAC_STATIC_SHADOW)
++                gpu.set_fixed_scenery((use_fixed || static_sun) ? &fixed_scenery : nullptr, pose_polys != nullptr);
++#else
+                 gpu.set_fixed_scenery(use_fixed ? &fixed_scenery : nullptr, pose_polys != nullptr);
++#endif
+                 const auto &render_view = pose_polys && fixed_scenery.presented_valid ?
+                                           fixed_scenery.presented_view : fixed_scenery.world_to_view;
+                 auto light = dxr_sun_fixed ? dxr_sun_override : game->board().light();
+diff --git a/src/app/gpu/gpu_renderer.cpp b/src/app/gpu/gpu_renderer.cpp
+--- a/src/app/gpu/gpu_renderer.cpp
++++ b/src/app/gpu/gpu_renderer.cpp
+@@ -11,6 +11,9 @@
+ 
+ #include "app/gpu/m2_polygon_material.h"
+ #include "app/gpu/shaders_gen.h"
++#if defined(M2_MAC_STATIC_SHADOW)
++#include "app/gpu/mac_shadow_msl.h"
++#endif
+ #include "app/gpu/dxr_shaders_gen.h"
+ #include "app/gpu/vraie_profondeur_gen.h"
+ 
+@@ -331,6 +334,40 @@
+     pi.target_info.depth_stencil_format = main_depth_format_;
+     pi.target_info.has_depth_stencil_target = true;
+     poly_pipe_ = SDL_CreateGPUGraphicsPipeline(dev_, &pi);
++#if defined(M2_MAC_STATIC_SHADOW)
++    // Experimental fixed scenery shadows are opt-in and Metal-only. The ordinary
++    // polygon shader and pipeline stay untouched; failure leaves the old image.
++    if (poly_pipe_ && !use_dxil && (formats & SDL_GPU_SHADERFORMAT_MSL) &&
++        SDL_GetGPUDeviceDriver(dev_) && std::strcmp(SDL_GetGPUDeviceDriver(dev_), "metal") == 0 &&
++        SDL_GetHintBoolean("M2_MAC_STATIC_SUN", false) &&
++        SDL_GPUTextureSupportsFormat(dev_,SDL_GPU_TEXTUREFORMAT_R32_FLOAT,SDL_GPU_TEXTURETYPE_2D,
++                                    SDL_GPU_TEXTUREUSAGE_SAMPLER)) {
++        // SDL format masks may advertise more than one type; select MSL
++        // explicitly for this variant, independent of the ordinary chooser.
++        SDL_GPUShaderCreateInfo msl{};
++        msl.format=SDL_GPU_SHADERFORMAT_MSL;msl.entrypoint="main0";
++        msl.stage=SDL_GPU_SHADERSTAGE_VERTEX;msl.num_uniform_buffers=1;
++        msl.code=reinterpret_cast<const Uint8*>(mac_shadow_vs_msl);msl.code_size=sizeof(mac_shadow_vs_msl)-1;
++        auto* vs=SDL_CreateGPUShader(dev_, &msl);
++        msl.stage=SDL_GPU_SHADERSTAGE_FRAGMENT;msl.num_uniform_buffers=0;msl.num_samplers=1;msl.num_storage_buffers=4;
++        msl.code=reinterpret_cast<const Uint8*>(mac_shadow_ps_msl);msl.code_size=sizeof(mac_shadow_ps_msl)-1;
++        auto* ps=SDL_CreateGPUShader(dev_, &msl);
++        SDL_GPUVertexAttribute attrs[7]{};
++        std::copy_n(pattr,6,attrs);
++        attrs[6]={6,1,SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4,0};
++        SDL_GPUVertexBufferDescription streams[2]={pvb,{1,sizeof(dcshadow::V),SDL_GPU_VERTEXINPUTRATE_VERTEX,0}};
++        auto surface=pi;
++        surface.vertex_shader=vs;surface.fragment_shader=ps;
++        surface.vertex_input_state.vertex_attributes=attrs;
++        surface.vertex_input_state.num_vertex_attributes=7;
++        surface.vertex_input_state.vertex_buffer_descriptions=streams;
++        surface.vertex_input_state.num_vertex_buffers=2;
++        if(vs&&ps)c5_surface_pipe_=SDL_CreateGPUGraphicsPipeline(dev_,&surface);
++        if(vs)SDL_ReleaseGPUShader(dev_,vs);
++        if(ps)SDL_ReleaseGPUShader(dev_,ps);
++        SDL_Log("Mac Metal static shadows: %s",c5_surface_pipe_?"experimental pipeline":"unavailable; reference image");
++    }
++#endif
+     if (use_dxil && SDL_GPUTextureSupportsFormat(dev_, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTURETYPE_2D,
+                                                  SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)) {
+         // Cerisiers en profondeur reelle : la meme couleur, contre le tampon D32 inverse.
+@@ -439,6 +476,10 @@
+         SDL_ReleaseGPUBuffer(dev_,wall_mips::buffer);wall_mips::buffer=nullptr;wall_mips::ready=false; }
+     if (poster_buffer) { SDL_ReleaseGPUBuffer(dev_,poster_buffer); poster_buffer=nullptr; }
+     if (poly_pipe_) SDL_ReleaseGPUGraphicsPipeline(dev_, poly_pipe_), poly_pipe_ = nullptr;
++#if defined(M2_MAC_STATIC_SHADOW)
++    if(c5_surface_pipe_)SDL_ReleaseGPUGraphicsPipeline(dev_,c5_surface_pipe_),c5_surface_pipe_=nullptr;
++    drop_c5_resources();c5_generation_=0;c5_view_valid_=false;
++#endif
+     for (SDL_GPUGraphicsPipeline **p : {&quad_pipe_, &back_pipe_, &front_pipe_})
+         if (*p) SDL_ReleaseGPUGraphicsPipeline(dev_, *p), *p = nullptr;
+     if (sampler_) SDL_ReleaseGPUSampler(dev_, sampler_), sampler_ = nullptr;
+@@ -515,11 +556,110 @@
+ }
+ 
+ // The polygons as triangles, in the rasterizer's order, batched by clip rectangle.
++#if defined(M2_MAC_STATIC_SHADOW)
++void GpuRenderer::drop_c5_resources() {
++    c5_current_=false;
++    if(c5_depth_map_)SDL_ReleaseGPUTexture(dev_,c5_depth_map_),c5_depth_map_=nullptr;
++    if(c5_vertex_buffer_)SDL_ReleaseGPUBuffer(dev_,c5_vertex_buffer_),c5_vertex_buffer_=nullptr;
++    if(c5_vertex_upload_)SDL_ReleaseGPUTransferBuffer(dev_,c5_vertex_upload_),c5_vertex_upload_=nullptr;
++    c5_vertex_capacity_=0;
++    c5_map_={};
++    std::vector<dcshadow::V>().swap(c5_coords_);
++}
++bool GpuRenderer::fail_c5(const char* reason) {
++    // Keep c5_generation_ to retire this failed catalogue without repeated work
++    // every frame. A new valid catalogue gets a fresh attempt.
++    drop_c5_resources();
++    SDL_Log("Mac static shadows: reference image (experimental path retired): %s",reason);
++    return false;
++}
++bool GpuRenderer::prepare_c5(SDL_GPUCommandBuffer* cmd) {
++    c5_current_=false;
++    if(!c5_surface_pipe_)return false; // no optional allocations when off
++    // Only the existing complete Canyon catalogue, or a separately installed
++    // converted course with its verified catalogue. The latter requires D32,
++    // as on C5; never change the normal render's depth attachment format.
++    if(!SDL_GetHintBoolean("M2_MAC_STATIC_SUN", false) || nightona::requested() ||
++       !dcshadow::usable_catalog(fixed_scenery_,rt::Geo::scenery_course(),
++                                 main_depth_format_==SDL_GPU_TEXTUREFORMAT_D32_FLOAT)){
++        if(c5_generation_){drop_c5_resources();c5_generation_=0;}
++        return false;
++    }
++    const auto& s=*fixed_scenery_;
++    // Retire stale resources even if the new camera is not valid yet.
++    if(c5_generation_!=s.catalog_generation){drop_c5_resources();c5_generation_=0;}
++    // An interpolated view may temporarily be unavailable. Never bind its
++    // old map against invalid coordinates; keep the valid catalogue cache.
++    if(!c5_view_valid_ || !s.camera_valid || s.faces.empty() || !dcshadow::rigid(fixed_view_))return false;
++    if(s.catalog_generation==c5_generation_)return c5_current_=c5_depth_map_!=nullptr && c5_map_.valid;
++    c5_generation_=s.catalog_generation;
++    if(c5_fails(C5Failure::MapAllocation)||!c5_map_.build_scene(s))
++        return fail_c5("map rejected or CPU allocation unavailable");
++    SDL_GPUTextureCreateInfo ti{};
++    ti.type=SDL_GPU_TEXTURETYPE_2D;ti.format=SDL_GPU_TEXTUREFORMAT_R32_FLOAT;
++    ti.usage=SDL_GPU_TEXTUREUSAGE_SAMPLER;ti.width=ti.height=dcshadow::SunMap::side;
++    ti.layer_count_or_depth=1;ti.num_levels=1;
++    auto* tex=c5_fails(C5Failure::MapTexture)?nullptr:SDL_CreateGPUTexture(dev_,&ti);
++    SDL_GPUTransferBufferCreateInfo bi{};
++    bi.usage=SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;bi.size=Uint32(c5_map_.depth.size()*sizeof(float));
++    auto* transfer=tex&&!c5_fails(C5Failure::MapTransfer)?SDL_CreateGPUTransferBuffer(dev_,&bi):nullptr;
++    auto* mapped=transfer&&!c5_fails(C5Failure::MapMapping)?SDL_MapGPUTransferBuffer(dev_,transfer,false):nullptr;
++    bool ok=false;
++    if(mapped){
++        std::memcpy(mapped,c5_map_.depth.data(),bi.size);SDL_UnmapGPUTransferBuffer(dev_,transfer);
++        if(auto* copy=c5_fails(C5Failure::MapCopy)?nullptr:SDL_BeginGPUCopyPass(cmd)){
++            SDL_GPUTextureTransferInfo from{transfer,0,ti.width,ti.height};
++            SDL_GPUTextureRegion to{tex,0,0,0,0,0,ti.width,ti.height,1};
++            SDL_UploadToGPUTexture(copy,&from,&to,false);
++            SDL_EndGPUCopyPass(copy);ok=true;
++        }
++    }
++    if(transfer)SDL_ReleaseGPUTransferBuffer(dev_,transfer);
++    if(!ok){if(tex)SDL_ReleaseGPUTexture(dev_,tex);return fail_c5("map upload unavailable");}
++    c5_depth_map_=tex;
++    SDL_Log("Mac fixed sun map: %llu candidate texels once per session, %u bytes",
++        static_cast<unsigned long long>(c5_map_.checks),bi.size);
++    std::vector<float>().swap(c5_map_.depth); // GPU owns texture; keep only projection.
++    return c5_current_=true;
++}
++bool GpuRenderer::prepare_c5_vertices(SDL_GPUCommandBuffer* cmd) {
++    if(!c5_current_)return false;
++    if(verts_.empty()){c5_current_=false;return false;}
++    if(c5_coords_.size()!=verts_.size() || c5_coords_.size()>32768u*18u)
++        return fail_c5("receiver vertex stream incomplete");
++    const auto bytes=uint32_t(c5_coords_.size()*sizeof(dcshadow::V));
++    if(bytes>c5_vertex_capacity_){
++        if(c5_vertex_buffer_)SDL_ReleaseGPUBuffer(dev_,c5_vertex_buffer_),c5_vertex_buffer_=nullptr;
++        if(c5_vertex_upload_)SDL_ReleaseGPUTransferBuffer(dev_,c5_vertex_upload_),c5_vertex_upload_=nullptr;
++        c5_vertex_capacity_=0;
++        SDL_GPUBufferCreateInfo bi{};bi.usage=SDL_GPU_BUFFERUSAGE_VERTEX;bi.size=bytes;
++        SDL_GPUTransferBufferCreateInfo ti{};ti.usage=SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;ti.size=bytes;
++        c5_vertex_buffer_=c5_fails(C5Failure::VertexBuffer)?nullptr:SDL_CreateGPUBuffer(dev_,&bi);
++        if(c5_vertex_buffer_&&!c5_fails(C5Failure::VertexTransfer))
++            c5_vertex_upload_=SDL_CreateGPUTransferBuffer(dev_,&ti);
++        if(!c5_vertex_buffer_||!c5_vertex_upload_)return fail_c5("receiver vertex allocation unavailable");
++        c5_vertex_capacity_=bytes;
++    }
++    auto* ptr=c5_fails(C5Failure::VertexMapping)?nullptr:SDL_MapGPUTransferBuffer(dev_,c5_vertex_upload_,true);
++    if(!ptr)return fail_c5("receiver vertex mapping unavailable");
++    std::memcpy(ptr,c5_coords_.data(),bytes);SDL_UnmapGPUTransferBuffer(dev_,c5_vertex_upload_);
++    auto* copy=c5_fails(C5Failure::VertexCopy)?nullptr:SDL_BeginGPUCopyPass(cmd);
++    if(!copy)return fail_c5("receiver vertex upload unavailable");
++    SDL_GPUTransferBufferLocation from{c5_vertex_upload_,0};
++    SDL_GPUBufferRegion to{c5_vertex_buffer_,0,bytes};
++    SDL_UploadToGPUBuffer(copy,&from,&to,true);SDL_EndGPUCopyPass(copy);
++    return true;
++}
++#endif
++
+ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sharp_textures,
+                         const std::vector<rt::GeoPoly> &polys) {
+     if (triangles_) terrain_edge::observe(polys);
+     verts_.clear();
+     batches_.clear();
++#if defined(M2_MAC_STATIC_SHADOW)
++    if(c5_current_)c5_coords_.clear();
++#endif
+     fixed_opaque_begin_ = ~0u;
+     std::vector<unsigned char> vehicle_by_source;
+     std::vector<unsigned> vehicle_indices;
+@@ -963,6 +1103,23 @@
+                     v[j].info[0] = (v[j].info[0] & ~away_flag) | (away ? away_flag : 0u);
+                 }
+             }
++#if defined(M2_MAC_STATIC_SHADOW)
++            // Shade the exact winning fragment, not a second approximate depth
++            // replay: imported polygons use true continuous depth and can tie.
++            // Transparent materials, actors, HUD and other cameras remain original.
++            if(c5_current_){
++                std::array<dcshadow::V,3> coords{};
++                if(i<polys.size() && dx==0 && dy==0 && !overlay && !actor &&
++                   !foreground && !reflection && c5_map_.eligible(*fixed_scenery_,fixed_view_,poly))
++                    c5_map_.triangle(fixed_view_,poly,k,coords);
++                try {
++                    if(c5_fails(C5Failure::ReceiverAllocation))throw std::bad_alloc();
++                    if(c5_coords_.size()+3>32768u*18u) fail_c5("receiver budget exceeded");
++                    else c5_coords_.insert(c5_coords_.end(),coords.begin(),coords.end());
++                } catch(const std::bad_alloc&) {fail_c5("receiver allocation unavailable");}
++                  catch(const std::length_error&) {fail_c5("receiver capacity exceeded");}
++            }
++#endif
+             verts_.push_back(v[0]);
+             verts_.push_back(v[k]);
+             verts_.push_back(v[k + 1]);
+@@ -1208,10 +1365,16 @@
+     const int output_h = sharp_textures ? pixel_h / 2 : pixel_h;
+     const int lod_scale = std::clamp(int(std::lround(double(output_h) / h)), 1, 4);
+     wall_mips::needed_this_frame=false;
++#if defined(M2_MAC_STATIC_SHADOW)
++    prepare_c5(cmd);
++#endif
+     const auto &original = pose_polys ? *pose_polys : video.gpu_polys();
+     const auto *replacement = opponent_atlas_ ? opponent_bodies_.replace(original) : nullptr;
+     if(flower_buffer)cherry_grove_.prepare(original,casters_,cherry_interpolated_,{sun_direction_[0],sun_direction_[1],sun_direction_[2]},avenue_atlas_ready);
+     build(video, w, h, lod_scale, sharp_textures, replacement ? *replacement : original);
++#if defined(M2_MAC_STATIC_SHADOW)
++    prepare_c5_vertices(cmd);
++#endif
+     static std::FILE *trace = [] {
+         const char *file = std::getenv("M2_OPPONENT_PRESENT_TRACE");
+         if (!file || !*file) return static_cast<std::FILE *>(nullptr);
+@@ -1443,9 +1606,23 @@
+     }
+     draw_quad(back_pipe_);
+     if (!verts_.empty()) {
++#if defined(M2_MAC_STATIC_SHADOW)
++        SDL_BindGPUGraphicsPipeline(pass, c5_current_?c5_surface_pipe_:poly_pipe_);
++        if(c5_current_){
++            SDL_GPUTextureSamplerBinding map{c5_depth_map_,sampler_};
++            SDL_BindGPUFragmentSamplers(pass,0,&map,1);
++        }
++#else
+         SDL_BindGPUGraphicsPipeline(pass, poly_pipe_);
++#endif
+         SDL_GPUBufferBinding vb{vbuf_, 0};
+         SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
++#if defined(M2_MAC_STATIC_SHADOW)
++        if(c5_current_){
++            SDL_GPUBufferBinding shadow_vertices{c5_vertex_buffer_,0};
++            SDL_BindGPUVertexBuffers(pass,1,&shadow_vertices,1);
++        }
++#endif
+         SDL_GPUBuffer *storage[6] = {texram_, luma_, xlat_, opponent_atlas_ ? opponent_atlas_ : texram_, poster_buffer ? poster_buffer : texram_,(flower_buffer && rt::cherries::expert) ? flower_buffer : wall_mips::buffer};
+         SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, wall_mips::buffer ? 6 : 4);
+         for (size_t batch = 0; batch < scene_batches; ++batch) {
+diff --git a/src/app/gpu/gpu_renderer.h b/src/app/gpu/gpu_renderer.h
+--- a/src/app/gpu/gpu_renderer.h
++++ b/src/app/gpu/gpu_renderer.h
+@@ -21,6 +21,9 @@
+ #include "app/gpu/cherry_grove.h"
+ #include "app/gpu/dxr_scene.h"
+ #include "runtime/video.h"
++#if defined(M2_MAC_STATIC_SHADOW)
++#include "app/gpu/dc_sun_map.h"
++#endif
+ 
+ #include <SDL3/SDL.h>
+ 
+@@ -74,6 +77,9 @@
+     void set_fixed_scenery(const rt::Geo::FixedScenery *scenery, bool interpolated) {
+         fixed_scenery_ = scenery;
+         if (scenery) fixed_view_ = interpolated ? scenery->presented_view : scenery->world_to_view;
++#if defined(M2_MAC_STATIC_SHADOW)
++        c5_view_valid_ = scenery && scenery->camera_valid && (!interpolated || scenery->presented_valid);
++#endif
+     }
+ 
+     // Ray-traced sun shadows (app/gpu/dxr.hlsl). Once enabled, each render
+@@ -112,6 +118,29 @@
+     std::array<float, 12> fixed_view_{};
+     const rt::Geo::FixedScenery *fixed_scenery_ = nullptr;
+     bool shadows_ = false, shadow_ready_ = false;
++#if defined(M2_MAC_STATIC_SHADOW)
++    SDL_GPUGraphicsPipeline *c5_surface_pipe_ = nullptr;
++    SDL_GPUTexture *c5_depth_map_ = nullptr;
++    dcshadow::SunMap c5_map_;
++    uint64_t c5_generation_ = 0;
++    bool c5_current_ = false, c5_view_valid_ = false;
++    // Keep the original PolyVertex byte layout, buffer size and pipeline when
++    // disabled. Only the opt-in frame uses a second vertex stream.
++    SDL_GPUBuffer *c5_vertex_buffer_ = nullptr;
++    SDL_GPUTransferBuffer *c5_vertex_upload_ = nullptr;
++    uint32_t c5_vertex_capacity_ = 0;
++    std::vector<dcshadow::V> c5_coords_;
++    enum class C5Failure { MapAllocation, MapTexture, MapTransfer, MapMapping, MapCopy,
++                           ReceiverAllocation, VertexBuffer, VertexTransfer, VertexMapping, VertexCopy };
++    // Private fault seam, driven only by the synthetic integration test.
++    bool (*c5_fault_)(C5Failure) = nullptr;
++    bool c5_fails(C5Failure f) const { return c5_fault_ && c5_fault_(f); }
++    friend struct C5RenderProbe;
++    void drop_c5_resources();
++    bool fail_c5(const char *reason);
++    bool prepare_c5(SDL_GPUCommandBuffer *cmd);
++    bool prepare_c5_vertices(SDL_GPUCommandBuffer *cmd);
++#endif
+     SDL_GPUTextureFormat frame_format_ = SDL_GPU_TEXTUREFORMAT_INVALID;
+     SDL_GPUGraphicsPipeline *z_pipe_ = nullptr, *z_front_pipe_ = nullptr, *z_quad_pipe_ = nullptr,
+                             *shade_pipe_ = nullptr, *car_z_pipe_ = nullptr;
+diff --git a/src/app/gpu/dc_static_shadow.h b/src/app/gpu/dc_static_shadow.h
+new file mode 100644
+--- /dev/null
++++ b/src/app/gpu/dc_static_shadow.h
+@@ -0,0 +1,24 @@
++// Laboratory path: portable opaque static casters only; never alters game materials or physics.
++#pragma once
++#include "runtime/geo.h"
++#include <cmath>
++#include <vector>
++namespace app::dcshadow {
++using V=std::array<float,4>;
++struct Tri { V a,b,c; };
++inline std::vector<Tri> extract(const rt::Geo::FixedScenery& scene) {
++    std::vector<Tri> dst;
++    for(const auto& f:scene.faces){
++        const auto h=f.texture_header;
++        if(f.vertex_count<3 || f.vertex_count>4 || ((h[0]>>13)&1) || (h[0] & 0x8000u)
++            || (h[2]==0x1a18 && h[3]==0x8f00))continue; // skip transparent/checker/decal
++        auto p=[&](unsigned j){auto v=f.vertices[j].position;return V{v[0],v[1],v[2],0};};
++        for(unsigned j=1;j+1<f.vertex_count;++j){
++            Tri t{p(0),p(j),p(j+1)};bool valid=true;
++            for(const V& v:{t.a,t.b,t.c})for(float a:v)valid=valid&&std::isfinite(a);
++            if(valid)dst.push_back(t);
++        }
++    }
++    return dst;
++}
++}
+diff --git a/src/app/gpu/dc_sun_map.h b/src/app/gpu/dc_sun_map.h
+new file mode 100644
+--- /dev/null
++++ b/src/app/gpu/dc_sun_map.h
+@@ -0,0 +1,156 @@
++// Fixed world-space sun depth map, C5 experiment. No view/camera in map creation,
++// no per-pixel search or collision/game changes. CPU rasterized once per catalog;
++// a single nearest texture sample in the shader receives the shadow.
++#pragma once
++#include "dc_static_shadow.h"
++#include <algorithm>
++#include <limits>
++#include <new>
++#include <stdexcept>
++
++namespace app::dcshadow {
++using D = std::array<double,3>;
++inline D cross(D a,D b){return {a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};}
++inline double dot(D a,D b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
++inline D minus(D a,D b){return {a[0]-b[0],a[1]-b[1],a[2]-b[2]};}
++inline D norm(D a){const double n=std::sqrt(dot(a,a));if(!(n>1e-10)||!std::isfinite(n))return {};for(auto& x:a)x/=n;return a;}
++inline bool rigid(const std::array<float,12>& m){
++    for(auto x:m)if(!std::isfinite(x))return false;
++    for(int i=0;i<3;i++)for(int j=0;j<3;j++){
++        double d=0;for(int a=0;a<3;a++)d+=double(m[3*i+a])*m[3*j+a];
++        if(std::abs(d-(i==j?1.:0.))>0.001)return false;
++    }
++    return true;
++}
++inline D inverse_rigid(const std::array<float,12>& m,D q,bool point=true){
++    if(point)for(int a=0;a<3;a++)q[a]-=m[9+a];
++    return {dot(q,{m[0],m[1],m[2]}),dot(q,{m[3],m[4],m[5]}),dot(q,{m[6],m[7],m[8]})};
++}
++
++// Only proven catalogue families; no opportunistic visible-geometry shadows.
++inline bool usable_catalog(const rt::Geo::FixedScenery* scene,int course,bool depth32) {
++    if(!scene || !scene->catalog_generation)return false;
++    if(course==1)return !scene->converted_catalog;
++    return course>=3 && course<=7 && scene->converted_catalog && depth32;
++}
++
++struct SunMap {
++    static constexpr int side=2048;
++    static constexpr uint64_t max_texel_checks=100'000'000;
++    std::array<D,3> axes{}; // x/y of fixed light image; z increases away from sun
++    D lo{}, extent{};
++    std::vector<float> depth;
++    uint64_t checks=0;
++    bool valid=false;
++    D project(D p)const{
++        D q{};for(int i=0;i<3;i++)q[i]=(dot(p,axes[i])-lo[i])/extent[i];return q;
++    }
++    bool build(const std::vector<Tri>& tris,D toward){
++        valid=false;depth.clear();checks=0;
++        toward=norm(toward);
++        if(toward[1]<.05 || tris.empty() || tris.size()>1'000'000)return false;
++        axes[2]={-toward[0],-toward[1],-toward[2]};
++        axes[0]=norm(cross(std::abs(toward[1])>.98?D{0,0,1}:D{0,1,0},axes[2]));
++        axes[1]=cross(axes[2],axes[0]);
++        D hi{-1e30,-1e30,-1e30};lo={1e30,1e30,1e30};
++        const auto asd=[](const V& v)->D{return {v[0],v[1],v[2]};};
++        for(auto& t:tris)for(const auto* v:{&t.a,&t.b,&t.c})for(int a=0;a<3;++a){
++            double x=dot(asd(*v),axes[a]);
++            if(!std::isfinite(x)||std::abs(x)>1e7)return false;
++            lo[a]=std::min(lo[a],x);hi[a]=std::max(hi[a],x);
++        }
++        // Fixed padded extents; no camera-centred recropping, no edge clamp shadows.
++        for(int i=0;i<3;i++){
++            const double pad=std::max(.05,(hi[i]-lo[i])*.002);
++            lo[i]-=pad;hi[i]+=pad;extent[i]=hi[i]-lo[i];
++            if(!(extent[i]>.01) || extent[i]>100000)return false;
++        }
++        try { depth.assign(size_t(side)*side,1.f); }
++        catch (const std::bad_alloc&) { depth.clear();return false; }
++        catch (const std::length_error&) { depth.clear();return false; }
++        for(auto& t:tris){
++            D a=project(asd(t.a)),b=project(asd(t.b)),c=project(asd(t.c));
++            for(auto* q:{&a,&b,&c}){(*q)[0]*=side;(*q)[1]*=side;}
++            D u=minus(b,a),v=minus(c,a);
++            const double det=u[0]*v[1]-u[1]*v[0];
++            if(std::abs(det)<1e-9)continue;
++            const int x0=std::max(0,int(std::ceil(std::min({a[0],b[0],c[0]})-.5)));
++            const int x1=std::min(side-1,int(std::floor(std::max({a[0],b[0],c[0]})-.5)));
++            const int y0=std::max(0,int(std::ceil(std::min({a[1],b[1],c[1]})-.5)));
++            const int y1=std::min(side-1,int(std::floor(std::max({a[1],b[1],c[1]})-.5)));
++            if(x1<x0||y1<y0)continue;
++            checks+=uint64_t(x1-x0+1)*(y1-y0+1);
++            if(checks>max_texel_checks){depth.clear();return false;}
++            for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
++                const double dx=x+.5-a[0],dy=y+.5-a[1];
++                const double s=(dx*v[1]-dy*v[0])/det,r=(u[0]*dy-u[1]*dx)/det;
++                if(s>=-1e-9&&r>=-1e-9&&s+r<=1.+1e-9){
++                    auto& z=depth[size_t(y)*side+x];
++                    z=std::min(z,float(a[2]+s*u[2]+r*v[2]));
++                }
++            }
++        }
++        return valid=true;
++    }
++    bool build_scene(const rt::Geo::FixedScenery& s){
++        // Cap source geometry *before* extracting triangles. Both triangles
++        // and depth allocations are optional; allocation failure is fail-closed.
++        valid=false;depth.clear();checks=0;
++        if(!s.camera_valid||!rigid(s.world_to_view)||s.faces.size()>500'000)return false;
++        try {
++            return build(extract(s),inverse_rigid(s.world_to_view,
++                {-s.view_light[0],-s.view_light[1],-s.view_light[2]},false));
++        } catch (const std::bad_alloc&) {depth.clear();valid=false;return false;}
++          catch (const std::length_error&) {depth.clear();valid=false;return false;}
++    }
++    // Move receiver depth slightly toward sun to avoid self-shadow. A texel is
++    // sampled at its centre, not at the exact receiver position. Bound the depth
++    // error by each receiver triangle's plane slope. Grazing planes with unstable
++    // projected area are conservatively unshadowed.
++    double bias(const D& a,const D& b,const D& c)const{
++        const D e=minus(b,a),f=minus(c,a);
++        const double det=e[0]*f[1]-e[1]*f[0];
++        if(std::abs(det)<1e-12)return 1.;
++        const double x=(e[2]*f[1]-f[2]*e[1])/det;
++        const double y=(e[0]*f[2]-f[0]*e[2])/det;
++        return std::max(.02/extent[2],2e-6)+.501*(std::abs(x)+std::abs(y))/side;
++    }
++    bool eligible(const rt::Geo::FixedScenery& s,const std::array<float,12>& view,const rt::GeoPoly& p)const{
++        const auto* h=p.texheader;
++        return valid && !p.mobile_key.part && !p.object_direct && !p.local_texture &&
++            !rt::Geo::hud_overlay_address(p.object_oba) && p.source_num_vertices>=3 && p.num_vertices>=3 &&
++            !(h[0]&0xa000u) && !(h[2]==0x1a18&&h[3]==0x8f00) &&
++            std::isfinite(p.object_focus_x) && std::isfinite(p.object_focus_y) &&
++            p.object_focus_x>0.f && p.object_focus_y>0.f &&
++            std::equal(view.begin(),view.end(),p.object_matrix) &&
++            std::binary_search(s.objects.begin(),s.objects.end(),rt::Geo::SceneryObject{p.object_oba,0,0},
++                [](const auto& a,const auto& b){return a[0]<b[0];});
++    }
++    bool triangle(const std::array<float,12>& view,const rt::GeoPoly& p,int k,std::array<V,3>& result)const{
++        result={};std::array<D,3> q{};
++        std::array<float,3> oz{};
++        const int ix[3]={0,k,k+1};
++        if(!rigid(view))return false;
++        for(int i=0;i<3;i++){
++            const auto& g=p.v[ix[i]];if(!(g.p[0]>.0001f))return false;
++            // The native Geo parser preserves pre-matrix object coordinates
++            // and interpolates them during clipping, even on pose presentation.
++            // Matching the fixed-world matrix makes these world coordinates.
++            // Do not recover a point by inverting the quantised camera projection.
++            const D world{g.ox,g.oy,g.oz};
++            const D projected{g.x/double(p.object_focus_x),g.y/double(p.object_focus_y),g.p[0]};
++            for(int axis=0;axis<3;++axis){
++                const double expected=world[0]*view[axis]+world[1]*view[axis+3]+world[2]*view[axis+6]+view[axis+9];
++                if(!std::isfinite(expected)||!std::isfinite(projected[axis])||
++                   std::abs(expected-projected[axis])>.02+.00015*std::abs(expected))return false;
++            }
++            q[i]=project(world);
++            for(double x:q[i])if(!std::isfinite(x) || std::abs(x)>100)return false;
++            oz[i]=1.f/g.p[0];
++        }
++        const double d=bias(q[0],q[1],q[2]);if(!std::isfinite(d)||d>.05)return false;
++        for(int i=0;i<3;i++)result[i]={float(q[i][0]*oz[i]),float(q[i][1]*oz[i]),float((q[i][2]-d)*oz[i]),oz[i]};
++        return true;
++    }
++};
++}
+diff --git a/src/app/gpu/mac_shadow_msl.h b/src/app/gpu/mac_shadow_msl.h
+new file mode 100644
+--- /dev/null
++++ b/src/app/gpu/mac_shadow_msl.h
+@@ -0,0 +1,1690 @@
++#pragma once
++// Generated from public 0.18 exact embedded MSL; see scripts/mac-shadow/generate_mac_shadow.py.
++static constexpr char mac_shadow_vs_msl[] = R"__MSL__(#include <metal_stdlib>
++#include <simd/simd.h>
++
++using namespace metal;
++
++struct Screen
++{
++    float2 size;
++    float2 pad;
++};
++
++struct type_ScreenUBO
++{
++    Screen screen;
++};
++
++struct main0_out
++{
++    float3 out_var_TEXCOORD0 [[user(locn0)]];
++    float4 out_var_TEXCOORD1 [[user(locn1)]];
++    uint4 out_var_TEXCOORD2 [[user(locn2)]];
++    uint2 out_var_TEXCOORD3 [[user(locn3)]];
++    float4 c5_receiver_q [[user(locn4)]];
++    float4 gl_Position [[position]];
++};
++
++struct main0_in
++{
++    float4 c5_receiver_q [[attribute(6)]];
++    float2 in_var_TEXCOORD0 [[attribute(0)]];
++    float in_var_TEXCOORD1 [[attribute(1)]];
++    float3 in_var_TEXCOORD2 [[attribute(2)]];
++    float4 in_var_TEXCOORD3 [[attribute(3)]];
++    uint4 in_var_TEXCOORD4 [[attribute(4)]];
++    uint2 in_var_TEXCOORD5 [[attribute(5)]];
++};
++
++vertex main0_out main0(main0_in in [[stage_in]], constant type_ScreenUBO& ScreenUBO [[buffer(0)]])
++{
++    main0_out out = {};
++    out.gl_Position = float4(((in.in_var_TEXCOORD0.x / ScreenUBO.screen.size.x) * 2.0) - 1.0, 1.0 - ((in.in_var_TEXCOORD0.y / ScreenUBO.screen.size.y) * 2.0), in.in_var_TEXCOORD1, 1.0);
++    out.out_var_TEXCOORD0 = in.in_var_TEXCOORD2;
++    out.out_var_TEXCOORD1 = in.in_var_TEXCOORD3;
++    out.out_var_TEXCOORD2 = in.in_var_TEXCOORD4;
++    out.out_var_TEXCOORD3 = in.in_var_TEXCOORD5;
++    out.c5_receiver_q = in.c5_receiver_q;
++    return out;
++}
++
++)__MSL__";
++static constexpr char mac_shadow_ps_msl[] = R"__MSL__(#pragma clang diagnostic ignored "-Wmissing-prototypes"
++#pragma clang diagnostic ignored "-Wmissing-braces"
++
++#include <metal_stdlib>
++#include <simd/simd.h>
++
++using namespace metal;
++
++template<typename T, size_t Num>
++struct spvUnsafeArray
++{
++    T elements[Num ? Num : 1];
++    
++    thread T& operator [] (size_t pos) thread
++    {
++        return elements[pos];
++    }
++    constexpr const thread T& operator [] (size_t pos) const thread
++    {
++        return elements[pos];
++    }
++    
++    device T& operator [] (size_t pos) device
++    {
++        return elements[pos];
++    }
++    constexpr const device T& operator [] (size_t pos) const device
++    {
++        return elements[pos];
++    }
++    
++    constexpr const constant T& operator [] (size_t pos) const constant
++    {
++        return elements[pos];
++    }
++    
++    threadgroup T& operator [] (size_t pos) threadgroup
++    {
++        return elements[pos];
++    }
++    constexpr const threadgroup T& operator [] (size_t pos) const threadgroup
++    {
++        return elements[pos];
++    }
++};
++
++struct type_StructuredBuffer_uint
++{
++    uint _m0[1];
++};
++
++constant spvUnsafeArray<uint, 128> _233 = spvUnsafeArray<uint, 128>({ 0u, 2u, 5u, 8u, 11u, 14u, 16u, 19u, 22u, 25u, 27u, 30u, 33u, 35u, 38u, 40u, 43u, 46u, 48u, 51u, 53u, 56u, 58u, 61u, 63u, 65u, 68u, 70u, 73u, 75u, 77u, 80u, 82u, 84u, 87u, 89u, 91u, 93u, 96u, 98u, 100u, 102u, 104u, 106u, 109u, 111u, 113u, 115u, 117u, 119u, 121u, 123u, 125u, 127u, 129u, 132u, 134u, 136u, 138u, 140u, 141u, 143u, 145u, 147u, 149u, 151u, 153u, 155u, 157u, 159u, 161u, 162u, 164u, 166u, 168u, 170u, 172u, 173u, 175u, 177u, 179u, 181u, 182u, 184u, 186u, 188u, 189u, 191u, 193u, 194u, 196u, 198u, 200u, 201u, 203u, 205u, 206u, 208u, 209u, 211u, 213u, 214u, 216u, 218u, 219u, 221u, 222u, 224u, 225u, 227u, 229u, 230u, 232u, 233u, 235u, 236u, 238u, 239u, 241u, 242u, 244u, 245u, 247u, 248u, 250u, 251u, 253u, 254u });
++
++struct main0_out
++{
++    float4 out_var_SV_Target [[color(0)]];
++};
++
++struct main0_in
++{
++    float4 c5_receiver_q [[user(locn4), center_no_perspective]];
++    float3 in_var_TEXCOORD0 [[user(locn0), center_no_perspective]];
++    float4 in_var_TEXCOORD1 [[user(locn1), flat]];
++    uint4 in_var_TEXCOORD2 [[user(locn2)]];
++    uint2 in_var_TEXCOORD3 [[user(locn3)]];
++};
++
++inline bool c5_receiver(float w) { return w > 0.0f; }
++inline bool c5_inside(float u, float v, float d) {
++    return u >= 0.0f && u < 1.0f && v >= 0.0f && v < 1.0f && d > 0.0f && d <= 1.0f;
++}
++inline float c5_factor(float depth, float nearest) { return depth > nearest ? 0.65f : 1.0f; }
++
++fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> c5_map [[texture(0)]], sampler c5_nearest [[sampler(0)]], const device type_StructuredBuffer_uint& texram [[buffer(0)]], const device type_StructuredBuffer_uint& lumaram [[buffer(1)]], const device type_StructuredBuffer_uint& xlat [[buffer(2)]], const device type_StructuredBuffer_uint& opponent_atlas [[buffer(3)]], float4 gl_FragCoord [[position]])
++{
++    main0_out out = {};
++    float4 _1671;
++    do
++    {
++        float _252 = 1.0 / in.in_var_TEXCOORD0.x;
++        float2 _254 = in.in_var_TEXCOORD0.yz * _252;
++        float2 _255 = dfdx(_254);
++        float2 _257 = dfdy(_254);
++        float2 _260 = (abs(_255) + abs(_257)) * 2.0;
++        if ((in.in_var_TEXCOORD2.x & 16777216u) != 0u)
++        {
++            float2 _269 = _260 * float2(256.0, 128.0);
++            uint _277 = uint(fast::clamp(floor(log2(precise::max(1.0, precise::max(_269.x, _269.y)))), 0.0, 3.0));
++            uint2 _280 = uint2(256u, 128u) >> (uint2(_277) & uint2(31u));
++            uint _286 = ((in.in_var_TEXCOORD2.y * 43520u) + 43690u) - (43690u >> ((_277 * 2u) & 31u));
++            float2 _290 = (fast::clamp(_254, float2(0.0), float2(1.0)) * float2(_280)) - float2(0.5);
++            int2 _292 = int2(floor(_290));
++            float2 _293 = fract(_290);
++            int2 _295 = int2(_280) - int2(1);
++            uint _296 = _280.x;
++            uint2 _298 = uint2(clamp(_292, int2(0), _295));
++            uint _303 = _286 + (_298.x + (_298.y * _296));
++            uint2 _318 = uint2(clamp(_292 + int2(1, 0), int2(0), _295));
++            uint _323 = _286 + (_318.x + (_318.y * _296));
++            float3 _337 = float3(_293.x);
++            uint2 _341 = uint2(clamp(_292 + int2(0, 1), int2(0), _295));
++            uint _346 = _286 + (_341.x + (_341.y * _296));
++            uint2 _361 = uint2(clamp(_292 + int2(1), int2(0), _295));
++            uint _366 = _286 + (_361.x + (_361.y * _296));
++            float3 _386 = fast::clamp(mix(mix(float3(float(opponent_atlas._m0[_303] & 255u), float((opponent_atlas._m0[_303] >> 8u) & 255u), float((opponent_atlas._m0[_303] >> 16u) & 255u)) * float3(0.0039215688593685626983642578125), float3(float(opponent_atlas._m0[_323] & 255u), float((opponent_atlas._m0[_323] >> 8u) & 255u), float((opponent_atlas._m0[_323] >> 16u) & 255u)) * float3(0.0039215688593685626983642578125), _337), mix(float3(float(opponent_atlas._m0[_346] & 255u), float((opponent_atlas._m0[_346] >> 8u) & 255u), float((opponent_atlas._m0[_346] >> 16u) & 255u)) * float3(0.0039215688593685626983642578125), float3(float(opponent_atlas._m0[_366] & 255u), float((opponent_atlas._m0[_366] >> 8u) & 255u), float((opponent_atlas._m0[_366] >> 16u) & 255u)) * float3(0.0039215688593685626983642578125), _337), float3(_293.y)) * (float(in.in_var_TEXCOORD2.z) * 0.0078740157186985015869140625), float3(0.0), float3(1.0));
++            _1671 = float4(_386, 1.0);
++            break;
++        }
++        if (((in.in_var_TEXCOORD2.x >> 2u) & 1u) != 0u)
++        {
++            uint2 _397 = uint2(gl_FragCoord.xy);
++            if (((_397.x ^ _397.y) & 1u) == 0u)
++            {
++                discard_fragment();
++            }
++        }
++        uint _405 = in.in_var_TEXCOORD2.x & 3u;
++        if (_405 < 2u)
++        {
++            _1671 = in.in_var_TEXCOORD1;
++            break;
++        }
++        bool _409 = _405 == 3u;
++        int _412 = int((in.in_var_TEXCOORD2.x >> 12u) & 31u);
++        int _432;
++        do
++        {
++            if (_252 < 0.0)
++            {
++                _432 = 0;
++                break;
++            }
++            uint _422 = as_type<uint>(_252) >> 16u;
++            _432 = ((int(_422 >> 7u) - 127) << 8) | int(_233[_422 & 127u]);
++            break;
++        } while(false);
++        int _433 = _432 - int(in.in_var_TEXCOORD3.x);
++        int _435 = clamp(_433 >> 7, 0, _412);
++        float _439 = (in.in_var_TEXCOORD0.y * _252) * 256.0;
++        int _451;
++        do
++        {
++            bool _446;
++            if (_439 >= (-2147483648.0))
++            {
++                _446 = _439 < 2147483648.0;
++            }
++            else
++            {
++                _446 = false;
++            }
++            if (!_446)
++            {
++                _451 = int(0x80000000);
++                break;
++            }
++            _451 = int(_439);
++            break;
++        } while(false);
++        float _455 = (in.in_var_TEXCOORD0.z * _252) * 256.0;
++        int _467;
++        do
++        {
++            bool _462;
++            if (_455 >= (-2147483648.0))
++            {
++                _462 = _455 < 2147483648.0;
++            }
++            else
++            {
++                _462 = false;
++            }
++            if (!_462)
++            {
++                _467 = int(0x80000000);
++                break;
++            }
++            _467 = int(_455);
++            break;
++        } while(false);
++        bool _470 = ((in.in_var_TEXCOORD2.x >> 10u) & 1u) != 0u;
++        uint _522;
++        uint _523;
++        uint _524;
++        float2 _525;
++        uint _526;
++        int _527;
++        uint _528;
++        int _529;
++        if (_435 == (-1))
++        {
++            uint _513 = 1u << ((in.in_var_TEXCOORD2.x >> 8u) & 3u);
++            int _515 = int(_513) & 31;
++            _522 = _470 ? 0u : 1u;
++            _523 = in.in_var_TEXCOORD2.z >> 16u;
++            _524 = in.in_var_TEXCOORD2.z & 65535u;
++            _525 = _260 * float(1u << (_513 & 31u));
++            _526 = 128u;
++            _527 = _467 << _515;
++            _528 = 128u;
++            _529 = _451 << _515;
++        }
++        else
++        {
++            uint _483 = uint(_435) & 31u;
++            int _499 = _435 & 31;
++            _522 = uint(((_435 & 1) != 0) != _470);
++            _523 = (((in.in_var_TEXCOORD2.y >> 16u) - 1024u) >> _483) & 1023u;
++            _524 = (((in.in_var_TEXCOORD2.y & 65535u) - 2048u) >> _483) & 2047u;
++            _525 = _260 * (1.0 / float(1u << _483));
++            _526 = (32u << ((in.in_var_TEXCOORD2.x >> 20u) & 7u)) >> _483;
++            _527 = _467 >> _499;
++            _528 = (32u << ((in.in_var_TEXCOORD2.x >> 17u) & 7u)) >> _483;
++            _529 = _451 >> _499;
++        }
++        bool _532 = ((in.in_var_TEXCOORD2.x >> 5u) & 1u) != 0u;
++        bool _539;
++        if (_532)
++        {
++            _539 = (_529 & int(_528 << 8u)) != 0;
++        }
++        else
++        {
++            _539 = false;
++        }
++        int _543;
++        if (_539)
++        {
++            _543 = ~_529;
++        }
++        else
++        {
++            _543 = _529;
++        }
++        bool _546 = ((in.in_var_TEXCOORD2.x >> 6u) & 1u) != 0u;
++        bool _553;
++        if (_546)
++        {
++            _553 = (_527 & int(_526 << 8u)) != 0;
++        }
++        else
++        {
++            _553 = false;
++        }
++        int _557;
++        if (_553)
++        {
++            _557 = ~_527;
++        }
++        else
++        {
++            _557 = _527;
++        }
++        int _558 = _543 - 128;
++        int _559 = _557 - 128;
++        uint _561 = uint(_558) & 255u;
++        uint _563 = uint(_559) & 255u;
++        uint _566 = _528 - 1u;
++        int _568 = int(uint(_558 >> 8) & _566);
++        int _572 = int(uint(_568 + 1) & _566);
++        uint _575 = _526 - 1u;
++        int _577 = int(uint(_559 >> 8) & _575);
++        int _581 = int(uint(_577 + 1) & _575);
++        bool _584 = ((in.in_var_TEXCOORD2.x >> 3u) & 1u) == 0u;
++        bool _588;
++        if (_584)
++        {
++            _588 = _572 == 0;
++        }
++        else
++        {
++            _588 = false;
++        }
++        int _600;
++        int _601;
++        uint _602;
++        if (_588)
++        {
++            bool _591 = _561 >= 128u;
++            int _597;
++            int _598;
++            if (_591)
++            {
++                _597 = _572 + 1;
++                _598 = _572;
++            }
++            else
++            {
++                _597 = _568;
++                _598 = _568 - 1;
++            }
++            _600 = _597;
++            _601 = _598;
++            _602 = _591 ? 0u : 256u;
++        }
++        else
++        {
++            _600 = _572;
++            _601 = _568;
++            _602 = _561;
++        }
++        bool _605 = ((in.in_var_TEXCOORD2.x >> 4u) & 1u) == 0u;
++        bool _609;
++        if (_605)
++        {
++            _609 = _581 == 0;
++        }
++        else
++        {
++            _609 = false;
++        }
++        int _621;
++        int _622;
++        uint _623;
++        if (_609)
++        {
++            bool _612 = _563 >= 128u;
++            int _618;
++            int _619;
++            if (_612)
++            {
++                _618 = _581 + 1;
++                _619 = 0;
++            }
++            else
++            {
++                _618 = _577;
++                _619 = _577 - 1;
++            }
++            _621 = _618;
++            _622 = _619;
++            _623 = _612 ? 0u : 256u;
++        }
++        else
++        {
++            _621 = _581;
++            _622 = _577;
++            _623 = _563;
++        }
++        bool _625 = (in.in_var_TEXCOORD2.x & 8388608u) != 0u;
++        uint _645;
++        uint _646;
++        if (_625)
++        {
++            float2 _636 = fast::clamp(((float2(float(_602), float(_623)) - float2(128.0)) / (fast::clamp(_525, float2(0.00390625), float2(1.0)) * 256.0)) + float2(0.5), float2(0.0), float2(1.0));
++            _645 = uint((_636.y * 256.0) + 0.5);
++            _646 = uint((_636.x * 256.0) + 0.5);
++        }
++        else
++        {
++            _645 = _623;
++            _646 = _602;
++        }
++        int _647 = int(_524);
++        int _648 = _647 + _601;
++        int _649 = int(_523);
++        int _650 = _649 + _622;
++        bool _651 = _648 >= 1024;
++        int _656;
++        int _657;
++        if (_651)
++        {
++            _656 = _648 - 1024;
++            _657 = _650 ^ 1024;
++        }
++        else
++        {
++            _656 = _648;
++            _657 = _650;
++        }
++        uint _662 = uint(((_657 / 2) * 512) + (_656 / 2));
++        uint _663 = _522 * 524288u;
++        uint _666 = _663 + ((_662 >> 1u) & 524287u);
++        uint _674;
++        if ((_662 & 1u) != 0u)
++        {
++            _674 = texram._m0[_666] >> 16u;
++        }
++        else
++        {
++            _674 = texram._m0[_666];
++        }
++        bool _676 = (_622 & 1) == 0;
++        uint _680;
++        if (_676)
++        {
++            _680 = _674 >> 8u;
++        }
++        else
++        {
++            _680 = _674;
++        }
++        bool _682 = (_601 & 1) == 0;
++        uint _686;
++        if (_682)
++        {
++            _686 = _680 >> 4u;
++        }
++        else
++        {
++            _686 = _680;
++        }
++        uint _688 = (_686 & 15u) << 4u;
++        int _689 = _647 + _600;
++        bool _690 = _689 >= 1024;
++        int _695;
++        int _696;
++        if (_690)
++        {
++            _695 = _689 - 1024;
++            _696 = _650 ^ 1024;
++        }
++        else
++        {
++            _695 = _689;
++            _696 = _650;
++        }
++        uint _701 = uint(((_696 / 2) * 512) + (_695 / 2));
++        uint _704 = _663 + ((_701 >> 1u) & 524287u);
++        uint _712;
++        if ((_701 & 1u) != 0u)
++        {
++            _712 = texram._m0[_704] >> 16u;
++        }
++        else
++        {
++            _712 = texram._m0[_704];
++        }
++        uint _716;
++        if (_676)
++        {
++            _716 = _712 >> 8u;
++        }
++        else
++        {
++            _716 = _712;
++        }
++        bool _718 = (_600 & 1) == 0;
++        uint _722;
++        if (_718)
++        {
++            _722 = _716 >> 4u;
++        }
++        else
++        {
++            _722 = _716;
++        }
++        uint _724 = (_722 & 15u) << 4u;
++        int _725 = _649 + _621;
++        int _730;
++        int _731;
++        if (_651)
++        {
++            _730 = _648 - 1024;
++            _731 = _725 ^ 1024;
++        }
++        else
++        {
++            _730 = _648;
++            _731 = _725;
++        }
++        uint _736 = uint(((_731 / 2) * 512) + (_730 / 2));
++        uint _739 = _663 + ((_736 >> 1u) & 524287u);
++        uint _747;
++        if ((_736 & 1u) != 0u)
++        {
++            _747 = texram._m0[_739] >> 16u;
++        }
++        else
++        {
++            _747 = texram._m0[_739];
++        }
++        bool _749 = (_621 & 1) == 0;
++        uint _753;
++        if (_749)
++        {
++            _753 = _747 >> 8u;
++        }
++        else
++        {
++            _753 = _747;
++        }
++        uint _757;
++        if (_682)
++        {
++            _757 = _753 >> 4u;
++        }
++        else
++        {
++            _757 = _753;
++        }
++        uint _759 = (_757 & 15u) << 4u;
++        int _764;
++        int _765;
++        if (_690)
++        {
++            _764 = _689 - 1024;
++            _765 = _725 ^ 1024;
++        }
++        else
++        {
++            _764 = _689;
++            _765 = _725;
++        }
++        uint _770 = uint(((_765 / 2) * 512) + (_764 / 2));
++        uint _773 = _663 + ((_770 >> 1u) & 524287u);
++        uint _781;
++        if ((_770 & 1u) != 0u)
++        {
++            _781 = texram._m0[_773] >> 16u;
++        }
++        else
++        {
++            _781 = texram._m0[_773];
++        }
++        uint _785;
++        if (_749)
++        {
++            _785 = _781 >> 8u;
++        }
++        else
++        {
++            _785 = _781;
++        }
++        uint _789;
++        if (_718)
++        {
++            _789 = _785 >> 4u;
++        }
++        else
++        {
++            _789 = _785;
++        }
++        uint _791 = (_789 & 15u) << 4u;
++        uint _834;
++        uint _835;
++        uint _836;
++        uint _837;
++        if (_409)
++        {
++            uint _798;
++            if (_688 != 240u)
++            {
++                _798 = _688 | 8388608u;
++            }
++            else
++            {
++                _798 = _688;
++            }
++            uint _803;
++            if (_724 != 240u)
++            {
++                _803 = _724 | 8388608u;
++            }
++            else
++            {
++                _803 = _724;
++            }
++            uint _808;
++            if (_759 != 240u)
++            {
++                _808 = _759 | 8388608u;
++            }
++            else
++            {
++                _808 = _759;
++            }
++            uint _813;
++            if (_791 != 240u)
++            {
++                _813 = _791 | 8388608u;
++            }
++            else
++            {
++                _813 = _791;
++            }
++            uint _818;
++            if (_798 == 240u)
++            {
++                _818 = _803 & 255u;
++            }
++            else
++            {
++                _818 = _798;
++            }
++            uint _823;
++            if (_803 == 240u)
++            {
++                _823 = _818 & 255u;
++            }
++            else
++            {
++                _823 = _803;
++            }
++            uint _828;
++            if (_808 == 240u)
++            {
++                _828 = _813 & 255u;
++            }
++            else
++            {
++                _828 = _808;
++            }
++            uint _833;
++            if (_813 == 240u)
++            {
++                _833 = _828 & 255u;
++            }
++            else
++            {
++                _833 = _813;
++            }
++            _834 = _833;
++            _835 = _828;
++            _836 = _823;
++            _837 = _818;
++        }
++        else
++        {
++            _834 = _791;
++            _835 = _759;
++            _836 = _724;
++            _837 = _688;
++        }
++        uint _842 = (_837 + (((_836 - _837) * _646) >> 8u)) & 16711935u;
++        uint _846 = _835 + (((_834 - _835) * _646) >> 8u);
++        uint _847 = _846 & 16711935u;
++        uint _860;
++        uint _861;
++        if (_409)
++        {
++            uint _854;
++            if (_842 == 240u)
++            {
++                _854 = _846 & 255u;
++            }
++            else
++            {
++                _854 = _842;
++            }
++            uint _859;
++            if (_847 == 240u)
++            {
++                _859 = _854 & 255u;
++            }
++            else
++            {
++                _859 = _847;
++            }
++            _860 = _859;
++            _861 = _854;
++        }
++        else
++        {
++            _860 = _847;
++            _861 = _842;
++        }
++        uint _866 = (_861 + (((_860 - _861) * _645) >> 8u)) & 16711935u;
++        bool _871;
++        if (_433 > 0)
++        {
++            _871 = _435 < _412;
++        }
++        else
++        {
++            _871 = false;
++        }
++        uint _1622;
++        if (_871)
++        {
++            int _1231 = _435 + 1;
++            uint _1283;
++            uint _1284;
++            uint _1285;
++            float2 _1286;
++            uint _1287;
++            int _1288;
++            uint _1289;
++            int _1290;
++            if (_1231 == (-1))
++            {
++                uint _1274 = 1u << ((in.in_var_TEXCOORD2.x >> 8u) & 3u);
++                int _1276 = int(_1274) & 31;
++                _1283 = _470 ? 0u : 1u;
++                _1284 = in.in_var_TEXCOORD2.z >> 16u;
++                _1285 = in.in_var_TEXCOORD2.z & 65535u;
++                _1286 = _260 * float(1u << (_1274 & 31u));
++                _1287 = 128u;
++                _1288 = _467 << _1276;
++                _1289 = 128u;
++                _1290 = _451 << _1276;
++            }
++            else
++            {
++                uint _1244 = uint(_1231) & 31u;
++                int _1260 = _1231 & 31;
++                _1283 = uint(((_1231 & 1) != 0) != _470);
++                _1284 = (((in.in_var_TEXCOORD2.y >> 16u) - 1024u) >> _1244) & 1023u;
++                _1285 = (((in.in_var_TEXCOORD2.y & 65535u) - 2048u) >> _1244) & 2047u;
++                _1286 = _260 * (1.0 / float(1u << _1244));
++                _1287 = (32u << ((in.in_var_TEXCOORD2.x >> 20u) & 7u)) >> _1244;
++                _1288 = _467 >> _1260;
++                _1289 = (32u << ((in.in_var_TEXCOORD2.x >> 17u) & 7u)) >> _1244;
++                _1290 = _451 >> _1260;
++            }
++            bool _1297;
++            if (_532)
++            {
++                _1297 = (_1290 & int(_1289 << 8u)) != 0;
++            }
++            else
++            {
++                _1297 = false;
++            }
++            int _1301;
++            if (_1297)
++            {
++                _1301 = ~_1290;
++            }
++            else
++            {
++                _1301 = _1290;
++            }
++            bool _1308;
++            if (_546)
++            {
++                _1308 = (_1288 & int(_1287 << 8u)) != 0;
++            }
++            else
++            {
++                _1308 = false;
++            }
++            int _1312;
++            if (_1308)
++            {
++                _1312 = ~_1288;
++            }
++            else
++            {
++                _1312 = _1288;
++            }
++            int _1313 = _1301 - 128;
++            int _1314 = _1312 - 128;
++            uint _1316 = uint(_1313) & 255u;
++            uint _1318 = uint(_1314) & 255u;
++            uint _1321 = _1289 - 1u;
++            int _1323 = int(uint(_1313 >> 8) & _1321);
++            int _1327 = int(uint(_1323 + 1) & _1321);
++            uint _1330 = _1287 - 1u;
++            int _1332 = int(uint(_1314 >> 8) & _1330);
++            int _1336 = int(uint(_1332 + 1) & _1330);
++            bool _1340;
++            if (_584)
++            {
++                _1340 = _1327 == 0;
++            }
++            else
++            {
++                _1340 = false;
++            }
++            int _1352;
++            int _1353;
++            uint _1354;
++            if (_1340)
++            {
++                bool _1343 = _1316 >= 128u;
++                int _1349;
++                int _1350;
++                if (_1343)
++                {
++                    _1349 = _1327 + 1;
++                    _1350 = _1327;
++                }
++                else
++                {
++                    _1349 = _1323;
++                    _1350 = _1323 - 1;
++                }
++                _1352 = _1349;
++                _1353 = _1350;
++                _1354 = _1343 ? 0u : 256u;
++            }
++            else
++            {
++                _1352 = _1327;
++                _1353 = _1323;
++                _1354 = _1316;
++            }
++            bool _1358;
++            if (_605)
++            {
++                _1358 = _1336 == 0;
++            }
++            else
++            {
++                _1358 = false;
++            }
++            int _1370;
++            int _1371;
++            uint _1372;
++            if (_1358)
++            {
++                bool _1361 = _1318 >= 128u;
++                int _1367;
++                int _1368;
++                if (_1361)
++                {
++                    _1367 = _1336 + 1;
++                    _1368 = 0;
++                }
++                else
++                {
++                    _1367 = _1332;
++                    _1368 = _1332 - 1;
++                }
++                _1370 = _1367;
++                _1371 = _1368;
++                _1372 = _1361 ? 0u : 256u;
++            }
++            else
++            {
++                _1370 = _1336;
++                _1371 = _1332;
++                _1372 = _1318;
++            }
++            uint _1392;
++            uint _1393;
++            if (_625)
++            {
++                float2 _1383 = fast::clamp(((float2(float(_1354), float(_1372)) - float2(128.0)) / (fast::clamp(_1286, float2(0.00390625), float2(1.0)) * 256.0)) + float2(0.5), float2(0.0), float2(1.0));
++                _1392 = uint((_1383.y * 256.0) + 0.5);
++                _1393 = uint((_1383.x * 256.0) + 0.5);
++            }
++            else
++            {
++                _1392 = _1372;
++                _1393 = _1354;
++            }
++            int _1394 = int(_1285);
++            int _1395 = _1394 + _1353;
++            int _1396 = int(_1284);
++            int _1397 = _1396 + _1371;
++            bool _1398 = _1395 >= 1024;
++            int _1403;
++            int _1404;
++            if (_1398)
++            {
++                _1403 = _1395 - 1024;
++                _1404 = _1397 ^ 1024;
++            }
++            else
++            {
++                _1403 = _1395;
++                _1404 = _1397;
++            }
++            uint _1409 = uint(((_1404 / 2) * 512) + (_1403 / 2));
++            uint _1410 = _1283 * 524288u;
++            uint _1413 = _1410 + ((_1409 >> 1u) & 524287u);
++            uint _1421;
++            if ((_1409 & 1u) != 0u)
++            {
++                _1421 = texram._m0[_1413] >> 16u;
++            }
++            else
++            {
++                _1421 = texram._m0[_1413];
++            }
++            bool _1423 = (_1371 & 1) == 0;
++            uint _1427;
++            if (_1423)
++            {
++                _1427 = _1421 >> 8u;
++            }
++            else
++            {
++                _1427 = _1421;
++            }
++            bool _1429 = (_1353 & 1) == 0;
++            uint _1433;
++            if (_1429)
++            {
++                _1433 = _1427 >> 4u;
++            }
++            else
++            {
++                _1433 = _1427;
++            }
++            uint _1435 = (_1433 & 15u) << 4u;
++            int _1436 = _1394 + _1352;
++            bool _1437 = _1436 >= 1024;
++            int _1442;
++            int _1443;
++            if (_1437)
++            {
++                _1442 = _1436 - 1024;
++                _1443 = _1397 ^ 1024;
++            }
++            else
++            {
++                _1442 = _1436;
++                _1443 = _1397;
++            }
++            uint _1448 = uint(((_1443 / 2) * 512) + (_1442 / 2));
++            uint _1451 = _1410 + ((_1448 >> 1u) & 524287u);
++            uint _1459;
++            if ((_1448 & 1u) != 0u)
++            {
++                _1459 = texram._m0[_1451] >> 16u;
++            }
++            else
++            {
++                _1459 = texram._m0[_1451];
++            }
++            uint _1463;
++            if (_1423)
++            {
++                _1463 = _1459 >> 8u;
++            }
++            else
++            {
++                _1463 = _1459;
++            }
++            bool _1465 = (_1352 & 1) == 0;
++            uint _1469;
++            if (_1465)
++            {
++                _1469 = _1463 >> 4u;
++            }
++            else
++            {
++                _1469 = _1463;
++            }
++            uint _1471 = (_1469 & 15u) << 4u;
++            int _1472 = _1396 + _1370;
++            int _1477;
++            int _1478;
++            if (_1398)
++            {
++                _1477 = _1395 - 1024;
++                _1478 = _1472 ^ 1024;
++            }
++            else
++            {
++                _1477 = _1395;
++                _1478 = _1472;
++            }
++            uint _1483 = uint(((_1478 / 2) * 512) + (_1477 / 2));
++            uint _1486 = _1410 + ((_1483 >> 1u) & 524287u);
++            uint _1494;
++            if ((_1483 & 1u) != 0u)
++            {
++                _1494 = texram._m0[_1486] >> 16u;
++            }
++            else
++            {
++                _1494 = texram._m0[_1486];
++            }
++            bool _1496 = (_1370 & 1) == 0;
++            uint _1500;
++            if (_1496)
++            {
++                _1500 = _1494 >> 8u;
++            }
++            else
++            {
++                _1500 = _1494;
++            }
++            uint _1504;
++            if (_1429)
++            {
++                _1504 = _1500 >> 4u;
++            }
++            else
++            {
++                _1504 = _1500;
++            }
++            uint _1506 = (_1504 & 15u) << 4u;
++            int _1511;
++            int _1512;
++            if (_1437)
++            {
++                _1511 = _1436 - 1024;
++                _1512 = _1472 ^ 1024;
++            }
++            else
++            {
++                _1511 = _1436;
++                _1512 = _1472;
++            }
++            uint _1517 = uint(((_1512 / 2) * 512) + (_1511 / 2));
++            uint _1520 = _1410 + ((_1517 >> 1u) & 524287u);
++            uint _1528;
++            if ((_1517 & 1u) != 0u)
++            {
++                _1528 = texram._m0[_1520] >> 16u;
++            }
++            else
++            {
++                _1528 = texram._m0[_1520];
++            }
++            uint _1532;
++            if (_1496)
++            {
++                _1532 = _1528 >> 8u;
++            }
++            else
++            {
++                _1532 = _1528;
++            }
++            uint _1536;
++            if (_1465)
++            {
++                _1536 = _1532 >> 4u;
++            }
++            else
++            {
++                _1536 = _1532;
++            }
++            uint _1538 = (_1536 & 15u) << 4u;
++            uint _1581;
++            uint _1582;
++            uint _1583;
++            uint _1584;
++            if (_409)
++            {
++                uint _1545;
++                if (_1435 != 240u)
++                {
++                    _1545 = _1435 | 8388608u;
++                }
++                else
++                {
++                    _1545 = _1435;
++                }
++                uint _1550;
++                if (_1471 != 240u)
++                {
++                    _1550 = _1471 | 8388608u;
++                }
++                else
++                {
++                    _1550 = _1471;
++                }
++                uint _1555;
++                if (_1506 != 240u)
++                {
++                    _1555 = _1506 | 8388608u;
++                }
++                else
++                {
++                    _1555 = _1506;
++                }
++                uint _1560;
++                if (_1538 != 240u)
++                {
++                    _1560 = _1538 | 8388608u;
++                }
++                else
++                {
++                    _1560 = _1538;
++                }
++                uint _1565;
++                if (_1545 == 240u)
++                {
++                    _1565 = _1550 & 255u;
++                }
++                else
++                {
++                    _1565 = _1545;
++                }
++                uint _1570;
++                if (_1550 == 240u)
++                {
++                    _1570 = _1565 & 255u;
++                }
++                else
++                {
++                    _1570 = _1550;
++                }
++                uint _1575;
++                if (_1555 == 240u)
++                {
++                    _1575 = _1560 & 255u;
++                }
++                else
++                {
++                    _1575 = _1555;
++                }
++                uint _1580;
++                if (_1560 == 240u)
++                {
++                    _1580 = _1575 & 255u;
++                }
++                else
++                {
++                    _1580 = _1560;
++                }
++                _1581 = _1580;
++                _1582 = _1575;
++                _1583 = _1570;
++                _1584 = _1565;
++            }
++            else
++            {
++                _1581 = _1538;
++                _1582 = _1506;
++                _1583 = _1471;
++                _1584 = _1435;
++            }
++            uint _1589 = (_1584 + (((_1583 - _1584) * _1393) >> 8u)) & 16711935u;
++            uint _1593 = _1582 + (((_1581 - _1582) * _1393) >> 8u);
++            uint _1594 = _1593 & 16711935u;
++            uint _1607;
++            uint _1608;
++            if (_409)
++            {
++                uint _1601;
++                if (_1589 == 240u)
++                {
++                    _1601 = _1593 & 255u;
++                }
++                else
++                {
++                    _1601 = _1589;
++                }
++                uint _1606;
++                if (_1594 == 240u)
++                {
++                    _1606 = _1601 & 255u;
++                }
++                else
++                {
++                    _1606 = _1594;
++                }
++                _1607 = _1606;
++                _1608 = _1601;
++            }
++            else
++            {
++                _1607 = _1594;
++                _1608 = _1589;
++            }
++            _1622 = (_866 + (((((_1608 + (((_1607 - _1608) * _1392) >> 8u)) & 16711935u) - _866) * uint((_433 & 127) << 1)) >> 8u)) & 16711935u;
++        }
++        else
++        {
++            bool _881;
++            if (((in.in_var_TEXCOORD2.x >> 7u) & 1u) != 0u)
++            {
++                _881 = _433 < 0;
++            }
++            else
++            {
++                _881 = false;
++            }
++            uint _1230;
++            if (_881)
++            {
++                uint _890 = (in.in_var_TEXCOORD2.x >> 8u) & 3u;
++                uint _891 = 1u << _890;
++                int _893 = int(_891) & 31;
++                int _894 = _451 << _893;
++                int _895 = _467 << _893;
++                bool _904;
++                if (_532)
++                {
++                    _904 = (_894 & 32768) != 0;
++                }
++                else
++                {
++                    _904 = false;
++                }
++                int _908;
++                if (_904)
++                {
++                    _908 = ~_894;
++                }
++                else
++                {
++                    _908 = _894;
++                }
++                bool _913;
++                if (_546)
++                {
++                    _913 = (_895 & 32768) != 0;
++                }
++                else
++                {
++                    _913 = false;
++                }
++                int _917;
++                if (_913)
++                {
++                    _917 = ~_895;
++                }
++                else
++                {
++                    _917 = _895;
++                }
++                int _918 = _908 - 128;
++                int _919 = _917 - 128;
++                uint _921 = uint(_918) & 255u;
++                uint _923 = uint(_919) & 255u;
++                int _927 = int(uint(_918 >> 8) & 127u);
++                int _931 = int(uint(_927 + 1) & 127u);
++                int _935 = int(uint(_919 >> 8) & 127u);
++                int _939 = int(uint(_935 + 1) & 127u);
++                bool _943;
++                if (_584)
++                {
++                    _943 = _931 == 0;
++                }
++                else
++                {
++                    _943 = false;
++                }
++                int _955;
++                int _956;
++                uint _957;
++                if (_943)
++                {
++                    bool _946 = _921 >= 128u;
++                    int _952;
++                    int _953;
++                    if (_946)
++                    {
++                        _952 = _931 + 1;
++                        _953 = _931;
++                    }
++                    else
++                    {
++                        _952 = _927;
++                        _953 = _927 - 1;
++                    }
++                    _955 = _952;
++                    _956 = _953;
++                    _957 = _946 ? 0u : 256u;
++                }
++                else
++                {
++                    _955 = _931;
++                    _956 = _927;
++                    _957 = _921;
++                }
++                bool _961;
++                if (_605)
++                {
++                    _961 = _939 == 0;
++                }
++                else
++                {
++                    _961 = false;
++                }
++                int _973;
++                int _974;
++                uint _975;
++                if (_961)
++                {
++                    bool _964 = _923 >= 128u;
++                    int _970;
++                    int _971;
++                    if (_964)
++                    {
++                        _970 = _939 + 1;
++                        _971 = 0;
++                    }
++                    else
++                    {
++                        _970 = _935;
++                        _971 = _935 - 1;
++                    }
++                    _973 = _970;
++                    _974 = _971;
++                    _975 = _964 ? 0u : 256u;
++                }
++                else
++                {
++                    _973 = _939;
++                    _974 = _935;
++                    _975 = _923;
++                }
++                uint _995;
++                uint _996;
++                if (_625)
++                {
++                    float2 _986 = fast::clamp(((float2(float(_957), float(_975)) - float2(128.0)) / (fast::clamp(_260 * float(1u << (_891 & 31u)), float2(0.00390625), float2(1.0)) * 256.0)) + float2(0.5), float2(0.0), float2(1.0));
++                    _995 = uint((_986.y * 256.0) + 0.5);
++                    _996 = uint((_986.x * 256.0) + 0.5);
++                }
++                else
++                {
++                    _995 = _975;
++                    _996 = _957;
++                }
++                int _997 = int(in.in_var_TEXCOORD2.z & 65535u);
++                int _998 = _997 + _956;
++                int _999 = int(in.in_var_TEXCOORD2.z >> 16u);
++                int _1000 = _999 + _974;
++                bool _1001 = _998 >= 1024;
++                int _1006;
++                int _1007;
++                if (_1001)
++                {
++                    _1006 = _998 - 1024;
++                    _1007 = _1000 ^ 1024;
++                }
++                else
++                {
++                    _1006 = _998;
++                    _1007 = _1000;
++                }
++                uint _1012 = uint(((_1007 / 2) * 512) + (_1006 / 2));
++                uint _1013 = 0u;
++                uint _1014 = 524288u;
++                uint _1015 = _470 ? 0u : 524288u;
++                uint _1018 = _1015 + ((_1012 >> 1u) & 524287u);
++                uint _1026;
++                if ((_1012 & 1u) != 0u)
++                {
++                    _1026 = texram._m0[_1018] >> 16u;
++                }
++                else
++                {
++                    _1026 = texram._m0[_1018];
++                }
++                bool _1028 = (_974 & 1) == 0;
++                uint _1032;
++                if (_1028)
++                {
++                    _1032 = _1026 >> 8u;
++                }
++                else
++                {
++                    _1032 = _1026;
++                }
++                bool _1034 = (_956 & 1) == 0;
++                uint _1038;
++                if (_1034)
++                {
++                    _1038 = _1032 >> 4u;
++                }
++                else
++                {
++                    _1038 = _1032;
++                }
++                uint _1040 = (_1038 & 15u) << 4u;
++                int _1041 = _997 + _955;
++                bool _1042 = _1041 >= 1024;
++                int _1047;
++                int _1048;
++                if (_1042)
++                {
++                    _1047 = _1041 - 1024;
++                    _1048 = _1000 ^ 1024;
++                }
++                else
++                {
++                    _1047 = _1041;
++                    _1048 = _1000;
++                }
++                uint _1053 = uint(((_1048 / 2) * 512) + (_1047 / 2));
++                uint _1056 = _1015 + ((_1053 >> 1u) & 524287u);
++                uint _1064;
++                if ((_1053 & 1u) != 0u)
++                {
++                    _1064 = texram._m0[_1056] >> 16u;
++                }
++                else
++                {
++                    _1064 = texram._m0[_1056];
++                }
++                uint _1068;
++                if (_1028)
++                {
++                    _1068 = _1064 >> 8u;
++                }
++                else
++                {
++                    _1068 = _1064;
++                }
++                bool _1070 = (_955 & 1) == 0;
++                uint _1074;
++                if (_1070)
++                {
++                    _1074 = _1068 >> 4u;
++                }
++                else
++                {
++                    _1074 = _1068;
++                }
++                uint _1076 = (_1074 & 15u) << 4u;
++                int _1077 = _999 + _973;
++                int _1082;
++                int _1083;
++                if (_1001)
++                {
++                    _1082 = _998 - 1024;
++                    _1083 = _1077 ^ 1024;
++                }
++                else
++                {
++                    _1082 = _998;
++                    _1083 = _1077;
++                }
++                uint _1088 = uint(((_1083 / 2) * 512) + (_1082 / 2));
++                uint _1091 = _1015 + ((_1088 >> 1u) & 524287u);
++                uint _1099;
++                if ((_1088 & 1u) != 0u)
++                {
++                    _1099 = texram._m0[_1091] >> 16u;
++                }
++                else
++                {
++                    _1099 = texram._m0[_1091];
++                }
++                bool _1101 = (_973 & 1) == 0;
++                uint _1105;
++                if (_1101)
++                {
++                    _1105 = _1099 >> 8u;
++                }
++                else
++                {
++                    _1105 = _1099;
++                }
++                uint _1109;
++                if (_1034)
++                {
++                    _1109 = _1105 >> 4u;
++                }
++                else
++                {
++                    _1109 = _1105;
++                }
++                uint _1111 = (_1109 & 15u) << 4u;
++                int _1116;
++                int _1117;
++                if (_1042)
++                {
++                    _1116 = _1041 - 1024;
++                    _1117 = _1077 ^ 1024;
++                }
++                else
++                {
++                    _1116 = _1041;
++                    _1117 = _1077;
++                }
++                uint _1122 = uint(((_1117 / 2) * 512) + (_1116 / 2));
++                uint _1125 = _1015 + ((_1122 >> 1u) & 524287u);
++                uint _1133;
++                if ((_1122 & 1u) != 0u)
++                {
++                    _1133 = texram._m0[_1125] >> 16u;
++                }
++                else
++                {
++                    _1133 = texram._m0[_1125];
++                }
++                uint _1137;
++                if (_1101)
++                {
++                    _1137 = _1133 >> 8u;
++                }
++                else
++                {
++                    _1137 = _1133;
++                }
++                uint _1141;
++                if (_1070)
++                {
++                    _1141 = _1137 >> 4u;
++                }
++                else
++                {
++                    _1141 = _1137;
++                }
++                uint _1143 = (_1141 & 15u) << 4u;
++                uint _1186;
++                uint _1187;
++                uint _1188;
++                uint _1189;
++                if (_409)
++                {
++                    uint _1150;
++                    if (_1040 != 240u)
++                    {
++                        _1150 = _1040 | 8388608u;
++                    }
++                    else
++                    {
++                        _1150 = _1040;
++                    }
++                    uint _1155;
++                    if (_1076 != 240u)
++                    {
++                        _1155 = _1076 | 8388608u;
++                    }
++                    else
++                    {
++                        _1155 = _1076;
++                    }
++                    uint _1160;
++                    if (_1111 != 240u)
++                    {
++                        _1160 = _1111 | 8388608u;
++                    }
++                    else
++                    {
++                        _1160 = _1111;
++                    }
++                    uint _1165;
++                    if (_1143 != 240u)
++                    {
++                        _1165 = _1143 | 8388608u;
++                    }
++                    else
++                    {
++                        _1165 = _1143;
++                    }
++                    uint _1170;
++                    if (_1150 == 240u)
++                    {
++                        _1170 = _1155 & 255u;
++                    }
++                    else
++                    {
++                        _1170 = _1150;
++                    }
++                    uint _1175;
++                    if (_1155 == 240u)
++                    {
++                        _1175 = _1170 & 255u;
++                    }
++                    else
++                    {
++                        _1175 = _1155;
++                    }
++                    uint _1180;
++                    if (_1160 == 240u)
++                    {
++                        _1180 = _1165 & 255u;
++                    }
++                    else
++                    {
++                        _1180 = _1160;
++                    }
++                    uint _1185;
++                    if (_1165 == 240u)
++                    {
++                        _1185 = _1180 & 255u;
++                    }
++                    else
++                    {
++                        _1185 = _1165;
++                    }
++                    _1186 = _1185;
++                    _1187 = _1180;
++                    _1188 = _1175;
++                    _1189 = _1170;
++                }
++                else
++                {
++                    _1186 = _1143;
++                    _1187 = _1111;
++                    _1188 = _1076;
++                    _1189 = _1040;
++                }
++                uint _1194 = (_1189 + (((_1188 - _1189) * _996) >> 8u)) & 16711935u;
++                uint _1198 = _1187 + (((_1186 - _1187) * _996) >> 8u);
++                uint _1199 = _1198 & 16711935u;
++                uint _1212;
++                uint _1213;
++                if (_409)
++                {
++                    uint _1206;
++                    if (_1194 == 240u)
++                    {
++                        _1206 = _1198 & 255u;
++                    }
++                    else
++                    {
++                        _1206 = _1194;
++                    }
++                    uint _1211;
++                    if (_1199 == 240u)
++                    {
++                        _1211 = _1206 & 255u;
++                    }
++                    else
++                    {
++                        _1211 = _1199;
++                    }
++                    _1212 = _1211;
++                    _1213 = _1206;
++                }
++                else
++                {
++                    _1212 = _1199;
++                    _1213 = _1194;
++                }
++                _1230 = (_866 + (((((_1213 + (((_1212 - _1213) * _995) >> 8u)) & 16711935u) - _866) * uint(min(((-_433) >> (int(_890) & 31)), 127))) >> 8u)) & 16711935u;
++            }
++            else
++            {
++                _1230 = _866;
++            }
++            _1622 = _1230;
++        }
++        uint _1629;
++        if (_409)
++        {
++            if (_1622 < 4194304u)
++            {
++                discard_fragment();
++            }
++            _1629 = _1622 & 255u;
++        }
++        else
++        {
++            _1629 = _1622;
++        }
++        uint _1642 = min(((((lumaram._m0[(in.in_var_TEXCOORD2.w & 65535u) + (_1629 >> 1u)] & 255u) * (in.in_var_TEXCOORD2.w >> 16u)) / 256u) & 255u), 63u);
++        _1671 = float4(float(xlat._m0[((in.in_var_TEXCOORD3.y & 31u) << 8u) + _1642]) * 0.0039215688593685626983642578125, float(xlat._m0[(8192u + (((in.in_var_TEXCOORD3.y >> 5u) & 31u) << 8u)) + _1642]) * 0.0039215688593685626983642578125, float(xlat._m0[(16384u + (((in.in_var_TEXCOORD3.y >> 10u) & 31u) << 8u)) + _1642]) * 0.0039215688593685626983642578125, 1.0);
++        break;
++    } while(false);
++    out.out_var_SV_Target = _1671;
++    const float4 r = in.c5_receiver_q;
++    if (c5_receiver(r.w)) {
++        const float3 p = r.xyz / r.w;
++        if (c5_inside(p.x, p.y, p.z)) {
++            const float nearest = c5_map.sample(c5_nearest, p.xy, level(0.0f)).r;
++            out.out_var_SV_Target.rgb *= c5_factor(p.z, nearest);
++        }
++    }
++    return out;
++}
++
++)__MSL__";
+diff --git a/src/runtime/geo.cpp b/src/runtime/geo.cpp
+--- a/src/runtime/geo.cpp
++++ b/src/runtime/geo.cpp
+@@ -3678,8 +3678,25 @@
+     std::sort(objects.begin(), objects.end());
+     objects.erase(std::unique(objects.begin(), objects.end()), objects.end());
+     fixed_scenery_ = {};
++#if defined(M2_MAC_STATIC_SHADOW)
++    static std::atomic<uint64_t> next_catalog_generation{1};
++    fixed_scenery_.catalog_generation = next_catalog_generation.fetch_add(1, std::memory_order_relaxed);
++#endif
+     fixed_scenery_.objects = std::move(objects);
+ }
++
++#if defined(M2_MAC_STATIC_SHADOW)
++bool Geo::set_converted_fixed_scenery(std::vector<SceneryObject> objects)
++{
++    if (objects.empty() || objects.size() > 32768u) {
++        fixed_scenery_ = {};
++        return false;
++    }
++    set_fixed_scenery(std::move(objects));
++    fixed_scenery_.converted_catalog = true;
++    return true;
++}
++#endif
+ 
+ void Geo::decode_fixed_scenery(const geo_state &camera)
+ {
+@@ -3709,6 +3726,11 @@
+         case 2: geo_parse_nn_ns(scratch_geo.get(), source, max_links); break;
+         case 3: geo_parse_nn_s(scratch_geo.get(), source, max_links); break;
+         }
++#if defined(M2_MAC_STATIC_SHADOW)
++        if (fixed_scenery_.converted_catalog &&
++            rom_object_.primitives.size() > 500000u - fixed_scenery_.faces.size())
++            throw std::length_error("C5 converted catalogue face limit");
++#endif
+         std::copy_if(rom_object_.primitives.begin(), rom_object_.primitives.end(),
+                      std::back_inserter(fixed_scenery_.faces),
+                      [](const auto &face) { return ((face.attributes >> 8) & 3) != 0; });
+@@ -3736,10 +3758,40 @@
+     if (!fixed_scenery_.camera_valid &&
+         std::binary_search(fixed_scenery_.objects.begin(), fixed_scenery_.objects.end(),
+                            SceneryObject{oba, tpa, tha})) {
++#if defined(M2_MAC_STATIC_SHADOW)
++        if (fixed_scenery_.converted_catalog && fixed_scenery_.faces.empty()) {
++            // The converted catalogue is optional. Its scratch parser must
++            // not append to the actual game's trace or leave capture flags
++            // set if its independent allocations or geometry decode fail.
++            const bool was_recording=record_pushes;
++            record_pushes=false;
++            bool accepted=false;
++            try {
++                decode_fixed_scenery(*geo);
++                accepted=!fixed_scenery_.faces.empty();
++            } catch(const std::bad_alloc&) {}
++              catch(const std::length_error&) {}
++              catch(const GeoFatal&) {}
++            record_pushes=was_recording;
++            capturing_rom_object_=false;
++            decoding_fixed_scenery_=false;
++            // Do not retry every frame until a fresh session assigns a new
++            // catalogue. Clearing the generation also invalidates GPU maps.
++            if(!accepted){
++                fixed_scenery_={};
++                std::vector<RomObjectPrimitive>().swap(rom_object_.primitives);
++            }
++        } else if (fixed_scenery_.faces.empty()) decode_fixed_scenery(*geo);
++        if (!fixed_scenery_.objects.empty()) {
++#else
+         if (fixed_scenery_.faces.empty()) decode_fixed_scenery(*geo);
++#endif
+         std::copy_n(geo->matrix, 12, fixed_scenery_.world_to_view.begin());
+         fixed_scenery_.view_light = {geo->light.x, geo->light.y, geo->light.pz};
+         fixed_scenery_.camera_valid = true;
++#if defined(M2_MAC_STATIC_SHADOW)
++        }
++#endif
+     }
+ 
+ 	GeoPtr obp;                /* Object Pointer */
+diff --git a/src/runtime/geo.h b/src/runtime/geo.h
+--- a/src/runtime/geo.h
++++ b/src/runtime/geo.h
+@@ -259,8 +259,17 @@
+         std::array<float, 12> presented_view{};
+         bool presented_valid = false;
+         bool camera_valid = false;
++#if defined(M2_MAC_STATIC_SHADOW)
++        uint64_t catalog_generation = 0;
++        bool converted_catalog = false;
++#endif
+     };
+     void set_fixed_scenery(std::vector<SceneryObject> objects);
++#if defined(M2_MAC_STATIC_SHADOW)
++    // Optional Dreamcast catalogue only. Reject before allocating/decode work;
++    // the established Canyon and Windows paths remain unchanged.
++    bool set_converted_fixed_scenery(std::vector<SceneryObject> objects);
++#endif
+     const FixedScenery &fixed_scenery() const { return fixed_scenery_; }
+ 
+     void enable_pose_presentation() {
+diff --git a/src/runtime/m2_board.cpp b/src/runtime/m2_board.cpp
+--- a/src/runtime/m2_board.cpp
++++ b/src/runtime/m2_board.cpp
+@@ -11,6 +11,9 @@
+ // THIRD_PARTY.md.
+ 
+ #include "runtime/m2_board.h"
++#if defined(M2_MAC_STATIC_SHADOW)
++#include "runtime/dc_shadow_catalog.h"
++#endif
+ #include "runtime/cherry_layout.h"
+ #include "runtime/scene_cache.h"
+ #include "runtime/msc2_frame_context.h"
+@@ -248,7 +251,27 @@
+         }
+ }
+ 
++#if defined(M2_MAC_STATIC_SHADOW)
++bool M2Board::prepare_converted_shadow_catalog(unsigned course) {
++    std::vector<Geo::SceneryObject> objects;
++    bool ok=false;
++    try {
++        if(dcshadow::catalog(img_.main_data, course, objects))
++            ok=geo_->set_converted_fixed_scenery(std::move(objects));
++    } catch(const std::bad_alloc&) {}
++      catch(const std::length_error&) {}
++    if(!ok)geo_->set_converted_fixed_scenery({}); // clear stale catalogue
++    // Never let the Canyon loader replace a rejected converted catalogue
++    // while this imported session continues.
++    use_converted_shadow_catalog_ = course>=3 && course<=7;
++    return ok;
++}
++#endif
++
+ void M2Board::load_canyon_fixed_scenery() {
++#if defined(M2_MAC_STATIC_SHADOW)
++    if (use_converted_shadow_catalog_) return; // imported session, never replace its catalog with Canyon
++#endif
+     static const bool enabled = [] {
+         const char *setting = std::getenv("M2_CANYON_FIXED_DXR");
+         return std::strcmp(M2_ROMSET, "daytona") == 0 &&
+diff --git a/src/runtime/m2_board.h b/src/runtime/m2_board.h
+--- a/src/runtime/m2_board.h
++++ b/src/runtime/m2_board.h
+@@ -142,6 +142,10 @@
+     SceneryState *scenery() override { return &scenery_; }
+     void reset_mobile_geometry_slot(uint32_t address) override;
+ 
++#if defined(M2_MAC_STATIC_SHADOW)
++    // Off by default. Called once, only after app::courses::load verified all five regions.
++    bool prepare_converted_shadow_catalog(unsigned course);
++#endif
+     // Frame control, called by the runner.
+     void vblank_start();       // MAME screen_vblank: geometrizer, vblank IRQ
+     void vblank_end();         // screen_update
+@@ -223,6 +227,9 @@
+ 
+ private:
+     SceneryState scenery_;
++#if defined(M2_MAC_STATIC_SHADOW)
++    bool use_converted_shadow_catalog_ = false;
++#endif
+     uint32_t fixed_scenery_table_ = 0;
+     void load_canyon_fixed_scenery();
+     enum Kind : uint8_t { Unmapped, Rom, Ram, Tex, Dev };
+diff --git a/src/runtime/dc_shadow_catalog.h b/src/runtime/dc_shadow_catalog.h
+new file mode 100644
+--- /dev/null
++++ b/src/runtime/dc_shadow_catalog.h
+@@ -0,0 +1,46 @@
++// Fixed world scenery in the five verified Revision A slot-0 conversions.
++// Schema: pinned dtools/convert/build.py model_scenery; dtools/arcade/course.py cell_grid.
++// The visible display list is deliberately NOT an input. An invalid list produces no partial catalog.
++#pragma once
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <set>
++#include <span>
++#include <vector>
++namespace rt::dcshadow {
++using Object=std::array<uint32_t,3>;
++inline constexpr uint32_t base=0x02000000u, table_entry=0x02805298u,
++    list_lo=0x0265d120u, list_end=0x02700000u, poly_lo=0x800000u+0xe3c364u/4u,
++    poly_end=0xc00000u, tex_lo=0xb52d48u/2, tex_end=0x600000u;
++inline bool catalog(std::span<const uint8_t> region, unsigned course, std::vector<Object>& out) {
++    out.clear();
++    if(course<3 || course>7 || region.size() < table_entry-base+4) return false;
++    auto word=[&](uint32_t a) {
++        auto p=region.data()+size_t(a-base);
++        return uint32_t(p[0])|(uint32_t(p[1])<<8)|(uint32_t(p[2])<<16)|(uint32_t(p[3])<<24);
++    };
++    auto inside=[&](uint32_t a,uint32_t n) {
++        return a>=base && !(a&3) && uint64_t(a-base)+n<=region.size();
++    };
++    const auto table=word(table_entry);
++    if(!inside(table,256*4) || !inside(list_lo,list_end-list_lo))return false;
++    std::set<uint32_t> seen;
++    std::vector<Object> tmp;
++    for(unsigned cell=0;cell<256;++cell) {
++        uint32_t a=word(table+4*cell);
++        if(!seen.insert(a).second)continue;
++        for(;;a+=16) {
++            if(a<list_lo || a>list_end-4 || (a&3))return false;
++            uint32_t o=word(a); if(!o)break; // last four bytes are a valid empty-list terminator.
++            if(a>list_end-16 || o<=poly_lo || o>=poly_end || tmp.size()>=((list_end-list_lo)/16))return false;
++            uint32_t p=word(a+4), h=word(a+8), budget=word(a+12);
++            if(p<tex_lo || p>=tex_end || h<tex_lo || h>tex_end-4 || !budget || budget>30000)return false;
++            tmp.push_back({o,p,h});
++        }
++    }
++    if(tmp.empty())return false;
++    std::sort(tmp.begin(),tmp.end());tmp.erase(std::unique(tmp.begin(),tmp.end()),tmp.end());
++    out.swap(tmp);return true;
++}
++}
+diff --git a/tests/dc_shadow_witness.h b/tests/dc_shadow_witness.h
+new file mode 100644
+--- /dev/null
++++ b/tests/dc_shadow_witness.h
+@@ -0,0 +1,81 @@
++// Original synthetic Revision A-compatible linked records; no game data.
++#pragma once
++#include "runtime/dc_shadow_catalog.h"
++#include "app/gpu/dc_static_shadow.h"
++#include <bit>
++#include <cstdio>
++#include <stdexcept>
++#include <cstring>
++#include <memory>
++#include <string>
++namespace witness {
++using V=app::dcshadow::V;using Tri=app::dcshadow::Tri;using C=std::array<float,12>;
++inline void check(bool b,const char*s){if(!b)throw std::runtime_error(s);}
++constexpr unsigned hill=0xbfff00,road=0xbfff40,tpa=0x5fffa0,tha=0x5fff90;
++constexpr uint32_t celltable=0x02806000;
++inline auto region() {
++    std::vector<uint8_t> region(celltable-rt::dcshadow::base+1024);
++    auto put=[&](unsigned addr,unsigned v){for(int i=0;i<4;i++) region.at(addr-rt::dcshadow::base+i)=uint8_t(v>>(8*i));};
++    put(rt::dcshadow::table_entry,celltable);
++    for(unsigned i=0;i<256;++i)put(celltable+i*4,rt::dcshadow::list_end-4);
++    constexpr auto addr=rt::dcshadow::list_end-64;
++    put(celltable,addr);put(celltable+4,addr);put(celltable+1020,addr+20);
++    put(addr,hill);put(addr+4,tpa);put(addr+8,tha);put(addr+12,1);
++    put(addr+20,road);put(addr+24,tpa);put(addr+28,tha);put(addr+32,1);
++    return region;
++}
++inline V view(V world,const C&m){
++    V q{};
++    for(int k=0;k<3;++k)q[k]=world[0]*m[k]+world[1]*m[3+k]+world[2]*m[6+k]+m[9+k];
++    q[3]=world[3];return q;
++}
++struct Stage {
++    std::vector<uint8_t> poly=std::vector<uint8_t>(4096),tex=std::vector<uint8_t>(4096);
++    std::array<uint32_t,0x8000> dl{};
++    std::unique_ptr<rt::Geo> geo;
++    explicit Stage(float shift=0){
++    auto quad=[&](uint32_t oba,V a,V b,V c,V d) {
++        size_t at=4*(oba&1023);
++        auto u=[&](uint32_t x){std::memcpy(&poly.at(at),&x,4);at+=4;};
++        auto p=[&](V v){for(int k=0;k<3;++k)u(std::bit_cast<uint32_t>(v[k]));};
++        p(b);p(a);u(0x00000301);p({0,1,0,0});p(c);p(d);u(0);
++    };
++    quad(hill,{-6+shift,2,-4,0},{-6+shift,2,4,0},{-2+shift,4,4,0},{-2+shift,4,-4,0});
++    quad(road,{-16,0,-12,0},{16,0,-12,0},{16,0,12,0},{-16,0,12,0});
++
++        geo=std::make_unique<rt::Geo>(poly,tex,dl.data());
++    }
++    void frame(C cam,bool submit_hill,bool submit_road=true){
++    size_t k=0;dl[k++]=7u<<23;dl[k++]=1;dl[k++]=11u<<23;
++    for(float a:cam)dl[k++]=std::bit_cast<uint32_t>(a);
++    auto cmd=[&](uint32_t oba){dl[k++]=1u<<23;dl[k++]=tpa;dl[k++]=tha;dl[k++]=oba;dl[k++]=1;};
++    if(submit_road)cmd(road);if(submit_hill)cmd(hill);dl[k++]=15u<<23;
++    geo->parse(0);
++    }
++};
++inline std::vector<Tri> scene(const std::vector<rt::dcshadow::Object>& catalog,C cam,bool submit_hill,float shift=0){
++    Stage s(shift);s.geo->set_fixed_scenery(catalog);s.frame(cam,submit_hill);
++    auto&fixed=s.geo->fixed_scenery();check(fixed.camera_valid && fixed.world_to_view==cam,"native selected camera");
++    check(fixed.faces.size()==catalog.size(),"one decoded quad per complete object");
++    return app::dcshadow::extract(fixed);
++}
++struct Batch {std::vector<V> points;std::vector<uint32_t> wanted;};
++inline Batch points(const C& cam,float shift,bool have_hill){
++    Batch b;
++    for(int plane=0;plane<4;++plane)for(int z=0;z<33;z++)for(int x=0;x<65;x++){
++        float X=(x-32)*.25f+.037f,Z=(z-16)*.35f+.071f,Y=plane==1?5.f:plane==2?.12f*X+1.25f:0.f;
++        b.points.push_back(view({X,Y,Z,plane==3?0.f:1.f},cam));
++        // Independent analytic plane of hill: y=5+0.5*(x-shift), x in [-6+shift,-2+shift]; sun points (-1,+1,0).
++        float xc=(X+Y-5.f+.5f*shift)/1.5f,yc=5.f+.5f*(xc-shift);
++        bool hill_hit=have_hill && xc>=-6+shift && xc<=-2+shift && yc>Y+.01f && std::abs(Z)<4.f;
++        // Ground plane is a real caster; this fixture keeps tested ramp receivers above it.
++        bool road_hit=Y<-.01f && std::abs(X+Y)<16.f && std::abs(Z)<12.f;
++        b.wanted.push_back(plane!=3 && (hill_hit || road_hit));
++    }
++    return b;
++}
++inline std::array<C,4> cameras(){
++    return {{{1,0,0,0,1,0,0,0,1,0,0,10},{1,0,0,0,1,0,0,0,1,17,2,7},
++             {0,0,1,0,1,0,-1,0,0,-12,4,9},{.6f,0,.8f,0,1,0,-.8f,0,.6f,4,-3,31}}};
++}
++}
+diff --git a/tests/test_c5_sun_map.cpp b/tests/test_c5_sun_map.cpp
+new file mode 100644
+--- /dev/null
++++ b/tests/test_c5_sun_map.cpp
+@@ -0,0 +1,98 @@
++#include "dc_shadow_witness.h"
++#include "app/gpu/dc_sun_map.h"
++#include <iostream>
++using namespace witness;
++using app::dcshadow::SunMap;
++using app::dcshadow::D;
++int main(){try{
++    using app::dcshadow::usable_catalog;
++    rt::Geo::FixedScenery gate;
++    check(!usable_catalog(nullptr,1,true)&&!usable_catalog(&gate,1,true),"no/stale generation rejected");
++    gate.catalog_generation=1;
++    for(int course=-1;course<=9;++course)for(bool converted:{false,true})for(bool depth32:{false,true}) {
++        gate.converted_catalog=converted;
++        bool expected=(!converted&&course==1)||(converted&&depth32&&course>=3&&course<=7);
++        check(usable_catalog(&gate,course,depth32)==expected,"Mac catalogue gate: stock Canyon only; converted requires D32");
++    }
++    std::cout<<"PASS Mac catalogue selection (44 combinations + two empty cases)\n";
++    auto r=region();std::vector<rt::dcshadow::Object> o;check(rt::dcshadow::catalog(r,7,o),"catalog");
++    Stage s;s.geo->set_fixed_scenery(o);auto cams=cameras();
++    s.frame(cams[0],false);const auto generation=s.geo->fixed_scenery().catalog_generation;
++    check(generation!=0,"generation issued");
++    auto fixed=s.geo->fixed_scenery();
++    // Native camera-space light for known world sun (-1,+1,0) toward light.
++    auto set_light=[](auto& scene){const auto& m=scene.world_to_view;scene.view_light={m[0]-m[3],m[1]-m[4],m[2]-m[5]};};
++    set_light(fixed);SunMap m;check(m.build_scene(fixed),"real decoded scene to sun map");
++    check(m.depth.size()==size_t(SunMap::side)*SunMap::side,"bounded map size");
++    const auto sample=[&](D world){auto q=m.project(world);check(q[0]>=0&&q[0]<1&&q[1]>=0&&q[1]<1,"sample inside");
++        return q[2]>m.depth[size_t(q[1]*SunMap::side)*SunMap::side+size_t(q[0]*SunMap::side)]+.0001;};
++    check(sample({0,0,0}),"hill outside draw still shadows ground");check(!sample({0,5,0}),"deck above hill unshadowed");
++    s.frame(cams[1],true);check(s.geo->fixed_scenery().catalog_generation==generation,"camera change does not invalidate map");
++    auto fixed2=s.geo->fixed_scenery();set_light(fixed2);SunMap same;check(same.build_scene(fixed2),"same world sun from new camera");
++    check(same.depth==m.depth && same.axes==m.axes && same.lo==m.lo && same.extent==m.extent,"fixed map bit-identical when camera translated and caster submitted");
++    s.geo->set_fixed_scenery(o);check(s.geo->fixed_scenery().catalog_generation!=generation,"same IDs new catalog invalidates map");
++    Stage fresh;fresh.geo->set_fixed_scenery(o);check(fresh.geo->fixed_scenery().catalog_generation!=generation,"other Geo identity distinct");
++    fixed2.world_to_view[0]=1.01f;check(!same.build_scene(fixed2) && !same.valid && same.depth.empty(),"bad camera cannot retain stale map");
++    SunMap failed;auto huge=scene(o,cams[0],false);
++    auto road=huge.back();for(int i=0;i<50;i++)huge.push_back(road);
++    check(!failed.build(huge,{-1,1,0}) && failed.depth.empty() && !failed.valid,"CPU bounding budget fail closed");
++    check(!failed.build(scene(o,cams[0],false),{1,-1,0}),"downward direction fail closed");
++    // Exercise actual native clipping/receiver coordinates, not only manually
++    // generated projected vertices in the Vulkan test.
++    Stage native;
++    const uint32_t two_sided=0x20301u;std::memcpy(&native.poly[4*(witness::road&1023)+24],&two_sided,4);
++    native.geo=std::make_unique<rt::Geo>(native.poly,native.tex,native.dl.data());
++    check(native.geo->set_converted_fixed_scenery(o),"real converted catalogue accepted");
++    native.geo->record_pushes=true;
++    C top{1,0,0,0,0,-1,0,1,0,0,0,20};
++    size_t i=0;
++    auto u=[&](uint32_t x){native.dl[i++]=x;};
++    auto f=[&](float x){u(std::bit_cast<uint32_t>(x));};
++    u(7u<<23);u(1);
++    u(3u<<23);u(0);u((128u<<16)|128u);
++    for(int k=0;k<4;k++)u((64u<<16)|64u);
++    u(9u<<23);f(110);f(110);
++    u(10u<<23);f(1);f(0);f(1);
++    u(11u<<23);for(float x:top)f(x);
++    u(1u<<23);u(tpa);u(tha);u(witness::road);u(1);u(15u<<23);
++    native.geo->parse(0);
++    const auto& ground=native.geo->fixed_scenery();
++    SunMap actual;check(actual.build_scene(ground),"native clipped scene sun map");
++    unsigned clipped_faces=0;
++    for(const auto& p:native.geo->polys)if(actual.eligible(ground,top,p)){
++        for(int j=0;j<p.num_vertices;j++)check(std::abs(p.v[j].ox)<12 && std::abs(p.v[j].oz)<12,"native polygon was clipped inside viewport, not raw source quad");
++        auto damaged=p;damaged.v[0].ox+=1.f;std::array<V,3> bad_coords{};
++        check(!actual.triangle(top,damaged,1,bad_coords),"world/view mismatch excluded");
++        auto actor=p;actor.mobile_key.part=1;check(!actual.eligible(ground,top,actor),"actor excluded");
++        auto cutout=p;cutout.texheader[0]=0x6000;check(!actual.eligible(ground,top,cutout),"cutout excluded");
++        for(int k=1;k+1<p.num_vertices;k++){
++            std::array<V,3> coords{};
++            check(actual.triangle(top,p,k,coords),"native clipped receiver projection");
++            for(auto& coord:coords)check(coord[3]>0,"valid clipped vertex");
++            ++clipped_faces;
++        }
++    }
++    if(!clipped_faces){
++        std::cerr<<"native polys="<<native.geo->polys.size()<<"\n";
++        for(const auto& p:native.geo->polys)
++            std::cerr<<std::hex<<p.object_oba<<" h0="<<p.texheader[0]<<std::dec<<" n="<<unsigned(p.num_vertices)<<" source="<<unsigned(p.source_num_vertices)<<" focus="<<p.object_focus_x<<" matrix="<<std::equal(top.begin(),top.end(),p.object_matrix)<<" direct="<<unsigned(p.object_direct)<<" part="<<p.mobile_key.part<<"\n";
++    }
++    check(clipped_faces>0,"native road really submitted, clipped and accepted");
++    std::cout<<"Native Geo display/clip receiver triangles "<<clipped_faces<<"\n";
++    auto stock=std::make_unique<rt::Geo>(native.poly,native.tex,native.dl.data());
++    stock->record_pushes=true;stock->parse(0);
++    check(stock->pushed==native.geo->pushed,"optional scratch decode adds no writes to real raster trace");
++    check(stock->polys.size()==native.geo->polys.size(),"normal polygon emissions unchanged");
++    auto oversized=std::vector<rt::Geo::SceneryObject>(32769,{witness::road,tpa,tha});
++    check(!native.geo->set_converted_fixed_scenery(std::move(oversized))&&
++          native.geo->fixed_scenery().catalog_generation==0,"oversized converted catalogue rejected before decode");
++    // Known valid object address but no linked faces in a fresh image: the
++    // extra catalogue is retired, not rebuilt on every subsequent frame.
++    std::fill(native.poly.begin(),native.poly.end(),0);
++    auto empty=std::make_unique<rt::Geo>(native.poly,native.tex,native.dl.data());
++    check(empty->set_converted_fixed_scenery(o),"empty converter fixture accepted for decode");
++    empty->parse(0);check(empty->fixed_scenery().catalog_generation==0&&empty->fixed_scenery().objects.empty(),"empty optional decode retired");
++    empty->parse(0);check(empty->fixed_scenery().objects.empty(),"no retry of empty extra catalogue");
++    std::cout<<"PASS C5 map: identity/cache epochs, stable light under translation, native fixed catalog even when caster absent, bridge/ground separation, invalid matrix/sun and work-cap negative controls.\n";
++    return 0;
++}catch(std::exception&e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}}
+diff --git a/tests/test_dc_shadow_catalog.cpp b/tests/test_dc_shadow_catalog.cpp
+new file mode 100644
+--- /dev/null
++++ b/tests/test_dc_shadow_catalog.cpp
+@@ -0,0 +1,52 @@
++#include "dc_shadow_witness.h"
++#include <iostream>
++using namespace witness;
++int main(){try{
++    auto r=region();std::vector<rt::dcshadow::Object> o;
++    for(unsigned id=0;id<9;++id){
++        bool expected=id>=3&&id<=7;
++        check(rt::dcshadow::catalog(r,id,o)==expected,"course gate");
++        check(o.size()==(expected?2:0),"256 cells, repeated and final empty list");
++    }
++    auto put=[&](unsigned addr,unsigned val){for(int i=0;i<4;i++)r.at(addr-rt::dcshadow::base+i)=uint8_t(val>>(8*i));};
++    const auto addr=rt::dcshadow::list_end-64;
++    for(auto [at,v]:std::vector<std::pair<unsigned,unsigned>>{{rt::dcshadow::table_entry,3},{celltable+4,3},{celltable,rt::dcshadow::list_end-8},
++        {addr,rt::dcshadow::poly_lo},{addr+4,0},{addr+8,0},{addr+12,0},{addr,0x1ffffff},{addr+12,30001}}){
++        r=region();put(at,v);
++        if(at==celltable && v==rt::dcshadow::list_end-8)put(v,hill);
++        check(!rt::dcshadow::catalog(r,3,o)&&o.empty(),"reject malformed input atomically");
++    }
++    r=region();check(!rt::dcshadow::catalog(std::span(r).first(32),3,o),"truncated region");
++    check(rt::dcshadow::catalog(r,3,o),"restore good data");
++    auto initial=scene(o,cameras()[0],true);
++    check(initial.size()==4,"two native quads");
++    for(auto&cam:cameras())for(bool in:{false,true}){
++        auto t=scene(o,cam,in);
++        check(t.size()==initial.size()&&!std::memcmp(t.data(),initial.data(),t.size()*sizeof(Tri)),"catalog geometry independent of camera or visible list");
++    }
++    Stage live,off;live.geo->set_fixed_scenery(o);
++    for(auto&cam:cameras())for(bool in:{true,false}){
++        live.frame(cam,in);off.frame(cam,in);
++        auto &f=live.geo->fixed_scenery();check(f.camera_valid && f.world_to_view==cam,"true per-frame camera");
++        auto fresh=app::dcshadow::extract(f);check(fresh.size()==4&&!std::memcmp(fresh.data(),initial.data(),4*sizeof(Tri)),"no drift over successive frames");
++        const auto&a=live.geo->polys;const auto&b=off.geo->polys;check(a.size()==b.size(),"reference visible count");
++        for(size_t j=0;j<a.size();j++){
++            check(a[j].num_vertices==b[j].num_vertices && a[j].object_oba==b[j].object_oba && a[j].luma==b[j].luma,"ordinary draw unchanged");
++            for(unsigned k=0;k<a[j].num_vertices;k++)check(a[j].v[k].x==b[j].v[k].x && a[j].v[k].y==b[j].v[k].y && a[j].v[k].p[0]==b[j].v[k].p[0],"ordinary visible position unchanged");
++        }
++    }
++    live.frame(cameras()[1],false,false);check(!live.geo->fixed_scenery().camera_valid,"no stale camera on empty display list");
++    live.geo->set_fixed_scenery({});live.frame(cameras()[0],true);check(!live.geo->fixed_scenery().camera_valid && live.geo->fixed_scenery().faces.empty(),"explicit reset discards faces and transforms");
++    auto moved=scene(o,cameras()[2],false,4.f);
++    check(std::memcmp(moved.data(),initial.data(),sizeof(Tri))!=0,"same IDs, changed course geometry not stale");
++    auto onlyroad=o;onlyroad.erase(onlyroad.begin());
++    check(scene(onlyroad,cameras()[1],false).size()==2,"cleared removed caster");
++    rt::Geo::FixedScenery filter;filter.faces.resize(1);auto&f=filter.faces[0];f.vertex_count=3;
++    for(auto mode:{0u,2u,1u,3u}){f.texture_header={uint16_t(mode<<13),0,0,0};
++        check(app::dcshadow::extract(filter).size()==(mode%2?0:1),"material selection");}
++    f.texture_header={0x8000u,0,0,0};check(app::dcshadow::extract(filter).empty(),"checker");
++    f.texture_header={0x1000u,0,0,0};check(app::dcshadow::extract(filter).size()==1,"opaque microtexture");
++    f.texture_header={0,0,0x1a18,0x8f00};check(app::dcshadow::extract(filter).empty(),"tyre marks");
++    std::cout<<"PASS: course gates, 256-cell grid, duplicate lists, fail-closed malformed data, real Geo::parse, submitted/omitted caster x four cameras, course replacement, material gates.\n";
++    return 0;
++}catch(std::exception&e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}}
+diff --git a/tests/test_c5_sdl_full.cpp b/tests/test_c5_sdl_full.cpp
+new file mode 100644
+--- /dev/null
++++ b/tests/test_c5_sdl_full.cpp
+@@ -0,0 +1,280 @@
++// Real SDL_GPU GpuRenderer/Video path, synthetic polygon and tile memory only.
++// Never starts GameLoop, looks for a ROM, or opens a user profile.
++// Compile with C5_REFERENCE_ONLY against C4 for independent byte parity.
++#include "app/gpu/gpu_renderer.h"
++#include <SDL3/SDL.h>
++#include <array>
++#include <chrono>
++#include <cmath>
++#include <cstdlib>
++#include <cstring>
++#include <fstream>
++#include <iostream>
++#include <stdexcept>
++#include <vector>
++namespace {
++void require(bool ok,const char* why){if(!ok)throw std::runtime_error(std::string(why)+": "+SDL_GetError());}
++using C=std::array<float,12>;using P=std::array<float,3>;using Bytes=std::vector<uint8_t>;
++using Clock=std::chrono::steady_clock;
++double ms(Clock::duration d){return std::chrono::duration<double,std::milli>(d).count();}
++constexpr uint32_t hill=0xbfff00,road=0xbfff40,tpa=0x5fffa0,tha=0x5fff90;
++constexpr float focal=420;
++C camera(float x=0,float z=0,float angle=0,float d=24){
++    const float c=std::cos(angle),s=std::sin(angle);
++    return {c,-s,0,0,0,-1,s,c,0,x,z,d};
++}
++P view(P p,const C& m,bool point=true){P v{};for(int i=0;i<3;i++)v[i]=p[0]*m[i]+p[1]*m[i+3]+p[2]*m[i+6]+(point?m[i+9]:0);return v;}
++std::array<double,3> inv(std::array<double,3> p,const C& m,bool point){
++    if(point)for(int i=0;i<3;i++)p[i]-=m[9+i];
++    std::array<double,3> out{};for(int i=0;i<3;i++)for(int j=0;j<3;j++)out[i]+=p[j]*m[3*i+j];return out;
++}
++struct Memory {
++    std::vector<uint8_t> tile=std::vector<uint8_t>(0x10000),chr=std::vector<uint8_t>(0x80000),
++        pal=std::vector<uint8_t>(0x4000),xlat=std::vector<uint8_t>(0xc000),luma=std::vector<uint8_t>(0x20000);
++    std::vector<uint32_t> tex0=std::vector<uint32_t>(0x80000),tex1=std::vector<uint32_t>(0x80000);
++    rt::Video video{tile.data(),chr.data()};
++    uint64_t generation=1;
++    rt::VideoMem mem(){return {pal.data(),xlat.data(),luma.data(),tex0.data(),tex1.data(),generation};}
++    static void put(std::vector<uint8_t>& v,size_t w,uint16_t n){v.at(2*w)=uint8_t(n);v.at(2*w+1)=uint8_t(n>>8);}
++    Memory(){
++        video.xhout_w(uint16_t(-84));video.xvout_w(uint16_t(-130));video.set_external_3d(true,true);
++        // Only synthetic palettes; keep backdrop black, make road RGB distinct.
++        for(unsigned j=0;j<3;j++)for(unsigned c=0;c<32;c++)for(unsigned l=0;l<256;l++)
++            put(xlat,j*0x2000+c*256+l,c==0?64:std::min(255u,64+c*6));
++        put(pal,0x1000,uint16_t(31u|(20u<<5)|(12u<<10)));
++        put(pal,0x1001,uint16_t(4u|(25u<<5)|(31u<<10)));
++        video.palette_w(0,pal.data(),xlat.data());
++    }
++    void texture(bool holes){
++        ++generation;std::fill(tex0.begin(),tex0.end(),holes?UINT32_MAX:0);std::fill(tex1.begin(),tex1.end(),holes?UINT32_MAX:0);
++    }
++    void frame(const std::vector<rt::GeoPoly>& polys,int margin){
++        video.set_wide_margin(margin);video.frame_start();video.screen_update(polys,1,mem());
++    }
++};
++rt::RomObjectPrimitive face(std::array<P,4> p){
++    rt::RomObjectPrimitive f;f.vertex_count=4;f.attributes=0x20301;
++    for(int k=0;k<4;k++)f.vertices[k].position=p[k];
++    return f;
++}
++rt::Geo::FixedScenery scene(C c,bool caster=true,float shift=0,uint64_t serial=1){
++    rt::Geo::FixedScenery s;s.camera_valid=true;s.presented_valid=true;
++    s.world_to_view=s.presented_view=c;s.view_light=view({1,-1,0},c,false);
++    s.objects={{hill,tpa,tha},{road,tpa,tha}};
++    if(caster)s.faces.push_back(face({{{-6+shift,2,-4},{-6+shift,2,4},{-2+shift,4,4},{-2+shift,4,-4}}}));
++    s.faces.push_back(face({{{-16,0,-12},{16,0,-12},{16,0,12},{-16,0,12}}}));
++#ifndef C5_REFERENCE_ONLY
++    s.catalog_generation=serial;s.converted_catalog=false;
++#else
++    (void)serial;
++#endif
++    return s;
++}
++rt::GeoPoly piece(C c,int plane,int special=0){
++    // plane 0 road, 1 elevated deck, 2 ramp; special 1 front HUD, 2 texture,
++    // 3 fully transparent cutout, 4 checker, 5 same-depth unshadowed overlay
++    rt::GeoPoly p{};p.object_oba=special==1?0x8d6a0f:special==3||special==4||special==5?0x1234:road;
++    p.texheader[0]=special==2?0x4000:special==3?0x6000:special==4?0x8000:0;
++    p.texheader[3]=special==1||special==5?0x0040:0;
++    p.luma=127;p.num_vertices=p.source_num_vertices=4;p.window=0;
++    p.viewport[0]=0;p.viewport[1]=0;p.viewport[2]=495;p.viewport[3]=383;
++    p.center[0]=248;p.center[1]=192;p.object_focus_x=p.object_focus_y=focal;
++    std::copy(c.begin(),c.end(),p.object_matrix);
++    float sx=special==1?1.5f:9.f,sz=special==1?3.f:9.f;
++    const P corners[4]={{-sx,0,-sz},{sx,0,-sz},{sx,0,sz},{-sx,0,sz}};
++    for(int k=0;k<4;k++){
++        auto w=corners[k];w[1]=plane==1?5.f:plane==2?.12f*w[0]+1.25f:0.f;
++        if(special==1)w[1]=2.f;
++        auto v=view(w,c);
++        p.v[k].x=v[0]*focal;p.v[k].y=v[1]*focal;p.v[k].p[0]=v[2];
++        p.v[k].ox=w[0];p.v[k].oy=w[1];p.v[k].oz=w[2];
++        for(int j=0;j<3;j++)p.source_v[k][j]=w[j];
++    }return p;
++}
++bool analytic(std::array<double,3> p,float shift,bool have_hill){
++    const double x=(p[0]+p[1]-5+.5*shift)/1.5,y=5+.5*(x-shift);
++    return have_hill&&x>=-6+shift&&x<=-2+shift&&y>p[1]+.01&&std::abs(p[2])<4;
++}
++struct Size{int margin,pw,ph;};
++struct Device {
++    SDL_GPUDevice* dev=nullptr;
++    SDL_GPUTexture* dst=nullptr;SDL_GPUTransferBuffer* down=nullptr;
++    int w=0,h=0;
++    void size(int pw,int ph){
++        if(pw==w&&ph==h)return;
++        if(dst)SDL_ReleaseGPUTexture(dev,dst);
++        if(down)SDL_ReleaseGPUTransferBuffer(dev,down);
++        w=pw;h=ph;SDL_GPUTextureCreateInfo ti{};
++        ti.type=SDL_GPU_TEXTURETYPE_2D;ti.format=SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM;
++        ti.usage=SDL_GPU_TEXTUREUSAGE_COLOR_TARGET|SDL_GPU_TEXTUREUSAGE_SAMPLER;ti.width=w;ti.height=h;ti.layer_count_or_depth=1;ti.num_levels=1;
++        dst=SDL_CreateGPUTexture(dev,&ti);SDL_GPUTransferBufferCreateInfo bi{};bi.usage=SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;bi.size=uint32_t(w*h*4);
++        down=SDL_CreateGPUTransferBuffer(dev,&bi);require(dst&&down,"render target");
++    }
++    std::pair<double,double> record(app::GpuRenderer& renderer,Memory& m,Size s,bool readback=true){
++        size(s.pw,s.ph);const auto a=Clock::now();
++        auto* cmd=SDL_AcquireGPUCommandBuffer(dev);require(cmd,"cmd");
++        require(renderer.render(cmd,dst,rt::Video::W+2*s.margin,rt::Video::H,m.video,1,s.pw,s.ph),"real GpuRenderer render");
++        if(readback){
++            auto* copy=SDL_BeginGPUCopyPass(cmd);require(copy,"copy pass");
++            SDL_GPUTextureRegion from{dst,0,0,0,0,0,uint32_t(w),uint32_t(h),1};
++            SDL_GPUTextureTransferInfo to{down,0,uint32_t(w),uint32_t(h)};
++            SDL_DownloadFromGPUTexture(copy,&from,&to);SDL_EndGPUCopyPass(copy);
++        }
++        const auto b=Clock::now();auto* f=SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);require(f,"fence");
++        require(SDL_WaitForGPUFences(dev,true,&f,1),"wait");SDL_ReleaseGPUFence(dev,f);
++        return {ms(b-a),ms(Clock::now()-b)};
++    }
++    Bytes draw(app::GpuRenderer& renderer,Memory& m,Size s){
++        record(renderer,m,s);auto* p=static_cast<uint8_t*>(SDL_MapGPUTransferBuffer(dev,down,false));require(p,"readback map");
++        Bytes out(p,p+size_t(w)*h*4);SDL_UnmapGPUTransferBuffer(dev,down);return out;
++    }
++    ~Device(){if(dev){SDL_WaitForGPUIdle(dev);if(dst)SDL_ReleaseGPUTexture(dev,dst);if(down)SDL_ReleaseGPUTransferBuffer(dev,down);SDL_DestroyGPUDevice(dev);}SDL_Quit();}
++};
++struct Renderer {
++    app::GpuRenderer gpu;
++    explicit Renderer(SDL_GPUDevice*d,bool on){SDL_SetHint("M2_MAC_STATIC_SUN",on?"1":"0");require(gpu.init(d,SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM),"renderer init");}
++    ~Renderer(){gpu.shutdown();}
++};
++}
++#ifndef C5_REFERENCE_ONLY
++namespace app {
++struct C5RenderProbe {
++    using Failure=GpuRenderer::C5Failure;
++    static inline int wanted=-1,hits=0;
++    static bool fault(Failure f){if(int(f)==wanted){++hits;return true;}return false;}
++    static void inject(GpuRenderer& r,int n){wanted=n;hits=0;r.c5_fault_=fault;}
++    static void clear(GpuRenderer&r){r.c5_fault_=nullptr;wanted=-1;}
++    static bool clean(const GpuRenderer& r){
++        return !r.c5_current_ && !r.c5_depth_map_&&!r.c5_vertex_buffer_&&!r.c5_vertex_upload_&&
++            !r.c5_vertex_capacity_&&r.c5_coords_.capacity()==0&&!r.c5_map_.valid&&r.c5_map_.depth.capacity()==0;
++    }
++    static bool active(const GpuRenderer&r){return r.c5_current_&&r.c5_depth_map_&&r.c5_vertex_buffer_&&r.c5_vertex_upload_;}
++    static bool pipeline(const GpuRenderer&r){return r.c5_surface_pipe_!=nullptr;}
++    static size_t normal_stride(){return sizeof(GpuRenderer::PolyVertex);}
++    static uint64_t generation(const GpuRenderer&r){return r.c5_generation_;}
++    static auto cached_map(GpuRenderer&r){return r.c5_depth_map_;}
++};
++}
++#endif
++int main(int argc,char**argv){try{
++    SDL_SetHint(SDL_HINT_AUDIO_DRIVER,"dummy");
++    if(!SDL_Init(SDL_INIT_VIDEO)){std::cerr<<"SDL unavailable: "<<SDL_GetError()<<"\n";return std::getenv("DAYTONA_REQUIRE_MAC_GPU")?1:77;}
++    Device d;d.dev=SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_MSL,false,"metal");
++    if(!d.dev){std::cerr<<"SDL Metal unavailable: "<<SDL_GetError()<<"\n";return std::getenv("DAYTONA_REQUIRE_MAC_GPU")?1:77;}
++    std::cout<<"SDL Metal "<<SDL_GetStringProperty(SDL_GetGPUDeviceProperties(d.dev),SDL_PROP_GPU_DEVICE_NAME_STRING,"unknown")<<"\n";
++    rt::Geo::set_scenery_course(1);Memory m;Renderer off(d.dev,false);
++    Bytes baseline;
++    // 256-byte Metal transfer row alignment; logical source dimensions remain original.
++    const Size cases[4]={{0,512,384},{94,1344,768},{200,896,384},{59,1280,800}};
++    auto draw_off=[&](C c,int plane,int special,Size size,bool overlap){
++        auto s=scene(c);std::vector<rt::GeoPoly> p{piece(c,plane,special)};
++        if(overlap)p.push_back(piece(c,plane,1));
++        m.frame(p,size.margin);off.gpu.set_fixed_scenery(&s,false);auto pixels=d.draw(off.gpu,m,size);
++        off.gpu.set_fixed_scenery(nullptr,false);return pixels;
++    };
++    for(auto si:cases)for(int p=0;p<3;p++)for(int kind:{0,2,4}){
++        auto pix=draw_off(camera(2,-1,.17f),p,kind,si,p==0);baseline.insert(baseline.end(),pix.begin(),pix.end());
++    }
++    std::cout<<"Reference images: "<<baseline.size()<<" bytes\n";
++    if(argc==3&&std::string(argv[1])=="--write-reference"){
++        std::ofstream out(argv[2],std::ios::binary);out.write(reinterpret_cast<const char*>(baseline.data()),baseline.size());require(bool(out),"write reference");
++    }
++#ifdef C5_REFERENCE_ONLY
++    return 0;
++#else
++    if(argc==3&&std::string(argv[1])=="--compare-reference"){
++        std::ifstream in(argv[2],std::ios::binary);Bytes c4((std::istreambuf_iterator<char>(in)),{});
++        require(c4==baseline,"stable 0.18 and disabled experimental 0.18 pixels differ");
++        std::cout<<"PASS 0.18 stable vs experimental shadows OFF: "<<baseline.size()<<" bytes identical\n";
++    }
++    using Probe=app::C5RenderProbe;require(Probe::normal_stride()==64,"base vertex stride unchanged");
++    require(!Probe::pipeline(off.gpu)&&Probe::clean(off.gpu),"disabled C5 has no optional allocation");
++    Renderer on(d.dev,true);require(Probe::pipeline(on.gpu),"opt-in real SDL pipeline");
++    uint64_t serial=10;
++    auto c=camera();auto s=scene(c,true,0,serial);
++    auto render=[&](Renderer&r,const rt::Geo::FixedScenery* scene,const std::vector<rt::GeoPoly>& p,Size si,bool pose=false){
++        m.frame(p,si.margin);r.gpu.set_fixed_scenery(scene,pose);return d.draw(r.gpu,m,si);
++    };
++    int compared=0,shadowed=0,lit=0;std::array<int,3> dark_by_plane{};
++    auto verify=[&](const Bytes& base,const Bytes& out,C cc,int plane,Size si,float shift=0,bool caster=true){
++        auto origin=inv({0,0,0},cc,true);
++        int logical=rt::Video::W+2*si.margin;
++        for(int y=0;y<si.ph;y++)for(int x=0;x<si.pw;x++){
++            size_t k=(size_t(y)*si.pw+x)*4;
++            if(base[k]==0&&base[k+1]==0&&base[k+2]==0)continue;
++            double px=(x+.5)*logical/si.pw-logical*.5,py=192-(y+.5)*384/si.ph;
++            auto ray=inv({px/focal,py/focal,1},cc,false);
++            double a=plane==2?.12:0,b=plane==1?5:plane==2?1.25:0;
++            auto t=(a*origin[0]+b-origin[1])/(ray[1]-a*ray[0]);
++            std::array<double,3> w={origin[0]+t*ray[0],origin[1]+t*ray[1],origin[2]+t*ray[2]};
++            if(std::max(std::abs(w[0]),std::abs(w[2]))>8.85)continue;
++            bool expected=analytic(w,shift,caster),edge=false;
++            for(double dx:{-.10,.10})for(double dz:{-.10,.10})edge|=analytic({w[0]+dx,w[1]+a*dx,w[2]+dz},shift,caster)!=expected;
++            if(edge)continue;
++            for(int j=0;j<3;j++)require(std::abs(int(out[k+j])-int(std::lround(base[k+j]*(expected?.65:1.))))<=1,"SDL winning pixel matches analytic shadow");
++            require(base[k+3]==out[k+3],"alpha unchanged");
++            ++compared;shadowed+=expected;lit+=!expected;dark_by_plane[plane]+=expected;
++        }
++    };
++    Size deck=cases[3];auto initial=render(off,&s,{piece(c,0)},deck),fixed=render(on,&s,{piece(c,0)},deck);
++    require(initial!=fixed&&Probe::active(on.gpu),"light actually changes original scene");
++    auto map=Probe::cached_map(on.gpu);
++    for(C cc:{camera(),camera(3,-2,.23f),camera(-4,1,-.4f,30)})for(int kind=0;kind<3;kind++){
++        s.world_to_view=s.presented_view=cc;s.view_light=view({1,-1,0},cc,false);
++        for(Size si:{cases[0],cases[1],cases[2],cases[3]}){
++            auto p=piece(cc,kind);auto base=render(off,&s,{p},si),out=render(on,&s,{p},si);
++            verify(base,out,cc,kind,si);
++            require(Probe::active(on.gpu)&&Probe::cached_map(on.gpu)==map,"same catalogue fixed map reused");
++        }
++    }
++    require(compared>100'000&&shadowed>1000&&lit>1000&&dark_by_plane[1]==0&&dark_by_plane[2]>100,"three support witnesses");
++    s=scene(c,true,0,serial);
++    auto restored=render(on,&s,{piece(c,0)},deck);require(restored==fixed,"move cameras A-B-A whole image exact");
++    // Interpolated camera missing on one frame: render reference without
++    // discarding a still valid catalogue. Return exact when pose is valid.
++    s.presented_valid=false;
++    require(render(on,&s,{piece(c,0)},deck,true)==initial,"invalid pose fallback");
++    require(!Probe::active(on.gpu)&&Probe::cached_map(on.gpu)==map,"invalid pose retains cache, not active");
++    s.presented_valid=true;require(render(on,&s,{piece(c,0)},deck,true)==fixed,"valid pose resumes same map");
++    // Overlay untouched; transparent texture F discards so route still shades.
++    auto hud=piece(c,0,1);auto hud_base=render(off,&s,{hud},deck),hud_on=render(on,&s,{hud},deck);
++    require(hud_base==hud_on,"HUD alone unchanged");
++    m.texture(true);auto hole=piece(c,1,3);
++    auto with_hole=render(on,&s,{hole,piece(c,0)},deck);require(with_hole==fixed,"transparent upper face doesn't hide road shadow");m.texture(false);
++    // Each synthetic failure is forced at that resource stage. Real reference
++    // pipeline still draws, and the same catalogue does not retry each frame.
++    for(int f=0;f<10;f++){
++        s=scene(c,true,0,++serial);Probe::inject(on.gpu,f);
++        require(render(on,&s,{piece(c,0)},deck)==initial,"failed optional stage must leave whole reference image");
++        const int hits=Probe::hits;require(hits==1&&Probe::clean(on.gpu)&&Probe::generation(on.gpu)==serial,"failed resources cleared and generation retired");
++        Probe::clear(on.gpu);require(render(on,&s,{piece(c,0)},deck)==initial,"retired generation not retried");
++        s=scene(c,true,0,++serial);require(render(on,&s,{piece(c,0)},deck)==fixed&&Probe::active(on.gpu),"next catalogue recovers correctly");
++    }
++    auto over=scene(c,true,0,++serial);auto f=over.faces.back();for(int i=0;i<100;i++)over.faces.push_back(f);
++    require(render(on,&over,{piece(c,0)},deck)==initial&&Probe::clean(on.gpu),"map budget failure clears old generation");
++    s=scene(c,true,0,++serial);require(render(on,&s,{piece(c,0)},deck)==fixed,"recovery after budget rejection");
++    auto absent=scene(c,false,0,++serial);require(render(on,&absent,{piece(c,0)},deck)==initial,"catalogue replacement removes shadow");
++    auto replaced=scene(c,true,4,++serial);
++    auto other=render(on,&replaced,{piece(c,0)},deck);require(other!=fixed&&other!=initial,"same IDs changed caster moves shadow");
++    verify(initial,other,c,0,deck,4,true);
++    s=scene(c,true,0,++serial);require(render(on,&s,{piece(c,0)},deck)==fixed,"catalogue A-B-A exact whole image");
++    require(render(on,nullptr,{piece(c,0)},deck)==initial&&Probe::clean(on.gpu)&&Probe::generation(on.gpu)==0,"leave catalogue fully cleans map and buffers");
++    auto wrong=scene(c,true,0,++serial);wrong.converted_catalog=true;
++    require(render(on,&wrong,{piece(c,0)},deck)==initial&&Probe::clean(on.gpu),"wrong course catalogue refused");
++    s=scene(c,true,0,++serial);auto p=piece(c,0);off.gpu.set_fixed_scenery(&s,false);on.gpu.set_fixed_scenery(&s,false);
++    // Keep polygon vector alive: screen_update stores the live geometry reference.
++    std::vector<rt::GeoPoly> bench_polys{p};m.frame(bench_polys,deck.margin);
++    // Warm up both before measuring. No readback in the timing runs; wait
++    // for fence each frame. This is Metal synthetic renderer, not Deck GPU timing.
++    d.record(off.gpu,m,deck,false);d.record(on.gpu,m,deck,false);
++    double rec0=0,wait0=0,rec1=0,wait1=0;
++    for(int i=0;i<20;i++)for(int j:{i%2,(i+1)%2}){
++        auto [cpu,wait]=d.record(j?on.gpu:off.gpu,m,deck,false);
++        if(j){rec1+=cpu;wait1+=wait;}else{rec0+=cpu;wait0+=wait;}
++    }
++    std::cout<<"PASS real SDL winning surface: "<<compared<<" pixels, dark "<<shadowed<<", lit "<<lit<<", ground/deck/ramp dark "<<dark_by_plane[0]<<"/"<<dark_by_plane[1]<<"/"<<dark_by_plane[2]<<"\n";
++    std::cout<<"PASS 10 injected allocation/upload failures, real work-cap rejection, invalid pose, cleanup and A-B-A recovery\n";
++    std::cout<<"20 alternating warm 1280x800 frames each, Metal synthetic renderer: off record "<<rec0/20<<" ms, submit/fence "<<wait0/20<<" ms; on record "<<rec1/20<<" ms, submit/fence "<<wait1/20<<" ms. Not hardware GPU timings.\n";
++    return 0;
++#endif
++}catch(std::exception&e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}}
+diff --git a/scripts/mac-shadow/generate_mac_shadow.py b/scripts/mac-shadow/generate_mac_shadow.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/mac-shadow/generate_mac_shadow.py
+@@ -0,0 +1,72 @@
++#!/usr/bin/env python3
++"""Developer tool for the pinned public Daytona 0.18: emits a separate daytime Metal shader experiment, never edits game files. No third-party modules."""
++import argparse, ast, hashlib, pathlib, re, subprocess, sys
++EXPECTED='d24683b65f3a4e4f37c0ebd19c5a570bda8b4f7f283d80e33740602b61ece5e2'
++# Shared scalar predicates: legal in C++17 and MSL. Tests compile this exact text.
++COMMON="""inline bool c5_receiver(float w) { return w > 0.0f; }
++inline bool c5_inside(float u, float v, float d) {
++    return u >= 0.0f && u < 1.0f && v >= 0.0f && v < 1.0f && d > 0.0f && d <= 1.0f;
++}
++inline float c5_factor(float depth, float nearest) { return depth > nearest ? 0.65f : 1.0f; }
++"""
++# r=(u*invCameraZ, v*invCameraZ, biasedLightDepth*invCameraZ, invCameraZ).
++# Invalid receivers use r.w=0, WITHOUT division or sampling.
++TAIL="""    const float4 r = in.c5_receiver_q;
++    if (c5_receiver(r.w)) {
++        const float3 p = r.xyz / r.w;
++        if (c5_inside(p.x, p.y, p.z)) {
++            const float nearest = c5_map.sample(c5_nearest, p.xy, level(0.0f)).r;
++            out.out_var_SV_Target.rgb *= c5_factor(p.z, nearest);
++        }
++    }
++"""
++def extract(header,name):
++    pat=r'static const char k_'+name+r'_msl\[\]\s*=\s*((?:"(?:\\.|[^"\\])*"\s*)+);'
++    ms=re.findall(pat,header)
++    if len(ms)!=1: raise ValueError(f'{name}: incorrect declaration count')
++    return ast.literal_eval('('+ms[0]+')')
++def once(s,old,new):
++    if s.count(old)!=1: raise ValueError('ABI changed; refusing: '+old[:60])
++    return s.replace(old,new)
++def variants(header):
++    v=extract(header,'vs_poly'); f=extract(header,'ps_poly')
++    v=once(v,'    float4 gl_Position [[position]];', '    float4 c5_receiver_q [[user(locn4)]];\n    float4 gl_Position [[position]];')
++    v=once(v,'    float2 in_var_TEXCOORD0 [[attribute(0)]];', '    float4 c5_receiver_q [[attribute(6)]];\n    float2 in_var_TEXCOORD0 [[attribute(0)]];')
++    v=once(v,'    return out;', '    out.c5_receiver_q = in.c5_receiver_q;\n    return out;')
++    f=once(f,'    float3 in_var_TEXCOORD0 [[user(locn0), center_no_perspective]];', '    float4 c5_receiver_q [[user(locn4), center_no_perspective]];\n    float3 in_var_TEXCOORD0 [[user(locn0), center_no_perspective]];')
++    f=once(f,'fragment main0_out main0(main0_in in [[stage_in]], ',COMMON+'\nfragment main0_out main0(main0_in in [[stage_in]], texture2d<float> c5_map [[texture(0)]], sampler c5_nearest [[sampler(0)]], ')
++    f=once(f,'    return out;', TAIL+'    return out;')
++    return v,f
++def check(header):
++    v,f=variants(header)
++    original=extract(header,'ps_poly')
++    assert set(re.findall(r'\[\[attribute\((\d+)\)\]\]',v))==set('0123456')
++    assert sorted(re.findall(r'\[\[buffer\((\d+)\)\]\]',f))==list('0123')
++    assert re.findall(r'\[\[texture\((\d+)\)\]\]',f)==['0']
++    assert re.findall(r'\[\[sampler\((\d+)\)\]\]',f)==['0']
++    assert f.index('out.out_var_SV_Target =')<f.index(TAIL)<f.index('    return out;')
++    assert f.count('discard_fragment()')==original.count('discard_fragment()')>0
++    assert 'out.out_var_SV_Target.a' not in TAIL
++    assert 'user(locn4), center_no_perspective' in f
++    assert v.count('out.c5_receiver_q = in.c5_receiver_q;')==1
++    assert not re.search(r'device.*&.*\[\[buffer\([4-9]',f)
++    return v,f
++def main():
++    ap=argparse.ArgumentParser(description=__doc__)
++    ap.add_argument('header',type=pathlib.Path,help='pinned src/app/gpu/shaders_gen.h')
++    ap.add_argument('output',type=pathlib.Path,help='NEW or empty output directory')
++    ap.add_argument('--apple-compile',action='store_true',help='requires macOS + the Apple Metal compiler; fails if absent')
++    a=ap.parse_args();raw=a.header.read_bytes()
++    if hashlib.sha256(raw).hexdigest()!=EXPECTED:sys.exit('Wrong 0.18 shader baseline; no output written.')
++    if a.output.exists() and (not a.output.is_dir() or any(a.output.iterdir())):sys.exit('Output directory must be empty.')
++    if a.apple_compile and sys.platform!='darwin':sys.exit('Metal compilation requested on a non-Mac: not executed.')
++    v,f=check(raw.decode())
++    a.output.mkdir(parents=True,exist_ok=True)
++    for n,s in [('vs_poly',v),('ps_poly',f)]:
++        path=a.output/(n+'.metal');path.write_text(s,encoding='utf-8')
++        if a.apple_compile:
++            subprocess.run(['xcrun','--sdk','macosx','metal','-c',str(path),'-o',str(path.with_suffix('.air'))],check=True)
++    print('Two separate day-stage MSL sources generated; reference header unchanged.')
++    print('Apple Metal compiler: '+('both stages compiled (no device test)' if a.apple_compile else 'NOT RUN'))
++if __name__=='__main__':main()
++
+diff --git a/scripts/mac-shadow/check_integrated.py b/scripts/mac-shadow/check_integrated.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/mac-shadow/check_integrated.py
+@@ -0,0 +1,12 @@
++#!/usr/bin/env python3
++"""Validate the precise embedded shader strings, not just standalone generated files."""
++from pathlib import Path
++import hashlib,sys
++from generate_mac_shadow import EXPECTED,check
++root=Path(__file__).resolve().parents[2]
++p=root/'src/app/gpu/shaders_gen.h';raw=p.read_bytes();assert hashlib.sha256(raw).hexdigest()==EXPECTED
++v,f=check(raw.decode());gen=(p.with_name('mac_shadow_msl.h')).read_text();
++for name,source in [('vs',v),('ps',f)]:
++ expected=f'static constexpr char mac_shadow_{name}_msl[] = R"__MSL__({source})__MSL__";'
++ assert gen.count(expected)==1,name
++print('PASS: both engine MSL strings byte-identical to the independently generated and checked sources.')
+diff --git a/scripts/mac-shadow/verify.py b/scripts/mac-shadow/verify.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/mac-shadow/verify.py
+@@ -0,0 +1,80 @@
++#!/usr/bin/env python3
++"""Developer verification. Runs offline; --metal requires an actual Mac and fails on absence. Never mutates reference."""
++import argparse,hashlib,os,pathlib,re,subprocess,sys,tempfile
++from generate_mac_shadow import COMMON,EXPECTED,extract,variants,check
++CPP=r'''
++#include <cmath>
++#include <cstdio>
++#include <limits>
++#include <array>
++#include <stdexcept>
++using namespace std;
++struct P { double u,v,d,inv; }; // attributes divided by original camera Z; screen raster W=1
++static int checks=0, shaded=0, clear=0;
++void must(bool b){ if(!b)throw runtime_error("reference mismatch"); ++checks; }
++double sample(P a) {
++    if(!c5_receiver(a.inv))return 1;
++    float u=a.u/a.inv,v=a.v/a.inv,d=a.d/a.inv;
++    if(!c5_inside(u,v,d))return 1;
++    // Invented fixed hill in the west half; other cells have no occluder. Exact nearest lookup.
++    float nearest=u<.5f ? .5f : 1.f;
++    return c5_factor(d,nearest);
++}
++int main(){
++    const float qnan=numeric_limits<float>::quiet_NaN();
++    must(!c5_receiver(0)&&!c5_receiver(-1)&&!c5_receiver(qnan));
++    must(!c5_inside(-.01f,.5f,.5f)&&!c5_inside(.5f,1,.5f)&&!c5_inside(1,.5f,.5f));
++    must(!c5_inside(.5f,.5f,0)&&!c5_inside(.5f,.5f,1.01f)&&!c5_inside(qnan,0,.5f));
++    must(c5_inside(0,0,1)&&c5_factor(.5f,.5f)==1&&c5_factor(.5001f,.5f)<1);
++    // Compare the shared shader predicates with an independently constructed world-space oracle.
++    // Orthographic light looks down the positive depth; bridge deck closer than hill remains unshaded.
++    // Camera translation/perspective changes screen barycentrics. World barycentrics and map do not.
++    for(int view=0;view<4;++view) for(int surface=0;surface<3;++surface) {
++        const double z[3]={5.0+view,13.0+view*3,9.0+view*.2};
++        double ud[3]={.05,.95,.05},vd[3]={.05,.05,.95};
++        double dd[3];for(int i=0;i<3;i++) dd[i]=surface==0?.85:surface==1?.25:.30+.60*ud[i];
++        for(int i=1;i<72;++i)for(int j=1;j<72-i;++j) {
++            double b[3]={double(i)/72,double(j)/72,1.-double(i+j)/72};
++            double depth=0,worldU=0,worldV=0,viewZ=0;
++            for(int k=0;k<3;++k){worldU+=b[k]*ud[k];worldV+=b[k]*vd[k];depth+=b[k]*dd[k];viewZ+=b[k]*z[k];}
++            if(abs(worldU-.5)<.00001 || abs(depth-.5)<.00001)continue; // deliberately on decision boundaries
++            P a{};for(int k=0;k<3;k++){
++                double screenB=b[k]*z[k]/viewZ;
++                a.u+=screenB*ud[k]/z[k];a.v+=screenB*vd[k]/z[k];
++                a.d+=screenB*dd[k]/z[k];a.inv+=screenB/z[k];
++            }
++            bool blocked=worldU<.5&&depth>.5;
++            if(blocked)++shaded; else ++clear;
++            must((sample(a)<.8)==blocked);must(abs(a.u/a.inv-worldU)<1e-12&&abs(a.v/a.inv-worldV)<1e-12);
++        }
++    }
++    printf("CPU: checks=%d shaded=%d clear=%d, four synthetic perspective camera poses and three receiver planes. No GPU.\n",checks,shaded,clear);
++}
++'''
++def main():
++    p=argparse.ArgumentParser(description=__doc__);p.add_argument('header',type=pathlib.Path);p.add_argument('--metal',action='store_true'); a=p.parse_args()
++    raw=a.header.read_bytes();assert hashlib.sha256(raw).hexdigest()==EXPECTED
++    baseline=raw.decode();v,f=check(baseline)
++    try: variants(baseline.replace('    float4 gl_Position [[position]];', '    float4 changed [[position]];'))
++    except ValueError: pass
++    else: raise RuntimeError('ABI mutation not rejected')
++    print('Exact public 0.18 header; two stages generated, contiguous resources, old material discard path and alpha retained; incompatible vertex declaration refused.',flush=True)
++    with tempfile.TemporaryDirectory(prefix='daytona-shadow-') as name:
++        d=pathlib.Path(name)
++        for stage,src in (('vs_poly',v),('ps_poly',f)):
++            (d/(stage+'.metal')).write_text(src);(d/('ref_'+stage+'.metal')).write_text(extract(baseline,stage))
++        cpp=d/'oracle.cpp';cpp.write_text(COMMON+CPP);exe=d/'oracle'
++        subprocess.run([os.environ.get('CXX','c++'),'-O2','-Wall','-Wextra','-Werror','-std=c++17',str(cpp),'-o',str(exe)],check=True)
++        subprocess.run([str(exe)],check=True)
++        if not a.metal: print('Apple offline MSL compiler, native Metal pipelines and GPU readback: NOT RUN. Use --metal on macOS.');return
++        if sys.platform!='darwin':sys.exit('--metal requires a Mac; not validated.')
++        for stage in ('vs_poly','ps_poly'):
++            subprocess.run(['xcrun','--sdk','macosx','metal','-c',str(d/(stage+'.metal')),'-o',str(d/(stage+'.air'))],check=True)
++        cmd=['xcrun','--sdk','macosx','clang++','-std=c++17','-fobjc-arc','-framework','Foundation','-framework','Metal',str(pathlib.Path(__file__).with_name('metal_readback.mm')),'-o',str(d/'run')]
++        print('Two new MSL stages compiled with installed Apple compiler.',flush=True)
++        subprocess.run(cmd,check=True)
++        result=subprocess.run([str(d/'run'),str(d)])
++        if result.returncode==77:sys.exit(77) # only native device absence, after shader compilation
++        result.check_returncode()
++if __name__=='__main__':main()
++
+diff --git a/scripts/mac-shadow/metal_readback.mm b/scripts/mac-shadow/metal_readback.mm
+new file mode 100644
+--- /dev/null
++++ b/scripts/mac-shadow/metal_readback.mm
+@@ -0,0 +1,87 @@
++// Optional developer-only macOS hardware readback. No window/ROM/music/assets.
++// Build: xcrun clang++ -std=c++17 -fobjc-arc -framework Foundation -framework Metal metal_readback.mm -o probe
++// Run: ./probe GENERATED_DIRECTORY  (see verify.py for reference shader copies).
++#import <Foundation/Foundation.h>
++#import <Metal/Metal.h>
++#include <array>
++#include <cstddef>
++#include <cstdlib>
++#include <cmath>
++#include <cstring>
++#include <cstdint>
++#include <cstdio>
++#include <vector>
++#include <string>
++#include <stdexcept>
++using namespace std;
++struct Vertex { float pos[2],sort_z,oz[3],rgba[4]; uint32_t flags[4],more[2]; float q[4]; };
++static_assert(sizeof(Vertex)==80 && offsetof(Vertex,q)==64);
++struct Case { float u,v,d,w; bool shadow,checker; };
++static const Case tests[]={{.25,.25,.72,1,true,false},{.75,.25,.72,1,false,false},
++    {.25,.25,.20,1,false,false},{.25,.25,.18,1,false,false},{.25,.25,.72,0,false,false},
++    {1,.25,.72,1,false,false},{-.01,.25,.72,1,false,false},{.25,1,.72,1,false,false},
++    {.25,.25,0,1,false,false},{.25,.25,1.05,1,false,false},{.25,.25,1,1,true,true},
++    {.25,.25,.72,.125,true,false},{.25,.25,.72,8,true,false},
++    {.25,.75,.72,1,false,false},{.75,.75,.72,1,true,false}};
++static void require(bool b,const char* msg){if(!b)throw runtime_error(msg);}
++static id<MTLFunction> shader(id<MTLDevice>d, const string& path) {
++    NSError*e=nil;
++    NSString*s=[NSString stringWithContentsOfFile:[NSString stringWithUTF8String:path.c_str()] encoding:NSUTF8StringEncoding error:&e];
++    if(!s)throw runtime_error("cannot read "+path);
++    auto lib=[d newLibraryWithSource:s options:nil error:&e]; if(!lib)throw runtime_error(e.localizedDescription.UTF8String);
++    auto fn=[lib newFunctionWithName:@"main0"];require(fn!=nil,"missing main0");return fn;
++}
++static void run(id<MTLDevice>d,id<MTLCommandQueue> queue,const string&dir,bool on){
++    constexpr int n=sizeof(tests)/sizeof(*tests), side=4, W=n*side,H=4;
++    auto bind=[MTLVertexDescriptor vertexDescriptor];
++    const MTLVertexFormat fm[]={MTLVertexFormatFloat2,MTLVertexFormatFloat,MTLVertexFormatFloat3,
++        MTLVertexFormatFloat4,MTLVertexFormatUInt4,MTLVertexFormatUInt2,MTLVertexFormatFloat4};
++    const int offsets[]={0,8,12,24,40,56,64};
++    for(int i=0;i<(on?7:6);++i){bind.attributes[i].format=fm[i];bind.attributes[i].offset=offsets[i];bind.attributes[i].bufferIndex=14;}
++    bind.layouts[14].stride=sizeof(Vertex);
++    auto p=[MTLRenderPipelineDescriptor new];p.vertexDescriptor=bind;
++    const string stem=on?"/":"/ref_";
++    p.vertexFunction=shader(d,dir+stem+"vs_poly.metal");p.fragmentFunction=shader(d,dir+stem+"ps_poly.metal");p.colorAttachments[0].pixelFormat=MTLPixelFormatRGBA8Unorm;
++    NSError *err=nil;auto pipeline=[d newRenderPipelineStateWithDescriptor:p error:&err];if(!pipeline)throw runtime_error(err.localizedDescription.UTF8String);
++    vector<Vertex> vv;
++    constexpr int xy[][2]={{0,0},{1,0},{1,1},{0,0},{1,1},{0,1}};
++    for(int k=0;k<n;++k)for(auto &a:xy){
++        const auto&t=tests[k];Vertex v={};v.pos[0]=(k+a[0])*side;v.pos[1]=a[1]*side; v.sort_z=.5;v.oz[0]=1;
++        v.rgba[0]=1;v.rgba[1]=.5;v.rgba[2]=.25;v.rgba[3]=.75;v.flags[0]=t.checker?4:0;
++        v.q[0]=t.u*t.w;v.q[1]=t.v*t.w;v.q[2]=t.d*t.w;v.q[3]=t.w;vv.push_back(v);}
++    auto verts=[d newBufferWithBytes:vv.data() length:vv.size()*sizeof(Vertex) options:MTLResourceStorageModeShared];
++    float screen[4]={W,H,0,0};uint32_t zero=0;
++    auto dummy=[d newBufferWithBytes:&zero length:sizeof(zero) options:MTLResourceStorageModeShared];
++    auto colorD=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:W height:H mipmapped:NO];colorD.usage=MTLTextureUsageRenderTarget;colorD.storageMode=MTLStorageModePrivate;
++    auto output=[d newTextureWithDescriptor:colorD];
++    auto mapD=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Float width:2 height:2 mipmapped:NO];
++    mapD.usage=MTLTextureUsageShaderRead;mapD.storageMode=MTLStorageModePrivate;auto map=[d newTextureWithDescriptor:mapD];
++    auto samplerD=[MTLSamplerDescriptor new];samplerD.minFilter=MTLSamplerMinMagFilterNearest;samplerD.magFilter=MTLSamplerMinMagFilterNearest;
++    auto smp=[d newSamplerStateWithDescriptor:samplerD];
++    constexpr NSUInteger row=256;
++    static_assert(W*4<=row);
++    auto read=[d newBufferWithLength:row*H options:MTLResourceStorageModeShared];auto upload=[d newBufferWithLength:row*2 options:MTLResourceStorageModeShared];
++    require(verts&&dummy&&output&&map&&smp&&read&&upload,"allocation failed");
++    float data[4]={.20f,.9f,.9f,.20f}; memcpy(upload.contents,data,8);memcpy((uint8_t*)upload.contents+row,data+2,8);
++    auto cmd=[queue commandBuffer];auto blit=[cmd blitCommandEncoder];
++    [blit copyFromBuffer:upload sourceOffset:0 sourceBytesPerRow:row sourceBytesPerImage:row*2 sourceSize:MTLSizeMake(2,2,1) toTexture:map destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0,0,0)];
++    [blit endEncoding];
++    auto pass=[MTLRenderPassDescriptor renderPassDescriptor];pass.colorAttachments[0].texture=output;pass.colorAttachments[0].loadAction=MTLLoadActionClear;
++    pass.colorAttachments[0].clearColor=MTLClearColorMake(0,0,0,0);pass.colorAttachments[0].storeAction=MTLStoreActionStore;
++    auto enc=[cmd renderCommandEncoderWithDescriptor:pass];[enc setRenderPipelineState:pipeline];[enc setVertexBytes:screen length:sizeof(screen) atIndex:0];[enc setVertexBuffer:verts offset:0 atIndex:14];
++    for(NSUInteger i=0;i<4;i++)[enc setFragmentBuffer:dummy offset:0 atIndex:i];
++    if(on){[enc setFragmentTexture:map atIndex:0];[enc setFragmentSamplerState:smp atIndex:0];}
++    [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:vv.size()];[enc endEncoding];
++    blit=[cmd blitCommandEncoder];[blit copyFromTexture:output sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,0,0) sourceSize:MTLSizeMake(W,H,1) toBuffer:read destinationOffset:0 destinationBytesPerRow:row destinationBytesPerImage:row*H];[blit endEncoding];
++    [cmd commit];[cmd waitUntilCompleted];require(cmd.status==MTLCommandBufferStatusCompleted,"GPU did not complete");
++    auto dataRead=(const unsigned char*)read.contents;
++    for(int y=0;y<H;++y)for(int x=0;x<W;++x){auto&t=tests[x/side];auto pixel=dataRead+y*row+x*4;
++        bool hole=t.checker && ((x^y)&1)==0; double a=on&&t.shadow?.65:1;
++        int expected[4]={int(lround(255*a)),int(lround(127.5*a)),int(lround(63.75*a)),191};
++        for(int c=0;c<4;++c){int want=hole?0:expected[c];if(std::abs(int(pixel[c])-want)>1){fprintf(stderr,"mode=%d x=%d y=%d c=%d got=%d want=%d\n",on,x,y,c,pixel[c],want);throw runtime_error("readback mismatch");}}}
++    printf("Metal %s: %d synthetic RGBA pixels checked against the expected result.\n",on?"ON":"reference",W*H);
++}
++int main(int argc,char**argv){@autoreleasepool {try{require(argc==2,"pass the shader directory");auto d=MTLCreateSystemDefaultDevice();if(!d){fprintf(stderr,"METAL_DEVICE_UNAVAILABLE: synthetic GPU test skipped\n");return 77;}auto q=[d newCommandQueue];require(q!=nil,"no Metal queue");
++    printf("Metal device: %s\n",d.name.UTF8String);run(d,q,argv[1],false);run(d,q,argv[1],true);return 0;
++}catch(const std::exception&e){fprintf(stderr,"%s\n",e.what());return 1;}}}
++

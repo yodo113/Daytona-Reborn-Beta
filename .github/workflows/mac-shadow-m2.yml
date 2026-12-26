@@ -1,0 +1,117 @@
+# Intended placement, after review/authorization only:
+#   .github/workflows/mac-shadow-m2.yml
+#   platform/mac-shadow-m2/Daytona-Mac-0.18-Ombres-M2.patch
+# Triggers ONLY the dedicated validation branch. No release, upload, checkout of
+# the user's PC, secrets, or game data. Standard public-hosted runners only.
+name: Mac 0.18 M2 static shadows (ROM-free developer validation)
+on:
+  push:
+    branches: [mac-018-shadow-m2-validation]
+permissions:
+  contents: read
+jobs:
+  mac:
+    if: github.ref == 'refs/heads/mac-018-shadow-m2-validation'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, arch: arm64}
+          - {runner: macos-15-intel, arch: x86_64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - name: Checkout reviewed M2 patch only
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: candidate
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /platform/mac-shadow-m2/Daytona-Mac-0.18-Ombres-M2.patch
+      - name: Checkout exact clean Mac Test 1 source and overlays
+        uses: actions/checkout@v4
+        with:
+          ref: cf67b2cd306bddf43e39fd99b72e16413c4e1806
+          path: r3
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Source-0.18/
+            /modifications/
+            /sonde-inerte/
+      - name: Assemble the source-only baseline and apply M2
+        shell: bash
+        run: |
+          set -eu
+          umask 077
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          test "$(git -C r3 rev-parse HEAD)" = cf67b2cd306bddf43e39fd99b72e16413c4e1806
+          cp -R r3/Source-0.18 assembled
+          cp -R r3/modifications/. assembled/
+          test "$(shasum -a 256 candidate/platform/mac-shadow-m2/Daytona-Mac-0.18-Ombres-M2.patch | cut -d' ' -f1)" = 3b91dd39f481b18c3ebfb0f50ea0d4fe0fb6174388123cf30ce2f307b2ee5020
+          cd assembled
+          git apply --whitespace=nowarn --check ../candidate/platform/mac-shadow-m2/Daytona-Mac-0.18-Ombres-M2.patch
+          git apply --whitespace=nowarn ../candidate/platform/mac-shadow-m2/Daytona-Mac-0.18-Ombres-M2.patch
+          python3 -B scripts/mac-shadow/check_integrated.py
+      - name: Compile real MSL and run native offscreen witness if a Metal device exists
+        id: metal
+        shell: bash
+        run: |
+          set -eu
+          /usr/bin/xcrun --find metal
+          /usr/bin/xcrun --find clang++
+          cd assembled
+          set +e
+          /usr/bin/python3 -B scripts/mac-shadow/verify.py src/app/gpu/shaders_gen.h --metal
+          r=$?
+          set -e
+          case "$r" in
+            0) echo 'gpu=present' >> "$GITHUB_OUTPUT" ;;
+            77) echo 'gpu=absent' >> "$GITHUB_OUTPUT"; echo '::warning::Both new MSL stages compiled; native Metal device unavailable, GPU readback NOT validated.' ;;
+            *) exit "$r" ;;
+          esac
+      - name: Compile patched runtime, actual SDL renderer and desktop application objects
+        shell: bash
+        working-directory: assembled
+        run: |
+          set -eu
+          cmake --version
+          /usr/bin/python3 -B scripts/setup.py --no-build
+          mkdir -p build/gen
+          cp -R ../r3/sonde-inerte/. build/gen/
+          cmake -S . -B build -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE=Release -DM2_ROMSET=daytona -DM2_RAY_TRACING=OFF -DM2_TEST_MAC_STATIC_SHADOW=ON
+          cmake --build build --parallel 3 --target daytona_app test_c5_sun_map test_dc_shadow_catalog test_mac_shadow_metal
+      - name: CPU / production geometry checks
+        shell: bash
+        working-directory: assembled
+        run: |
+          set -eu
+          ctest --test-dir build --no-tests=error --output-on-failure -V -R '^test_(c5_sun_map|dc_shadow_catalog)$'
+      - name: Native SDL/Metal winning-fragment readback (required if native device was present)
+        if: steps.metal.outputs.gpu == 'present'
+        shell: bash
+        working-directory: assembled
+        env:
+          DAYTONA_REQUIRE_MAC_GPU: '1'
+          SDL_AUDIO_DRIVER: dummy
+        run: |
+          set -eu
+          ./build/test_mac_shadow_metal
+          echo 'SDL/Metal synthetic readback passed; this was not a course, display or performance qualification.' >> "$GITHUB_STEP_SUMMARY"
+      - name: No hardware on runner
+        if: steps.metal.outputs.gpu == 'absent'
+        run: echo 'MSL and C++ compilation plus CPU checks only. Offscreen Metal pixels still require hardware.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Compile optional course branch using synthetic declarations only
+        shell: bash
+        working-directory: assembled
+        run: |
+          set -eu
+          mkdir synthetic-extra
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          Path('synthetic-extra/reborn_courses.inc').write_text(''.join(f'    {{"Synthetic fixture {i}", {{1,1,1}}, {{0,0,0,0,0}}}},\n' for i in range(5)))
+          PYCODE
+          cmake -S . -B build -DM2_EXTRA_COURSES="$PWD/synthetic-extra"
+          cmake --build build --parallel 3 --target daytona_app gpurender
