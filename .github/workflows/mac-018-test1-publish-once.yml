@@ -1,0 +1,154 @@
+# TEMPLATE ONLY — do not run without the user's publication approval, the clean
+# source-only commit verified, and successful R3 Mac native CI. Replace the
+# one placeholder after checking the clean tag tree's 618 exact files.
+# Put ONLY on separate new branch mac-018-test1-publish-once, in
+# .github/workflows/mac-018-test1-publish-once.yml. Do not merge to main.
+name: Publish Mac 0.18 Test 1 once
+on:
+  push:
+    branches: [mac-018-test1-publish-once]
+permissions:
+  contents: read
+concurrency:
+  group: mac-018-test1-publish-once
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'yodo113/Daytona-Reborn-Beta' && github.ref == 'refs/heads/mac-018-test1-publish-once' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    env:
+      TARGET_COMMIT: cf67b2cd306bddf43e39fd99b72e16413c4e1806
+      TAG: v0.18-mac-test.1
+      ZIP: Daytona-Reborn-0.18-Mac-Test-1.zip
+      EXPECTED_SHA: 9e994a0e420d998a973cfa7f03bc3bb10561195af30dbf04a8f9cb89ab6f4a9d
+      EXPECTED_FILES: '618'
+      SMOKE_RUN: '51867137588'
+      SMOKE_COMMIT: 3d70937ec1c7134c03148052a40a436744f4abf8
+    steps:
+      - name: Checkout exact clean source-only release tree
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_COMMIT }}
+          path: release-source
+          persist-credentials: false
+      - name: Reproduce and checksum the exact audited player archive
+        shell: bash
+        run: |
+          set -eu
+          [[ "$TARGET_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C release-source rev-parse HEAD)" = "$TARGET_COMMIT"
+          python3 - <<'PY'
+          import hashlib,os,pathlib,subprocess,zipfile
+          root='Daytona-Reborn-0.18-Mac-Test-1'
+          entries=[]
+          def git(*args):
+              return subprocess.check_output(['git','-C','release-source',*args])
+          for entry in git('ls-tree','-rz','--full-tree',os.environ['TARGET_COMMIT']).split(b'\0'):
+              if not entry: continue
+              meta,p=entry.split(b'\t',1)
+              mode,kind,sha=meta.decode('ascii').split()
+              path=p.decode('utf-8')
+              pure=pathlib.PurePosixPath(path)
+              assert kind=='blob' and mode in ('100644','100755')
+              assert not pure.is_absolute() and '..' not in pure.parts
+              assert not set(pure.parts)&{'assets','roms','extern','.git','.github','build','__pycache__'}
+              assert pure.suffix.lower() not in {'.wav','.mp3','.flac','.ogg','.zip','.7z','.rom','.png','.bmp','.ico','.zlib','.bin','.exe','.dylib','.dll','.app'}
+              entries.append((path,mode,sha))
+          assert len(entries)==int(os.environ['EXPECTED_FILES'])==618
+          with zipfile.ZipFile(os.environ['ZIP'],'w',allowZip64=True) as z:
+              for path,mode,sha in sorted(entries):
+                  data=git('cat-file','blob',sha)
+                  data.decode('utf-8')
+                  assert hashlib.sha1(f'blob {len(data)}\0'.encode()+data).hexdigest()==sha
+                  info=zipfile.ZipInfo(root+'/'+path,(2026,12,25,12,0,0))
+                  info.compress_type=zipfile.ZIP_STORED
+                  info.create_system=3
+                  info.external_attr=int(mode,8)<<16
+                  z.writestr(info,data)
+          p=pathlib.Path(os.environ['ZIP'])
+          actual=hashlib.sha256(p.read_bytes()).hexdigest()
+          assert actual==os.environ['EXPECTED_SHA'] and p.stat().st_size==16919544
+          pathlib.Path('SHA256SUMS-Mac-0.18-Test1.txt').write_text(f'{actual}  {p.name}\n')
+          print('The deterministic archive exactly matches the privately audited ZIP.')
+          PY
+      - name: Require both native checks and absent exact release/tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -eu
+          gh run view "$SMOKE_RUN" --repo "$GITHUB_REPOSITORY" --json headSha,conclusion,jobs > ci.json
+          python3 - <<'PY'
+          import json,os,urllib.request,urllib.error
+          repo='yodo113/Daytona-Reborn-Beta'
+          assert os.environ['GITHUB_REPOSITORY']==repo
+          prefix='https://api.github.com/repos/'+repo
+          headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}
+          def get(path,absent=False):
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(prefix+path,headers=headers)) as r:
+                      result=json.load(r)
+              except urllib.error.HTTPError as e:
+                  if absent and e.code==404:return None
+                  raise
+              if absent:raise RuntimeError('Ref or release already exists; no overwrite')
+              return result
+          assert get('')['visibility']=='public'
+          run=json.load(open('ci.json'))
+          assert run['headSha']==os.environ['SMOKE_COMMIT'] and run['conclusion']=='success'
+          jobs=run['jobs']
+          expected={160355387250,160355387612}
+          assert {j['databaseId'] for j in jobs}==expected and all(j['conclusion']=='success' for j in jobs)
+          get('/git/ref/tags/'+os.environ['TAG'],absent=True)
+          get('/releases/tags/'+os.environ['TAG'],absent=True)
+          print('Native checks: Intel and ARM64 success; release and tag both absent.')
+          PY
+      - name: Create only the exact new tag and verify its target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -eu
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$TARGET_COMMIT" >/dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')" = "$TARGET_COMMIT"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type')" = commit
+      - name: Create a draft, verify exact ZIP asset, then publish the new prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -eu
+          cat > notes.md <<'NOTES'
+          ## Français
+          Préversion Mac sur le socle 0.18, pour volontaires macOS 15 Apple Silicon et Intel. Les deux sondes natives sans ROM ont réussi (liaison, signature locale et ressources), pas une vraie course ni le GPU Metal. Décompressez le ZIP, ouvrez Installer-Mac.command et choisissez votre propre archive Daytona arcade révision A. Les sources sont incluses, le jeu se construit localement. Pas de ROM, musique, ajout visuel ni jeu précompilé. Essayez Beginner de jour, commandes, son, retour menu. Lecteur MP3 personnel inclus ; ombres avancées, HDR/nuit, Internet via relais et cinq circuits Dreamcast supplémentaires hors préversion ; LAN à vérifier. Gardez les protections Apple et signalez modèle/puce, macOS, périphérique, premier résultat sans fichier personnel.
+          
+          ## English
+          Mac playtest on the 0.18 codebase, macOS 15 Apple Silicon and Intel. Both native ROM-free smoke checks passed (link, local signature and resources), not a real race or Metal GPU test. Extract the ZIP, open Installer-Mac.command, select your own Revision A arcade archive. Source included; game built locally. No ROM, music, added visual artwork or prebuilt game. Try daytime Beginner, controls, sound, return to menu. Personal MP3 picker included; advanced shadows, HDR/night, Internet relay and five additional Dreamcast tracks excluded; LAN still unverified. Keep Apple protections and report your Mac/chip, OS, input and first result without private files.
+          
+          Native checks: https://github.com/yodo113/Daytona-Reborn-Beta/actions/runs/51867137588
+
+          SHA-256 (named ZIP): 9e994a0e420d998a973cfa7f03bc3bb10561195af30dbf04a8f9cb89ab6f4a9d
+          NOTES
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')" = "$TARGET_COMMIT"
+          gh release create "$TAG" "$ZIP" SHA256SUMS-Mac-0.18-Test1.txt \
+            --repo "$GITHUB_REPOSITORY" --draft --prerelease --latest=false --verify-tag \
+            --title "Daytona Reborn 0.18 · Mac Test 1" --notes-file notes.md
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,targetCommitish,tagName,assets > draft.json
+          python3 - <<'PY'
+          import json,os
+          d=json.load(open('draft.json'))
+          assert d['isDraft'] and d['isPrerelease'] and d['tagName']==os.environ['TAG']
+          assert {a['name'] for a in d['assets']}=={os.environ['ZIP'],'SHA256SUMS-Mac-0.18-Test1.txt'}
+          PY
+          mkdir verified-download
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ZIP" --dir verified-download
+          echo "$EXPECTED_SHA  verified-download/$ZIP" | sha256sum --check
+          # Before this line, an error leaves a draft, not a public release.
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')" = "$TARGET_COMMIT"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName,url
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')" = "$TARGET_COMMIT"
