@@ -240,6 +240,65 @@ int main() {
     check(wait([&]{return a.active() && a.status().index==1;}),"next race");
     a.close();
     b.close();
+    using app::MusicLoop;
+    using app::MusicLoops;
+    MusicLoop part;
+    part.press(300);
+    check(part.placed && !part.on(),"first press: A");
+    part.press(400);
+    check(!part.on(),"too near A: nothing");
+    part.press(900);
+    check(part.on() && part.a==300 && part.b==900,"second press: B");
+    part.move_a(2000);
+    check(part.a==400,"A stays before B");
+    part.move_b(0);
+    check(part.b==900,"B stays after A");
+    part.press(700);
+    check(part==MusicLoop{},"third press: neither");
+    part.press(900), part.press(300);
+    check(part.on() && part.a==300 && part.b==900,"B placed before A");
+    MusicLoops parts;
+    check(app::read_loop(app::write_loop("a,b=c.mp3",part),parts) && parts["a,b=c.mp3"]==part,"settings line");
+    for (const char *bad : {"","1,2","300,900,","900,300,x.wav","x,900,x.wav"}) check(!app::read_loop(bad,parts),"bad settings line");
+    {   // 1 s songs: without its part repeating, each would give way to the next
+        FolderPlayer c;
+        c.configure(true,path(root));
+        c.loops({{path(fs::path(u8"01 - Été.wav")),part}});
+        c.sync(true,false,.5f);
+        check(wait([&]{return c.active();}),"song with a part");
+        const auto id=c.status().playback_id;
+        bool inside=true, went_back=false;
+        double last=0;
+        for (int i=0;i<250;++i) {
+            SDL_Delay(10);
+            const double t=c.status().elapsed;
+            inside&=t<=.901;
+            if (t<last-.1) { went_back=true; inside&=t>=.299; }
+            last=t;
+        }
+        check(c.status().playback_id==id && c.status().index==1 && inside && went_back,"from A to B, again and again");
+        c.loops({});
+        check(wait([&]{return c.status().index==2;}),"goes on once A-B is erased");
+    }
+    {
+        app::MusicPreview p;
+        p.open(path(root));
+        check(wait([&]{return p.view().drawn;}),"song drawn");
+        auto v=p.view();
+        check(v.names && v.names->size()==2 && std::abs(v.duration-1)<.001 && v.peaks && v.peaks->size()==20 &&
+              v.peaks->front()>0 && !v.playing && v.position==0,"its drawing");
+        p.set(part,.5f);
+        p.seek(.7);
+        check(wait([&]{return std::abs(p.view().position-.7)<.001;}) && !p.view().playing,"goes there without playing");
+        p.play(true);
+        SDL_Delay(1500);
+        v=p.view();
+        check(v.playing && v.position>=.299 && v.position<=.901,"plays the part");
+        p.set({},.5f);
+        check(wait([&]{return !p.view().playing;}) && p.view().position==0,"back to the start at the end");
+        p.select(1);
+        check(wait([&]{return p.view().selected==1 && p.view().drawn;}),"another song");
+    }
     fs::remove_all(root);
     SDL_Quit();
     return errors != 0;

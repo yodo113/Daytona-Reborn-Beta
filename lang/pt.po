@@ -124,10 +124,10 @@ msgid "M O D E L   2    /    É D I T I O N   P C"
 msgstr "MODEL 2    /    EDIÇÃO PC"
 
 msgid "Joueur 1"
-msgstr ""
+msgstr "Jogador 1"
 
 msgid "Joueur 2"
-msgstr ""
+msgstr "Jogador 2"
 
 msgid "Préparation de la course..."
 msgstr "Preparando a corrida..."
@@ -136,10 +136,10 @@ msgid "Course solo"
 msgstr "Corrida solo"
 
 msgid "Préparation de la course à deux…"
-msgstr ""
+msgstr "Preparando a corrida a dois…"
 
 msgid "Quitter la course à deux"
-msgstr ""
+msgstr "Sair da corrida a dois"
 
 msgid "Retour"
 msgstr "Voltar"
@@ -196,7 +196,7 @@ msgid "Réglages"
 msgstr "Configurações"
 
 msgid "Volants"
-msgstr ""
+msgstr "Volantes"
 
 msgid "Quitter"
 msgstr "Sair"
@@ -217,22 +217,22 @@ msgid "Expérimental : Beginner, un écran par joueur. J1 : volant ou clavier. J
 msgstr ""
 
 msgid "Ombres"
-msgstr ""
+msgstr "Sombras"
 
 msgid "Lumière du ciel"
-msgstr ""
+msgstr "Luz do céu"
 
 msgid "Lissage 120 i/s"
-msgstr ""
+msgstr "Suavização 120 fps"
 
 msgid "Pris en compte au prochain lancement du jeu"
-msgstr ""
+msgstr "Aplicado na próxima vez que o jogo for iniciado"
 
 msgid "Demande le rendu Matériel (Réglages > Affichage)"
 msgstr ""
 
 msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
-msgstr ""
+msgstr "DOIS JOGADORES   /   DUAS TELAS"
 
 msgid "%s   /   %d × %d"
 msgstr "%s   /   %d × %d"
@@ -1233,6 +1233,87 @@ msgstr ""
 msgid "Écrit dans daytona.log chaque appui et relâchement, les affectations relues et les actions reçues en course. Utile pour un signalement."
 msgstr ""
 
+msgid "Course"
+msgstr "Corrida"
+
+msgid "Joueurs"
+msgstr "Jogadores"
+
+msgid "Circuit"
+msgstr "Circuito"
+
+msgid "Un bouton apparaît sur l'accueil dès qu'une version plus récente existe."
+msgstr "Um botão aparece no início quando existe uma versão mais recente."
+
+msgid "Affiche en course le nombre d'images par seconde."
+msgstr "Mostra na corrida os quadros por segundo."
+
+msgid "Le système qui pilote la carte graphique. Automatique convient presque toujours."
+msgstr "O sistema que controla a placa gráfica. Automático serve quase sempre."
+
+msgid "La fenêtre prend toute la place, sans passer en plein écran."
+msgstr "A janela ocupa todo o espaço, sem passar para tela cheia."
+
+msgid "Le jeu occupe tout l'écran."
+msgstr "O jogo ocupa a tela inteira."
+
+msgid "Sur un écran large, le temps, la position et la minicarte vont vers les bords au lieu de rester au centre."
+msgstr "Numa tela larga, o tempo, a posição e o minimapa vão para as bordas em vez de ficar no centro."
+
+msgid "Ignore les petits mouvements du stick près du centre."
+msgstr "Ignora os pequenos movimentos do analógico perto do centro."
+
+msgid "À activer si la voiture tourne du mauvais côté."
+msgstr "Ative se o carro virar para o lado errado."
+
+msgid "Ignore les petits mouvements du volant près du centre."
+msgstr "Ignora os pequenos movimentos do volante perto do centro."
+
+msgid "À activer si le volant pousse du mauvais côté."
+msgstr "Ative se o volante empurrar para o lado errado."
+
+msgid "Le son du jeu en entier."
+msgstr "Todo o som do jogo."
+
+msgid "Coupe tout le son du jeu."
+msgstr "Desliga todo o som do jogo."
+
+msgid "La musique seulement."
+msgstr "Somente a música."
+
+msgid "Vos morceaux remplacent la musique du circuit."
+msgstr "Suas faixas substituem a música do circuito."
+
+msgid "Montre le lecteur de musique pendant la course."
+msgstr "Mostra o leitor de música durante a corrida."
+
+msgid "OUI"
+msgstr "SIM"
+
+msgid "NON"
+msgstr "NÃO"
+
+msgid "RTX Dynamic Vibrance n'est pas disponible dans cette version."
+msgstr "RTX Dynamic Vibrance não está disponível nesta versão."
+
+msgid "TROIS JOUEURS"
+msgstr "TRÊS JOGADORES"
+
+msgid "Joueur 3"
+msgstr "Jogador 3"
+
+msgid "Préparation de la course à trois…"
+msgstr "Preparando a corrida a três…"
+
+msgid "1 joueur (solo)"
+msgstr "1 jogador (solo)"
+
+msgid "2 joueurs en local"
+msgstr "2 jogadores no mesmo PC"
+
+msgid "3 joueurs en local (expérimental)"
+msgstr "3 jogadores no mesmo PC (experimental)"
+
 # Plus utilisés (no longer used):
 #~ msgid "Réseau"
 
@@ -1473,16 +1554,16 @@ msgstr "Minha playlist"
 msgid "Afficher dans le HUD"
 msgstr "Mostrar no HUD"
 
-msgid "Aléatoire"
+msgid "Au hasard"
 msgstr "Aleatório"
 
-msgid "Un morceau en boucle"
+msgid "Un seul morceau"
 msgstr "Repetir faixa"
 
-msgid "Boucle complète"
+msgid "Toute la liste"
 msgstr "Repetir tudo"
 
-msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgid "Toute la liste en boucle, un seul morceau en boucle, ou au hasard."
 msgstr "Repita a lista, repita uma faixa ou toque em ordem aleatória."
 
 msgid "Choisir un dossier..."
@@ -1694,3 +1775,66 @@ msgstr "O WhatsApp não abriu. Copie o link."
 
 msgid "Mises à jour"
 msgstr "Atualizações"
+
+msgid "Répéter une partie (A-B)"
+msgstr "Repetir uma parte (A-B)"
+
+msgid "Aucun morceau dans ce dossier."
+msgstr "Nenhuma música nesta pasta."
+
+msgid "Morceau"
+msgstr "Música"
+
+msgid "Le morceau à écouter et à régler ici."
+msgstr "A música para ouvir e ajustar aqui."
+
+msgid "Lecture du morceau..."
+msgstr "Lendo a música..."
+
+msgid "Écouter"
+msgstr "Ouvir"
+
+msgid "Placer A ici"
+msgstr "Colocar A aqui"
+
+msgid "Placer B ici"
+msgstr "Colocar B aqui"
+
+msgid "Effacer A-B"
+msgstr "Apagar A-B"
+
+msgid "La partie jaune se répète. Fais glisser A et B pour la changer."
+msgstr "A parte amarela se repete. Arraste A e B para mudá-la."
+
+msgid "A est placé. Au bon moment, appuie encore pour placer B."
+msgstr "A está colocado. No momento certo, aperte de novo para colocar B."
+
+msgid "Écoute le morceau. Au bon moment, appuie sur Placer A ici."
+msgstr "Ouça a música. No momento certo, aperte Colocar A aqui."
+
+msgid "Active « Ma liste de lecture » pour l'entendre en course."
+msgstr "Ative “Minha playlist” para ouvi-la na corrida."
+
+msgid "En course : le début du morceau, puis la partie A-B en boucle."
+msgstr "Na corrida: o começo da música, depois a parte A-B repetida."
+
+msgid "Touches du lecteur"
+msgstr "Teclas do player"
+
+msgid "Images par seconde en course (touche F4)"
+msgstr "Imagens por segundo na corrida (tecla F4)"
+
+msgid "Un PC et un écran. Manette, volant ou clavier."
+msgstr "Um PC e uma tela. Controle, volante ou teclado."
+
+msgid "Un PC et deux écrans, un par joueur. Deux manettes, ou le joueur 1 au volant ou au clavier."
+msgstr "Um PC e duas telas, uma por jogador. Dois controles, ou o jogador 1 com volante ou teclado."
+
+msgid "Un PC et trois écrans, un par joueur. Joueur 1 au volant ou au clavier, une manette pour chacun des autres. S'il manque un écran, les trois images partagent le premier."
+msgstr "Um PC e três telas, uma por jogador. Jogador 1 com volante ou teclado, um controle para cada um dos outros. Se faltar uma tela, as três imagens dividem a primeira."
+
+msgid "Reflets sur les vitres"
+msgstr "Reflexos nos vidros"
+
+msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
+msgstr "Vidro traseiro, céu e cenário próximo. Direct3D 12, no próximo arranque."

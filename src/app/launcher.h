@@ -11,7 +11,11 @@
 // are saved as they change.
 #pragma once
 
+#include "app/billboard_preview.h"
 #include "app/config.h"
+#ifndef M2_MOBILE
+#include "app/folder_player.h"
+#endif
 #ifndef M2_MOBILE
 #include "app/wheel_screen.h"
 #endif
@@ -49,6 +53,9 @@ public:
     void open(Page page); // shows that page (the home's Wheels button)
     void open_invitation_lobby();
     bool in_invitation_lobby() const { return invitation_lobby_; }
+#ifndef M2_MOBILE
+    void preview_tick(); // every frame: stops the Sound page's song once the page is gone
+#endif
     void leave();         // the settings close: stops any capture and wheel test
     Page page() const { return page_; }
     // The home's typefaces (headline, body); the default font otherwise.
@@ -60,7 +67,9 @@ public:
     void set_circuit_track_count(int count) { circuit_track_count_ = count; }
     bool refresh_music() { return std::exchange(refresh_music_,false); }
     void set_hud_preview(SDL_GPUTexture *texture) { hud_preview_ = texture; }
+    BillboardPreview &billboard() { return billboard_; }
     bool rom_ok() const { return rom_ok_; }
+    void language_changed() { check_rom(); } // chosen on the home: its message again
     const std::string &error() const { return error_; }
     void set_error(const std::string &e) { error_ = e; }
     void set_ffb_device(const char *kind) { ffb_device_ = kind; } // what force feedback is playing on
@@ -109,6 +118,9 @@ private:
     void page_enhancements(float u);
     void page_controls(const Devices &devices, bool from_home, float u);
     void page_sound(float u);
+#ifndef M2_MOBILE
+    void music_loop_editor();
+#endif
     void page_night(float u);
     void page_network(bool from_home, float u);
     void draw_invitation_lobby(float scale);
@@ -117,6 +129,7 @@ private:
     static void SDLCALL dialog_done(void *self, const char *const *files, int filter);
 
     SDL_GPUTexture *hud_preview_ = nullptr;
+    BillboardPreview billboard_;
     int hud_selected_ = 0;
     ImVec2 hud_grab_{};
     Config &cfg_;
@@ -157,6 +170,12 @@ private:
     ImFont *display_ = nullptr, *body_ = nullptr;
     float scale_ = 1;           // this frame's, for the headings
 #ifndef M2_MOBILE
+    MusicPreview preview_; // the Sound page's song, with its part from A to B
+    MusicLoop loop_;
+    std::string loop_file_;
+    int loop_drag_ = 0;    // 1 A, 2 B, 3 the place in the song
+    bool loop_unsaved_ = false;
+    Uint64 preview_drawn_ = 0;
     WheelScreen wheels_;
     const Devices *devices_ = nullptr; // the last drawn frame's, for the Wheels page's events
 #endif

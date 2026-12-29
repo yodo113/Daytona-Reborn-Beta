@@ -45,7 +45,7 @@ int main() {
     CHECK(languages().size() == 11);
     const char *keys[] = {"Ma liste de lecture", "Lire", "Lecture / Pause", "Rétablir les touches",
         "Liste vide - voir Son", "Morceaux disponibles : %d", "Lecteur en course", "Mode de lecture",
-        "Boucle complète", "Un morceau en boucle", "Aléatoire", "Lecteur visible en course",
+        "Toute la liste", "Un seul morceau", "Au hasard", "Lecteur visible en course",
         "Cassette audio", "Cassette or", "Cassette argent", "Cassette aléatoire", "Masquer après 5 s",
         "Autoradio vert", "Autoradio ambre", "Style du lecteur", "Précédent", "Suivant", "Muet"};
     for (const auto &lang : languages()) {

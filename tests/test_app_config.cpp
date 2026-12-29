@@ -15,6 +15,25 @@ int main() {
     };
     {
         app::Config c;
+        check(!c.glass_reflections, "glass defaults off");
+        std::istringstream legacy("music_volume=0.25\nrace_announcements=0\nnight_mode=1\n");
+        c.read(legacy);
+        check(!c.glass_reflections && c.night_mode, "no opt-in on migration");
+        c.glass_reflections=true;
+        c.apply_display_preset(false);
+        c.apply_display_preset(true);
+        check(c.glass_reflections, "independent of display presets");
+        for (bool value : {true,false}) {
+            c.glass_reflections=value;
+            std::ostringstream bytes; c.write(bytes);
+            std::istringstream saved(bytes.str());
+            app::Config restarted; restarted.read(saved);
+            check(restarted.glass_reflections==value, "glass round-trip");
+            check(restarted.music_volume==.25f && !restarted.race_announcements, "independent sound");
+        }
+    }
+    {
+        app::Config c;
         using P = app::MusicPanel;
         check(!c.player.enabled, "old profiles never opt into folder playback");
         {

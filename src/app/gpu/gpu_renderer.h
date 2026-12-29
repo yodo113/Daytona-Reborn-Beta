@@ -47,6 +47,12 @@ public:
     // error()) if the GPU or its shader format is not usable.
     bool init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format);
     void shutdown();
+    // The scene by day or by night from the next frame on; false where the
+    // night does not exist (it needs Direct3D 12). The first change creates
+    // the pipelines, the next ones only swap them.
+    void request_glass(bool on) { glass_ = on; }
+    bool set_night(bool on);
+    bool night() const { return night_; }
     bool ok() const { return poly_pipe_ != nullptr; }
     const std::string &error() const { return error_; }
 
@@ -151,6 +157,12 @@ private:
         SDL_Rect clip;
     };
 
+    struct ScenePipes { SDL_GPUGraphicsPipeline *poly = nullptr, *quad = nullptr, *back = nullptr, *front = nullptr, *cherry = nullptr; };
+    ScenePipes other_pipes_; // the light not in use, once it has been
+    bool night_ = false;
+    bool glass_ = false;
+    bool make_scene_pipes(bool night);
+    void release(ScenePipes &pipes);
     SDL_GPUDevice *dev_ = nullptr;
     SDL_GPUTextureFormat main_depth_format_ = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
     SDL_GPUGraphicsPipeline *poly_pipe_ = nullptr, *quad_pipe_ = nullptr, *back_pipe_ = nullptr, *front_pipe_ = nullptr;

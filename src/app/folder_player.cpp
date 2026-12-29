@@ -140,6 +140,81 @@ struct Decoder {
         if (flac) return unsigned(drflac_read_pcm_frames_f32(flac, frames, buffer));
         return 0;
     }
+    // An mp3 needs a table first, or going far into it reads it all again.
+    void prepare_seek() {
+        if (!mpeg || !points.empty()) return;
+        points.resize(256);
+        drmp3_uint32 count = drmp3_uint32(points.size());
+        if (!drmp3_calculate_seek_points(&mp3, &count, points.data()) || !drmp3_bind_seek_table(&mp3, count, points.data()))
+            drmp3_bind_seek_table(&mp3, 0, nullptr);
+    }
+    bool seek(uint64_t frame) {
+        if (wave) return drwav_seek_to_pcm_frame(&wav, frame);
+        if (mpeg) return drmp3_seek_to_pcm_frame(&mp3, frame);
+        return flac && drflac_seek_to_pcm_frame(flac, frame);
+    }
+    std::vector<drmp3_seek_point> points;
+};
+
+// Reads a song with its repeated part: the block that ends at B stops there
+// exactly, and the next one starts at A, blended for 12 ms with what follows
+// B, so that the joint does not click.
+class LoopReader {
+    Decoder &file_;
+    std::vector<float> tail_;
+    uint64_t at_ = 0, a_ = 0, b_ = 0;
+    bool jumped_ = false;
+public:
+    explicit LoopReader(Decoder &file) : file_(file) {}
+    void set(const MusicLoop &loop) {
+        a_ = b_ = 0;
+        if (!loop.on() || !file_.rate) return;
+        uint64_t a = uint64_t(loop.a) * file_.rate / 1000, b = uint64_t(loop.b) * file_.rate / 1000;
+        if (file_.length) b = std::min(b, file_.length);
+        if (a + file_.rate / 4 > b) return; // the file is shorter than it was
+        file_.prepare_seek();
+        a_ = a, b_ = b;
+    }
+    bool seek(uint64_t frame) {
+        file_.prepare_seek();
+        if (!file_.seek(frame)) return false;
+        at_ = frame, jumped_ = false;
+        return true;
+    }
+    unsigned read(float *buffer, unsigned frames) {
+        if (!b_) return forward(buffer, frames);
+        if (at_ < b_)
+            if (const unsigned got = forward(buffer, unsigned(std::min<uint64_t>(frames, b_ - at_)))) return got;
+        // B, a place after it, or an end that comes before it
+        const unsigned blend = std::min(frames, file_.rate * 12 / 1000), channels = file_.channels;
+        tail_.assign(size_t(blend) * channels, 0.f);
+        file_.read(tail_.data(), blend);
+        if (!file_.seek(a_)) {
+            b_ = 0;
+            return 0;
+        }
+        at_ = a_, jumped_ = true;
+        const unsigned got = forward(buffer, unsigned(std::min<uint64_t>(frames, b_ - a_)));
+        for (unsigned i = 0; i < std::min(got, blend); ++i) {
+            const float in = float(i + 1) / float(blend + 1);
+            for (unsigned c = 0; c < channels; ++c) {
+                float &v = buffer[size_t(i) * channels + c];
+                v = v * in + tail_[size_t(i) * channels + c] * (1 - in);
+            }
+        }
+        return got;
+    }
+    // The frame heard while `queued` ones are still to be.
+    uint64_t heard(uint64_t queued) const {
+        if (jumped_ && b_ > a_ && at_ >= a_ && queued > at_ - a_) return b_ - std::min(b_ - a_, queued - (at_ - a_));
+        return at_ - std::min(at_, queued);
+    }
+private:
+    unsigned forward(float *buffer, unsigned frames) {
+        const unsigned got = file_.read(buffer, frames);
+        at_ += got;
+        return got;
+    }
 };
 
 std::vector<Track> scan(const fs::path &root, const std::atomic<bool> &stop) {
@@ -221,7 +296,21 @@ void FolderPlayer::run() {
         finished = false;
         MusicTags tags;
         Decoder decoder(tracks[current],&tags);
-        unsigned frames = decoder.read(buffer.data(), 2048);
+        const std::string file = utf8(tracks[current].path.filename());
+        LoopReader reader(decoder);
+        unsigned loops_seen = 0;
+        const auto follow_loops = [&] { // placed or erased while it plays
+            if (loops_seen == loops_version_) return;
+            MusicLoop loop;
+            {
+                std::lock_guard guard(lock_);
+                loops_seen = loops_version_;
+                if (const auto it = loops_.find(file); it != loops_.end()) loop = it->second;
+            }
+            reader.set(loop);
+        };
+        follow_loops();
+        unsigned frames = reader.read(buffer.data(), 2048);
         if (!frames) { // a file changed since the scan
             tracks.erase(tracks.begin() + current);
             order.reset(current<int(tracks.size()) ? current : 0);
@@ -251,7 +340,8 @@ void FolderPlayer::run() {
             int queued = SDL_GetAudioStreamQueued(s);
             if (queued < 0) return;
             if (!eof && queued < int(decoder.rate * 15 / 100) * stride) {
-                if (sent) frames = decoder.read(buffer.data(), 2048);
+                follow_loops();
+                if (sent) frames = reader.read(buffer.data(), 2048);
                 if (!frames) {
                     if (!SDL_FlushAudioStream(s)) return;
                     eof = true;
@@ -282,13 +372,145 @@ void FolderPlayer::run() {
                 state_.mode = mode_;
                 state_.levels = levels;
                 state_.index = current + 1;
-                state_.elapsed = double(played) / decoder.rate;
+                state_.elapsed = double(reader.heard(queued / stride)) / decoder.rate;
                 state_.duration = double(decoder.length) / decoder.rate;
                 state_.paused = paused;
             }
             ready_ = true;
             if (eof || queued >= int(decoder.rate * 15 / 100) * stride)
                 std::this_thread::sleep_for(6ms);
+        }
+    }
+}
+
+void MusicPreview::open(const std::string &directory) {
+    if (worker_.joinable() && directory_ == directory) return;
+    close();
+    directory_ = directory;
+    stop_ = false;
+    select_ = 0;
+    worker_ = std::thread([this] {
+        try { run(); }
+        catch (const std::exception &e) { SDL_Log("Music preview unavailable: %s", e.what()); }
+        std::lock_guard guard(lock_);
+        view_.playing = false;
+    });
+}
+
+void MusicPreview::close() {
+    if (!worker_.joinable()) return;
+    stop_ = true;
+    worker_.join();
+    play_ = false;
+    seek_ = -1;
+    view_ = {};
+}
+
+void MusicPreview::run() {
+    const std::string path = FolderPlayer::folder_path(directory_);
+    const auto tracks = scan(fs::path(std::u8string(path.begin(), path.end())), stop_);
+    {
+        auto names = std::make_shared<std::vector<std::string>>();
+        for (const auto &t : tracks) names->push_back(utf8(t.path.filename()));
+        std::lock_guard guard(lock_);
+        view_.names = names;
+        view_.scanned = true;
+    }
+    std::vector<float> buffer(4096 * 2);
+    while (!stop_ && !tracks.empty()) {
+        const int song = select_, index = std::clamp(song, 0, int(tracks.size()) - 1);
+        const auto left = [&] { return stop_ || select_ != song; };
+        play_ = false;
+        seek_ = -1;
+        {
+            std::lock_guard guard(lock_);
+            view_.selected = index;
+            view_.drawn = view_.playing = false;
+            view_.position = view_.duration = 0;
+            view_.peaks = nullptr;
+        }
+        double duration = 0;
+        { // its drawing: the whole file once, a part shown at a time
+            Decoder decoder(tracks[index]);
+            const unsigned step = std::max(1u, decoder.rate / peaks_per_second);
+            std::vector<float> peaks;
+            uint64_t frames = 0;
+            float loudest = 0;
+            auto publish = [&](bool done) {
+                std::lock_guard guard(lock_);
+                view_.peaks = std::make_shared<const std::vector<float>>(peaks);
+                view_.duration = duration = decoder.rate ? double(frames) / decoder.rate : 0;
+                view_.drawn = done;
+            };
+            auto shown = std::chrono::steady_clock::now();
+            while (!left()) {
+                const unsigned got = decoder.read(buffer.data(), 4096);
+                for (unsigned i = 0; i < got; ++i, ++frames) {
+                    for (unsigned c = 0; c < decoder.channels; ++c)
+                        loudest = std::max(loudest, std::abs(buffer[size_t(i) * decoder.channels + c]));
+                    if ((frames + 1) % step == 0) peaks.push_back(std::min(loudest, 1.f)), loudest = 0;
+                }
+                if (!got) break;
+                if (const auto now = std::chrono::steady_clock::now(); now - shown > 100ms) publish(false), shown = now;
+            }
+            if (left()) continue;
+            publish(true);
+        }
+        Decoder decoder(tracks[index]);
+        if (!decoder.channels || decoder.channels > 2) {
+            while (!left()) std::this_thread::sleep_for(20ms);
+            continue;
+        }
+        const int stride = int(decoder.channels * sizeof(float));
+        const SDL_AudioSpec spec{SDL_AUDIO_F32, int(decoder.channels), int(decoder.rate)};
+        std::unique_ptr<SDL_AudioStream, decltype(&SDL_DestroyAudioStream)> stream(nullptr, SDL_DestroyAudioStream);
+        LoopReader reader(decoder);
+        MusicLoop loop;
+        bool playing = false, eof = false;
+        float gain = -1;
+        while (!left()) {
+            MusicLoop wanted;
+            {
+                std::lock_guard guard(lock_);
+                wanted = loop_;
+            }
+            if (wanted != loop) reader.set(loop = wanted);
+            if (const double to = seek_.exchange(-1); to >= 0) {
+                if (stream) SDL_ClearAudioStream(stream.get());
+                reader.seek(uint64_t(std::min(to, std::max(0., duration - .05)) * decoder.rate));
+                eof = false;
+            }
+            if (play_ && !stream) { // the first time only: a menu that stays silent opens no device
+                stream.reset(SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr));
+                if (!stream) play_ = false;
+            }
+            int queued = 0;
+            if (auto *s = stream.get()) {
+                if (gain != gain_ && !SDL_SetAudioStreamGain(s, gain = gain_)) return;
+                queued = SDL_GetAudioStreamQueued(s);
+                if (queued < 0) return;
+                if (play_ && !eof && queued < int(decoder.rate / 10) * stride) {
+                    const unsigned got = reader.read(buffer.data(), 2048);
+                    if (!got) eof = true, SDL_FlushAudioStream(s);
+                    else if (!SDL_PutAudioStreamData(s, buffer.data(), int(got) * stride)) return;
+                    else queued += int(got) * stride;
+                }
+                if (eof && play_ && !queued && SDL_GetAudioStreamAvailable(s) == 0) { // the end: ready to start again
+                    play_ = false;
+                    reader.seek(0);
+                    eof = false;
+                }
+                if (playing != play_) {
+                    playing = play_;
+                    if (!(playing ? SDL_ResumeAudioStreamDevice(s) : SDL_PauseAudioStreamDevice(s))) return;
+                }
+            }
+            {
+                std::lock_guard guard(lock_);
+                view_.playing = playing;
+                view_.position = double(reader.heard(uint64_t(queued / stride))) / decoder.rate;
+            }
+            std::this_thread::sleep_for(6ms);
         }
     }
 }

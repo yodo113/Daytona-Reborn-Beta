@@ -166,8 +166,8 @@ def main():
     else:
         run(build_cmd + ["--parallel"])  # the game (daytona, m2run) and the check tools
     if courses:
-        run(["ctest", "--test-dir", build, "-C", args.config, "-R", "^extra_courses$",
-             "--no-tests=error", "--output-on-failure"])
+        # Run directly: ctest is not on every player's PATH, even when cmake is.
+        run([tool(build, args.config, "test_extra_courses")])
         try:
             setup_courses.install(courses, Path(tool(build, args.config, "daytona")).parent)
         except (OSError, ValueError) as exc:

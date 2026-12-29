@@ -22,6 +22,9 @@ class PinnedDependencyTests(unittest.TestCase):
              patch.object(SETUP, "EXTERN", tmp), patch.object(SETUP, "WINDOWS", True):
             dest = Path(tmp, "sdl3")
             dest.mkdir()
+            # Model the LF checkout (core.autocrlf=false) even on a PC with core.autocrlf=true.
+            subprocess.run(["git", "init", "-q", str(dest)], check=True)
+            subprocess.run(["git", "-C", str(dest), "config", "--local", "core.autocrlf", "false"], check=True)
             source = dest / "file.c"
             source.write_bytes(b"old\n")
             patches = Path(tmp, "patches", "sdl3")

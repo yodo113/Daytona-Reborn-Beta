@@ -56,7 +56,7 @@ struct Face {
         d->AddRectFilled(p(x,y),p(x+w,y+h),col,rounding*s);
     }
     void text(float x,float y,float size,ImU32 col,const char *label) const {
-        d->AddText(ImGui::GetFont(),size*s,p(x,y),col,label);
+        if (size * s > 0) d->AddText(ImGui::GetFont(),size*s,p(x,y),col,label);
     }
     void title(const FolderPlayer::Status &song,float x,float y,float room,ImU32 ink,bool lcd) const {
         const auto &name = song.title;

@@ -124,10 +124,10 @@ msgid "M O D E L   2    /    É D I T I O N   P C"
 msgstr "MODEL 2    /    PC版"
 
 msgid "Joueur 1"
-msgstr ""
+msgstr "プレイヤー1"
 
 msgid "Joueur 2"
-msgstr ""
+msgstr "プレイヤー2"
 
 msgid "Préparation de la course..."
 msgstr "レースを準備中…"
@@ -136,10 +136,10 @@ msgid "Course solo"
 msgstr "シングルレース"
 
 msgid "Préparation de la course à deux…"
-msgstr ""
+msgstr "2人レースを準備中…"
 
 msgid "Quitter la course à deux"
-msgstr ""
+msgstr "2人レースを終了"
 
 msgid "Retour"
 msgstr "戻る"
@@ -196,7 +196,7 @@ msgid "Réglages"
 msgstr "設定"
 
 msgid "Volants"
-msgstr ""
+msgstr "ハンドル"
 
 msgid "Quitter"
 msgstr "終了"
@@ -217,22 +217,22 @@ msgid "Expérimental : Beginner, un écran par joueur. J1 : volant ou clavier. J
 msgstr ""
 
 msgid "Ombres"
-msgstr ""
+msgstr "影"
 
 msgid "Lumière du ciel"
-msgstr ""
+msgstr "空の光"
 
 msgid "Lissage 120 i/s"
-msgstr ""
+msgstr "120fps補間"
 
 msgid "Pris en compte au prochain lancement du jeu"
-msgstr ""
+msgstr "次回のゲーム起動時に反映"
 
 msgid "Demande le rendu Matériel (Réglages > Affichage)"
 msgstr ""
 
 msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
-msgstr ""
+msgstr "2人プレイ   /   2画面"
 
 msgid "%s   /   %d × %d"
 msgstr "%s   /   %d × %d"
@@ -1233,6 +1233,87 @@ msgstr ""
 msgid "Écrit dans daytona.log chaque appui et relâchement, les affectations relues et les actions reçues en course. Utile pour un signalement."
 msgstr ""
 
+msgid "Course"
+msgstr "レース"
+
+msgid "Joueurs"
+msgstr "プレイヤー"
+
+msgid "Circuit"
+msgstr "コース"
+
+msgid "Un bouton apparaît sur l'accueil dès qu'une version plus récente existe."
+msgstr "新しいバージョンがあると、ホーム画面にボタンが表示されます。"
+
+msgid "Affiche en course le nombre d'images par seconde."
+msgstr "レース中に1秒あたりのフレーム数を表示します。"
+
+msgid "Le système qui pilote la carte graphique. Automatique convient presque toujours."
+msgstr "グラフィックカードを動かす仕組みです。ほとんどの場合「自動」で問題ありません。"
+
+msgid "La fenêtre prend toute la place, sans passer en plein écran."
+msgstr "全画面にせずに、ウィンドウを最大まで広げます。"
+
+msgid "Le jeu occupe tout l'écran."
+msgstr "ゲームを画面全体に表示します。"
+
+msgid "Sur un écran large, le temps, la position et la minicarte vont vers les bords au lieu de rester au centre."
+msgstr "ワイド画面では、タイム、順位、ミニマップを中央ではなく画面の端に表示します。"
+
+msgid "Ignore les petits mouvements du stick près du centre."
+msgstr "スティックの中央付近の小さな動きを無視します。"
+
+msgid "À activer si la voiture tourne du mauvais côté."
+msgstr "車が逆方向に曲がる場合にオンにします。"
+
+msgid "Ignore les petits mouvements du volant près du centre."
+msgstr "ハンドルの中央付近の小さな動きを無視します。"
+
+msgid "À activer si le volant pousse du mauvais côté."
+msgstr "ハンドルが逆方向に押される場合にオンにします。"
+
+msgid "Le son du jeu en entier."
+msgstr "ゲーム全体の音量です。"
+
+msgid "Coupe tout le son du jeu."
+msgstr "ゲームの音をすべて消します。"
+
+msgid "La musique seulement."
+msgstr "音楽だけの音量です。"
+
+msgid "Vos morceaux remplacent la musique du circuit."
+msgstr "コースの音楽の代わりに自分の曲を流します。"
+
+msgid "Montre le lecteur de musique pendant la course."
+msgstr "レース中に音楽プレーヤーを表示します。"
+
+msgid "OUI"
+msgstr "オン"
+
+msgid "NON"
+msgstr "オフ"
+
+msgid "RTX Dynamic Vibrance n'est pas disponible dans cette version."
+msgstr "このバージョンでは RTX Dynamic Vibrance を利用できません。"
+
+msgid "TROIS JOUEURS"
+msgstr "3人プレイ"
+
+msgid "Joueur 3"
+msgstr "プレイヤー3"
+
+msgid "Préparation de la course à trois…"
+msgstr "3人レースを準備中…"
+
+msgid "1 joueur (solo)"
+msgstr "1人（ソロ）"
+
+msgid "2 joueurs en local"
+msgstr "2人（ローカル）"
+
+msgid "3 joueurs en local (expérimental)"
+msgstr "3人（ローカル・試験版）"
+
 # Plus utilisés (no longer used):
 #~ msgid "Réseau"
 
@@ -1473,16 +1554,16 @@ msgstr "マイプレイリスト"
 msgid "Afficher dans le HUD"
 msgstr "HUD に表示"
 
-msgid "Aléatoire"
+msgid "Au hasard"
 msgstr "シャッフル"
 
-msgid "Un morceau en boucle"
+msgid "Un seul morceau"
 msgstr "1曲リピート"
 
-msgid "Boucle complète"
+msgid "Toute la liste"
 msgstr "全曲リピート"
 
-msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgid "Toute la liste en boucle, un seul morceau en boucle, ou au hasard."
 msgstr "全曲リピート、1曲リピート、シャッフルを切り替えます。"
 
 msgid "Choisir un dossier..."
@@ -1694,3 +1775,66 @@ msgstr "WhatsApp を開けませんでした。リンクをコピーしてくだ
 
 msgid "Mises à jour"
 msgstr "アップデート"
+
+msgid "Répéter une partie (A-B)"
+msgstr "一部分をリピート（A-B）"
+
+msgid "Aucun morceau dans ce dossier."
+msgstr "このフォルダーに曲がありません。"
+
+msgid "Morceau"
+msgstr "曲"
+
+msgid "Le morceau à écouter et à régler ici."
+msgstr "ここで聴いて設定する曲です。"
+
+msgid "Lecture du morceau..."
+msgstr "曲を読み込み中..."
+
+msgid "Écouter"
+msgstr "聴く"
+
+msgid "Placer A ici"
+msgstr "ここを A に"
+
+msgid "Placer B ici"
+msgstr "ここを B に"
+
+msgid "Effacer A-B"
+msgstr "A-B を消す"
+
+msgid "La partie jaune se répète. Fais glisser A et B pour la changer."
+msgstr "黄色の部分がくり返されます。A と B をドラッグして変えられます。"
+
+msgid "A est placé. Au bon moment, appuie encore pour placer B."
+msgstr "A を置きました。よいところでもう一度押すと B が置かれます。"
+
+msgid "Écoute le morceau. Au bon moment, appuie sur Placer A ici."
+msgstr "曲を聴いて、よいところで「ここを A に」を押します。"
+
+msgid "Active « Ma liste de lecture » pour l'entendre en course."
+msgstr "レースで聴くには「マイプレイリスト」をオンにします。"
+
+msgid "En course : le début du morceau, puis la partie A-B en boucle."
+msgstr "レース中：曲の始めから流れ、そのあと A-B をくり返します。"
+
+msgid "Touches du lecteur"
+msgstr "プレーヤーのキー"
+
+msgid "Images par seconde en course (touche F4)"
+msgstr "レース中のフレームレート（F4 キー）"
+
+msgid "Un PC et un écran. Manette, volant ou clavier."
+msgstr "PC 1台と画面 1つ。ゲームパッド、ハンドル、またはキーボード。"
+
+msgid "Un PC et deux écrans, un par joueur. Deux manettes, ou le joueur 1 au volant ou au clavier."
+msgstr "PC 1台と画面 2つ（1人に1つ）。ゲームパッド 2つ、またはプレイヤー1がハンドルかキーボード。"
+
+msgid "Un PC et trois écrans, un par joueur. Joueur 1 au volant ou au clavier, une manette pour chacun des autres. S'il manque un écran, les trois images partagent le premier."
+msgstr "PC 1台と画面 3つ（1人に1つ）。プレイヤー1はハンドルかキーボード、ほかの2人はゲームパッド。画面が足りない場合は、3人の映像を最初の画面に並べて表示します。"
+
+msgid "Reflets sur les vitres"
+msgstr "窓ガラスの映り込み"
+
+msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
+msgstr "リアガラスに空と周囲の景色を反映します。Direct3D 12 専用。次回起動時に反映。"

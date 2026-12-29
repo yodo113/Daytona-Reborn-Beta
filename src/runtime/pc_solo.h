@@ -147,6 +147,13 @@ public:
     // Only meaningful after a confirmed start. Leave the finish and results
     // visible, but never reveal a subsequent cabinet entry/selection screen.
     template <class Board> static bool back_to_menu(Board &board) { return board.read_byte(mode_address) < race; }
+    // The circuit the guest has loaded (RaceCourse as int), -1 for none of the three.
+    template <class Board> static int course(Board &board) {
+        const uint8_t loaded = board.read_byte(course_address);
+        for (int i = 0; i < 3; ++i)
+            if (guest_course[i] == loaded) return i;
+        return -1;
+    }
     template <class Board> static bool in_attract(Board &board) { return board.read_byte(mode_address) == attract; }
     template <class Board> static bool in_race(Board &board) { return board.read_byte(mode_address) == race; }
 

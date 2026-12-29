@@ -251,6 +251,72 @@ float3 moonOverCoast(float3 sky,float2 pixel,float cloud,out float emission) {
 }
 
 
+// Beginner only. Waxing gibbous above the infield as the pack crosses the stripe.
+// The axis is fixed in track space, so the moon can go behind the stands.
+// The two cloud samples cross-fade while drifting, with no seam at 60 seconds.
+float ovalCirrus(float2 p,float clock) {
+    float f=frac(clock);
+    float2 travel=float2(6.5,-.58);
+    float a=lunarGrain(p-f*travel);
+    float b=lunarGrain(p+(1.-f)*travel);
+    return lerp(a,b,f*f*(3.-2.*f));
+}
+float3 beginnerMoon(float3 sky,float2 pixel,float cloud,out float emission) {
+    emission=1.;
+    const float3 aim=normalize(float3(.968,.246,-.032));
+    float3 axis=aim.x*worldAxis[0].xyz+aim.y*worldAxis[1].xyz+aim.z*worldAxis[2].xyz;
+    if(axis.z<=.001) return sky;
+    float2 delta=pixel*projection.xy+projection.zw-axis.xy/axis.z;
+    delta.x*=abs(projection.y/projection.x);
+    float rr=dot(delta,delta);
+    [branch] if(rr>.34) return sky;
+    const float radius=.092;
+    float dist=sqrt(rr);
+    float aa=abs(projection.y)*.72;
+    float2 up=worldAxis[1].xy;
+    up*=rsqrt(max(1e-6,dot(up,up)));
+    float2 p=float2(dot(delta,float2(up.y,-up.x)),dot(delta,up))/radius;
+    float fade=1.-smoothstep(.17,.34,rr);
+    float2 flow=float2(.62*p.x,2.8*(p.y+.14*p.x));
+    float time=seconds/60.;
+    float strand=ovalCirrus(flow+float2(2.3,-3.6),time)
+          +.37*ovalCirrus(flow*2.45+float2(-6.5,1.2),time*2.);
+    float haze=smoothstep(.34,.97,cloud);
+    float silk=smoothstep(.05,.47,strand+.13*haze);
+    float halo=exp2(-rr*32.)+.30*exp2(-rr*185.);
+    float outer=exp2(-rr*12.)*fade;
+    float3 air=sky+fade*halo*float3(.087,.137,.228)
+        +outer*(.048+.19*haze+.122*silk)*float3(.52,.68,.91);
+    float cover=1.-smoothstep(radius-aa,radius+aa,dist);
+    [branch] if(cover<=0.) return air;
+    emission=1.-cover;
+    // Lighter limb, one cool night sliver and broad seas at arcade resolution.
+    float limb=sqrt(saturate(1.-dot(p,p)));
+    float light=dot(float3(p,limb),normalize(float3(.78,.24,.59)));
+    float2 q=float2(.946*p.x+.324*p.y,-.324*p.x+.946*p.y);
+    float2 warp=float2(lunarGrain(q*5.7),lunarGrain(q*6.1+13.75));
+    float rock=lunarGrain(q*16.)+.42*lunarGrain(q*34.);
+    float2 g=q+warp*.18+.05*rock;
+    float basin=max(lunarBasin(g,float2(-.29,.44),float2(.32,.26)),
+                    lunarBasin(g,float2(-.61,.10),float2(.26,.45)));
+    basin=max(basin,.88*lunarBasin(g,float2(-.32,-.20),float2(.21,.18)));
+    basin=max(basin,lunarBasin(g,float2(.20,.36),float2(.19,.22)));
+    basin=max(basin,lunarBasin(g,float2(.39,.10),float2(.255,.18)));
+    basin=max(basin,.85*lunarBasin(g,float2(.54,-.16),float2(.148,.14)));
+    float2 c=q+warp*.038;
+    float ridges=.24*lunarSplash(c,lunarCraters[0],1.02)+.14*lunarSplash(c,lunarCraters[3],.58);
+    [unroll] for(int k=0;k<19;++k) ridges+=lunarCrater(c,lunarCraters[k]);
+    float albedo=.715+.182*rock+.105*warp.y+ridges;
+    float3 rockColor=lerp(float3(1.,.949,.821),float3(.53,.58,.64),basin)*albedo;
+    float3 dark=sky*.58+float3(.072,.104,.163)*albedo;
+    float3 day=rockColor*(.72+.56*sqrt(saturate(light)));
+    float3 moon=lerp(dark,day,smoothstep(-.047,.064,light+.075*rock));
+    moon+=float3(.056,.074,.091)*pow(1.-limb,3.);
+    float3 veil=air+float3(.14,.156,.195);
+    moon=lerp(moon,veil,.28*silk+.085*haze);
+    return lerp(air,clamp(moon,.0,.97),cover);
+}
+
 float4 ps_tiles_back(QuadOut i) : SV_Target {
     float4 day=day_backdrop(i);
     if (enabled<.5) return day;
@@ -266,7 +332,12 @@ float4 ps_tiles_back(QuadOut i) : SV_Target {
         return float4(sky,emission);
     }
     float3 sky=float3(.009,.019,.052)+cloud*float3(.065,.083,.15);
-    if (enabled>1.5) sky+=projectorAir(viewRay(i.pos.xy),2000.)*(1.-.40*nightDim);
+    if (enabled>1.5) {
+        float emission;
+        sky=beginnerMoon(sky,i.pos.xy,cloud,emission);
+        sky+=projectorAir(viewRay(i.pos.xy),2000.)*(1.-.40*nightDim);
+        return float4(sky,emission);
+    }
     return float4(sky,1);
 }
 

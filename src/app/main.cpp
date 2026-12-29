@@ -65,6 +65,7 @@
 #include "app/gpu/vehicle_window_light.h"
 #endif
 #include "app/launcher.h"
+#include "app/update_button.h"
 #include "app/i18n.h"
 #include "app/native_audio.h"
 #ifndef M2_MOBILE
@@ -91,8 +92,8 @@
 #ifdef M2_MOBILE
 #include "app/touch_overlay.h"
 #else
-#include "app/gpu/home_scene.h"
 #include "app/gpu/hardware_present_trace.h"
+#include "app/frame_counter.h"
 #include "app/home_menu.h"
 #ifdef M2_EXTRA_COURSES
 #include "app/course_pack.h"
@@ -1039,12 +1040,13 @@ int main(int argc, char **argv) {
 
 #ifndef M2_MOBILE
     app::HomeMenu home_menu;
-    app::HomeScene home_scene;
-    const bool home_3d = (pc_home || pair.seat) && home_scene.init(dev, ii.ColorTargetFormat);
     if (pc_home || pair.seat) {
-        if (!home_3d) SDL_Log("3D home unavailable on this GPU backend: %s", SDL_GetError());
         ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         home_menu.init();
+        home_menu.set_cars(app::load_car_model(app::Config::pref_dir() + "voitures.bin"));
+        if (const char *base = SDL_GetBasePath()) // the added layouts, from their installed files
+            for (unsigned i = 3; i < app::courses::count; ++i)
+                home_menu.set_course_map(i, app::read_course_map(std::filesystem::u8path(base) / "courses" / ("cs" + std::to_string(i)) / "main_data.bin"));
         if (start_solo) home_menu.select(*start_solo, start_layout);
     } else {
         ImGui::GetIO().Fonts->AddFontDefaultVector(); // the launcher's, with the other scripts merged in
@@ -1063,7 +1065,7 @@ int main(int argc, char **argv) {
         const SDL_GPUTextureCreateInfo info{SDL_GPU_TEXTURETYPE_2D, ii.ColorTargetFormat,
             SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, Uint32(window_width), Uint32(window_height),
             1, 1, SDL_GPU_SAMPLECOUNT_1, 0};
-        capture_image = home_3d ? SDL_CreateGPUTexture(dev, &info) : nullptr;
+        capture_image = SDL_CreateGPUTexture(dev, &info);
         if (!capture_image) {
             SDL_Log("Home capture setup failed: %s", SDL_GetError());
             capture_status = 1;
@@ -1074,13 +1076,14 @@ int main(int argc, char **argv) {
     // Hardware renderer (launcher > Renderer): the 3D on the GPU. If it cannot
     // start here, the software renderer is used and the launcher says why.
     app::GpuRenderer gpu;
+    gpu.request_glass(cfg.glass_reflections);
     if (!gpu.init(dev, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM))
         std::fprintf(stderr, "daytona: hardware renderer unavailable: %s\n", gpu.error().c_str());
 #ifndef M2_MOBILE
     // Halos et eclats des feux, de nuit seulement (Direct3D 12, rendu materiel).
     app::NightGlow night_glow;
     nightona::dim = float(cfg.night_dim) * 0.01f;
-    if (nightona::requested() && gpu.ok() && cfg.uses_hardware_renderer()) {
+    if (gpu.ok() && cfg.uses_hardware_renderer()) { // by day too: the home's demo can turn to night
         const char *driver = SDL_GetGPUDeviceDriver(dev);
         if (driver && std::strcmp(driver, "direct3d12") == 0 && night_glow.init(dev, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM))
             std::printf("daytona: night glow ready (halo %d%%, star %d%%)\n", cfg.night_glow, cfg.night_star);
@@ -1199,6 +1202,7 @@ int main(int argc, char **argv) {
     int shown_scale = 1;
 
     app::Launcher launcher(cfg, window);
+    launcher.billboard().set_eyes(app::load_beginner_eyes(app::Config::pref_dir() + "panneau.bin"));
 #ifndef M2_MOBILE
     if (pc_home) launcher.set_fonts(home_menu.display_font(), home_menu.body_font()); // the settings in the home's type
     SDL_GPUTexture *hud_preview = nullptr;
@@ -1253,7 +1257,10 @@ int main(int argc, char **argv) {
                 SDL_ReleaseGPUTransferBuffer(dev, upload);
             }
             if (!ok && home_logo) SDL_ReleaseGPUTexture(dev, home_logo), home_logo = nullptr;
-            if (home_logo) home_menu.set_logo((ImTextureID)(intptr_t)home_logo, int(frames), int(columns));
+            if (home_logo) {
+                home_menu.set_logo((ImTextureID)(intptr_t)home_logo, int(frames), int(columns));
+                launcher.billboard().set_logo((ImTextureID)(intptr_t)home_logo, int(frames), int(columns));
+            }
         }
         SDL_free(bytes);
     }
@@ -1319,6 +1326,7 @@ int main(int argc, char **argv) {
         save_file(nv_file("ioboard_eeprom.bin"), game->board().io().eeprom);
         save_file(backup_file(nv_length), game->board().backup_ram());
     };
+    app::CarSource car_source; // until the home has its two cars
     auto start_game = [&](bool solo_mode = false, unsigned extra_id = 0) {
         save_nv();
         pose_session = last_render_was_pose = false;
@@ -1348,6 +1356,12 @@ int main(int argc, char **argv) {
         native_active = pair.seat <= 1 && (cfg.native_audio || timed_audio_active);
         try {
             auto images = rt::import_rom_set(cfg.rom_path);
+#ifndef M2_MOBILE
+            if (!extra_id && !(home_menu.has_cars() && launcher.billboard().has_eyes())) car_source = app::CarSource(images.polygons, images.textures, images.main_data); // read once the game has loaded its textures
+            if (!extra_id) // the circuits in relief on the home, drawn from the player's own ROM
+                for (unsigned i = 0; i < 3; ++i) // their records: Three Seven, Seaside, Dinosaur
+                    if (!home_menu.has_course_map(i)) home_menu.set_course_map(i, app::read_course_map(images.main_data, i ? 3 - i : 0));
+#endif
 #ifdef M2_EXTRA_COURSES
             if (extra_id) {
                 const char *base = SDL_GetBasePath();
@@ -1558,6 +1572,8 @@ int main(int argc, char **argv) {
                 ? 0.f : cfg.volume * cfg.music_volume;
             if (launcher.refresh_music()) player.close();
             player.configure(cfg.player.enabled, cfg.player.folder(cfg.music_directory));
+            player.loops(cfg.player.loops);
+            launcher.preview_tick();
             player.sync(race, in_launcher || local_menu || !running, gain, cfg.player.mode);
             if (in_launcher && cfg.player.enabled) {
                 const auto status = player.status();
@@ -1694,6 +1710,10 @@ int main(int argc, char **argv) {
 #ifndef M2_MOBILE
     const auto net_test = app::NetTest::from_environment(!join_code.empty());
     const uint64_t net_test_start = SDL_GetTicksNS();
+#endif
+#ifndef M2_MOBILE
+    app::FrameCounter frame_counter;
+    unsigned long long counted_frame = 0;
 #endif
     while (running) {
 #ifndef M2_MOBILE
@@ -2114,6 +2134,13 @@ int main(int argc, char **argv) {
             if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat &&
                 !(e.key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI)) &&
                 music_press(e.key.scancode,false)) continue;
+            if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F4 && !in_launcher &&
+                !(e.key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI)) &&
+                std::none_of(std::begin(cfg.controls.bind), std::end(cfg.controls.bind),
+                             [](const auto &b) { return b.key == SDL_SCANCODE_F4; })) { // a driving key keeps its use
+                cfg.show_fps = !cfg.show_fps;
+                cfg.save();
+            }
             const bool back = (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_ESCAPE) ||
                 (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST);
             if (pair.seat) {
@@ -2259,6 +2286,41 @@ int main(int argc, char **argv) {
             have_frame = false;
         }
         const bool attract_bg = attract_home && game != nullptr;
+#ifdef _WIN32
+        {   // The demo in the light chosen on the home, day or night, at once. The
+            // night's lamps belong to a circuit: the one the demo is racing. A
+            // race itself keeps the light its process started with.
+            static int demo_course = -1; // whose lamps we lit
+            const bool wanted = attract_bg ? cfg.night_mode && home_menu.local_players() == 1 && !app::courses::extra(home_menu.layout())
+                                           : night_at_start;
+            const bool followed = gpu.set_night(wanted);
+            home_menu.set_night_live(attract_bg && followed);
+            const bool light = attract_bg && gpu.night() && rt::PcSolo::in_attract(game->board());
+            const int course = light ? rt::PcSolo::course(game->board()) : -1;
+            if (attract_bg && course != demo_course) { // never once a race is starting: it has set its own
+                rua::beginner = course == 0;
+                rt::Geo::set_scenery_course(course);
+                demo_course = course;
+            } else if (!attract_bg) demo_course = -2; // to be set again
+        }
+#endif
+        // The two cars of the gearbox screen, and the eyes of the billboard on
+        // Beginner for the settings: the game has their textures from
+        // its 190th picture until its demo races replace a few, after 3000.
+        if (game && car_source && game->board().frame() >= 220) {
+            if (game->board().frame() < (rt::PcSolo::in_attract(game->board()) ? 2900u : 420u)) {
+                auto cars = app::read_car_model(car_source, game->board().video_mem());
+                if (cars) {
+                    app::save_car_model(nv_file("voitures.bin"), cars); // the player's own folder only
+                    home_menu.set_cars(std::move(cars));
+                }
+                if (auto eyes = app::read_beginner_eyes(game->board().video_mem())) {
+                    app::save_beginner_eyes(nv_file("panneau.bin"), eyes);
+                    launcher.billboard().set_eyes(std::move(eyes));
+                }
+            }
+            car_source = {}; // else at the next start of the game
+        }
         gpu.hide_front = attract_bg; // its demo without PUSH START, FREEPLAY and logos (hardware renderer)
 #else
         const bool attract_bg = false;
@@ -2884,7 +2946,7 @@ int main(int argc, char **argv) {
                     if (lit) gpu.apply_shadow(cmd, raster_target);
                 }
                 // apres les ombres, avant le niveau 1 : les halos suivent l'image affichee
-                night_glow.apply(cmd, raster_target, raster_width * aa, raster_height * aa, aa,
+                if (nightona::requested()) night_glow.apply(cmd, raster_target, raster_width * aa, raster_height * aa, aa,
                                  cfg.night_glow, cfg.night_star);
                 nightona::dim = float(cfg.night_dim) * 0.01f; // reglable en course (image suivante)
                 if (aa > 1) SDL_GenerateMipmapsForGPUTexture(cmd, raster_target);
@@ -2943,6 +3005,7 @@ int main(int argc, char **argv) {
         }
         bool music_overlay = !in_launcher && !local_menu && !solo && !hub_hidden() &&
                              cfg.player.visible && player.active();
+        const bool fps_overlay = cfg.show_fps && game && !in_launcher && !local_menu && !solo && !hub_hidden();
         const bool cassette = app::MusicPanel::is_tape(cfg.player.skin);
         const float music_level = (cfg.mute || player.muted()) ? 0.f : cfg.music_volume;
         if (music_overlay && cassette) {
@@ -2977,7 +3040,7 @@ int main(int argc, char **argv) {
 #ifdef M2_MOBILE
             || game != nullptr
 #else
-            || draw_home || music_overlay || reveal < 1.f
+            || draw_home || music_overlay || fps_overlay || reveal < 1.f
 #endif
         ) {
             ImGui_ImplSDLGPU3_NewFrame();
@@ -3006,14 +3069,7 @@ int main(int argc, char **argv) {
             ImGui::NewFrame();
 #ifndef M2_MOBILE
             if (draw_home) {
-                if (attract_shown) { // the menu's side darkened over the live picture, for reading
-                    const auto *view = ImGui::GetMainViewport();
-                    const float edge = view->Size.x * 0.46f;
-                    auto *back = ImGui::GetBackgroundDrawList();
-                    const ImU32 dark = IM_COL32(6, 14, 22, 225), clear = IM_COL32(6, 14, 22, 0);
-                    back->AddRectFilledMultiColor(view->Pos, {view->Pos.x + edge, view->Pos.y + view->Size.y},
-                                                  dark, clear, clear, dark);
-                }
+                home_menu.set_live(attract_shown);
                 home_menu.set_hdr(hdr_active, hdr10, hdr_reason);
                 {   // the quick switches: the settings' own values
                     app::HomeMenu::Quick quick;
@@ -3025,17 +3081,24 @@ int main(int argc, char **argv) {
                     home_menu.set_quick(quick);
                 }
                 home_menu.set_game_length(cfg.game_length);
+                home_menu.set_update("", app::update_busy());
                 const auto home_action = home_menu.draw(pc_race || (local_screen && pair.raced), solo || hub_screen || (local_screen && !pair.raced),
                     cfg.night_mode, local_screen && in_launcher ? launcher.error().c_str() : home_message.c_str(), 1.f, [&] {
                     return wheel_screen.draw_preview(cfg, devices);
                 }, pair.seat, cfg.original_track, pair.seats, &cfg);
                 if (home_menu.quick_changed()) cfg.save();
+                if (home_menu.language_changed()) {
+                    cfg.language = app::i18n::current();
+                    cfg.save();
+                    launcher.language_changed();
+                }
                 if (home_menu.game_length_changed()) { // the next race's laps, kept for every player
                     cfg.game_length = home_menu.game_length();
                     rt::PcSolo::game_length = unsigned(cfg.game_length);
                     cfg.save();
                 }
                 switch (home_action) {
+                case app::HomeMenu::Update: app::check_for_updates(window); break;
 #ifdef _WIN32
                 case app::HomeMenu::MusicChanged: cfg.save(); break;
                 case app::HomeMenu::Day:
@@ -3155,6 +3218,7 @@ int main(int argc, char **argv) {
                     app::draw_race_music(cfg.player,deck.shown,deck.volume,aspect,deck.travel,model);
                 } else app::draw_race_music(cfg.player,player.status(),music_level,aspect,0.,cfg.player.skin);
             }
+            if (fps_overlay && !draw_home) app::draw_frame_counter(frame_counter.value());
             if (!draw_home && !in_launcher && reveal < 1.f) {
                 const auto *view = ImGui::GetMainViewport();
                 ImGui::GetForegroundDrawList()->AddRectFilled(view->Pos,
@@ -3203,9 +3267,7 @@ int main(int argc, char **argv) {
 #endif
             bool painted = false;
 #ifndef M2_MOBILE
-            if (draw_home && home_3d && !attract_shown)
-                painted = home_scene.render(cmd, target, sw, sh, capture_image ? 3.0 : double(now) / 1e9, 1.f);
-            if (capture_image && !painted) capture_status = 1;
+            // the menu paints its own background when the races do not run behind it
             if (have_frame && (!draw_home || attract_shown))
 #else
             if (have_frame)
@@ -3406,6 +3468,11 @@ int main(int argc, char **argv) {
                 }
             }
             if(swap && submitted && game) pair.rendered(game->frames());
+            // Without smoothing the display may show the same game picture twice: counted once.
+            if (swap && submitted && game && !in_launcher && (pose_polys || game->frames() != counted_frame)) {
+                counted_frame = game->frames();
+                frame_counter.picture(SDL_GetTicksNS());
+            }
             if (present_trace) {
                 const bool eligible = swap && pc_race && !in_launcher && have_frame &&
                                       !draw_home && !draw && !hardware && reveal >= 1.f;
@@ -3468,7 +3535,6 @@ int main(int argc, char **argv) {
         hardware_trace.reset();
     }
     vibrance::close();
-    home_scene.shutdown();
     hdr_present.reset();
     sdr_curve.reset(); // before the device goes
     night_glow.reset(); // release the night passes before SDL destroys their device

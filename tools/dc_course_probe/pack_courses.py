@@ -5,11 +5,14 @@ from contextlib import contextmanager
 from pathlib import Path
 import os
 import re
+import shutil
 import struct
 import subprocess
 import tempfile
+from zipfile import BadZipFile, ZipFile
 from zlib import crc32
 
+from chd import extract_track3
 from probe import Disc, check
 from prepare_pixie import REGIONS, UNCHANGED, verify_program
 
@@ -78,13 +81,85 @@ def staged_output(output, expected=None):
         pack.rename(output)
 
 
+CUE_LIMIT, TRACK_LIMIT = 65536, 1200000000
+
+
+def disc_kind(path):
+    """".zip", ".7z" or ".chd" by what the file holds, as a disc may carry the other's name; else its extension."""
+    with path.open("rb") as stream:
+        start = stream.read(8)
+    if start[:6] == b"7z\xbc\xaf\x27\x1c":
+        return ".7z"
+    if start == b"MComprHD":
+        return ".chd"
+    return ".zip" if start[:4] == b"PK\x03\x04" else path.suffix.lower()
+
+
+def track_name(text):
+    """The file of data track 3 in a cue sheet: a plain name, never a path."""
+    filename = track = None
+    for line in text.splitlines():
+        line = line.strip()
+        if re.match(r'FILE\b', line, re.I):
+            match = re.fullmatch(r'FILE\s+"([^"/\\:]+\.bin)"\s+BINARY', line, re.I)
+            check(match is not None, "Expected local BIN files next to the cue")
+            filename = match[1]
+        if re.match(r'TRACK\s+0*3\b', line, re.I):
+            check(track is None and filename and re.fullmatch(r'TRACK\s+0*3\s+MODE1/2352', line, re.I),
+                  "Expected a single raw data track 3")
+            track = filename
+    check(track, "Missing local Track 3")
+    return track
+
+
+def unpack_zip(archive, temp):
+    """The cue sheet and its data track, wherever they are in the archive."""
+    try:
+        with ZipFile(archive) as disc:
+            cues = [m for m in disc.infolist() if m.filename.lower().endswith(".cue")]
+            check(len(cues) == 1, "Expected one .cue in this .zip: it is not the Dreamcast disc")
+            check(cues[0].file_size <= CUE_LIMIT, "Unexpected cue sheet")
+            sheet = disc.read(cues[0])
+            name = track_name(sheet.decode("utf-8-sig"))
+            track = cues[0].filename.rpartition("/")[0]
+            track = (track + "/" if track else "") + name
+            members = [m for m in disc.infolist() if m.filename.lower() == track.lower()]
+            check(len(members) == 1, "Missing in this .zip: " + name)
+            check(members[0].file_size <= TRACK_LIMIT, "Unexpected member size: " + name)
+            # Keep member names away from Windows devices and reserved paths.
+            check(not Path(name).is_reserved() and not any(ord(c)<32 or c in '<>|?*' for c in name), "Invalid track name")
+            with disc.open(members[0]) as source, (temp / name).open("xb") as out:
+                shutil.copyfileobj(source, out, 1024 * 1024)
+    except (BadZipFile, NotImplementedError, RuntimeError) as exc:  # damaged, exotic or with a password
+        raise ValueError(f"Cannot read this .zip: {exc}") from exc
+    cue = temp / "disc.cue"
+    cue.write_bytes(sheet)
+    return cue
+
+
+def unpack_chd(disc, temp):
+    """Data track 3 of a GD-ROM image, with a cue sheet for it."""
+    with (temp / "track03.bin").open("xb") as out:
+        extract_track3(disc, out)
+    cue = temp / "disc.cue"
+    cue.write_text('FILE "track03.bin" BINARY\n  TRACK 03 MODE1/2352\n    INDEX 01 00:00:00\n', encoding="ascii")
+    return cue
+
+
 def unpack_us(archive, temp):
     """Only read the US cue and data track. No names or paths supplied by the archive."""
-    tar = Path(os.environ["SystemRoot"]) / "System32/tar.exe" if os.name == "nt" else "bsdtar"
+    if os.name == "nt":
+        read = [Path(os.environ["SystemRoot"]) / "System32/tar.exe", "-xOf"]
+    elif tar := shutil.which("bsdtar"):
+        read = [tar, "-xOf"]
+    else:
+        seven = next(filter(None, map(shutil.which, ("7z", "7zz", "7za", "7zr"))), None)
+        check(seven is not None, "Nothing here opens .7z files: extract the disc, then choose its .cue")
+        read = [seven, "x", "-so", "-bd"]
 
     def extract(name, limit):
         with (temp / name).open("xb") as out, subprocess.Popen(
-                [tar, "-xOf", archive, name], stdout=subprocess.PIPE) as proc:
+                [*read, archive, name], stdout=subprocess.PIPE) as proc:
             try:
                 while chunk := proc.stdout.read(1024 * 1024):
                     check(out.tell() + len(chunk) <= limit, "Unexpected member size: " + name)
@@ -98,27 +173,16 @@ def unpack_us(archive, temp):
     # Each member needs a full pass over the solid archive: read both at once.
     with ThreadPoolExecutor(2) as pool:
         members = [pool.submit(extract, name, limit) for name, limit in (
-            (cue.name, 65536), ("Daytona USA (USA) (Track 3).bin", 1200000000))]
+            (cue.name, CUE_LIMIT), ("Daytona USA (USA) (Track 3).bin", TRACK_LIMIT))]
         for member in members:
             member.result()
     return cue
 
 
 def check_cue(cue):
-    check(cue.suffix.lower() == ".cue" and cue.stat().st_size <= 65536, "Expected US .cue or .7z")
-    filename = None
-    track = None
-    for line in cue.read_text(encoding="utf-8-sig").splitlines():
-        line = line.strip()
-        if re.match(r'FILE\b', line, re.I):
-            match = re.fullmatch(r'FILE\s+"([^"/\\:]+\.bin)"\s+BINARY', line, re.I)
-            check(match is not None, "Expected local BIN files next to the cue")
-            filename = cue.parent / match[1]
-        if re.match(r'TRACK\s+0*3\b', line, re.I):
-            check(track is None and filename and re.fullmatch(r'TRACK\s+0*3\s+MODE1/2352', line, re.I),
-                  "Expected a single raw data track 3")
-            track = filename
-    check(track and track.is_file() and track.resolve().parent == cue.parent.resolve(),
+    check(cue.suffix.lower() == ".cue" and cue.stat().st_size <= CUE_LIMIT, "Expected US .cue, .chd, .zip or .7z")
+    track = cue.parent / track_name(cue.read_text(encoding="utf-8-sig"))
+    check(track.is_file() and track.resolve().parent == cue.parent.resolve(),
           "Missing local Track 3")
     with track.open("rb") as stream:
         Disc(stream)  # Validate product, revision and ISO volume before any conversion.
@@ -129,7 +193,14 @@ def build(args):
     with staged_output(args.output, args.expected_catalog) as pack:
         cue = args.cue
         if not args.cache:
-            if cue.suffix.lower() == ".7z":
+            kind = disc_kind(cue)
+            if kind == ".chd":
+                print("Reading US disc image", flush=True)
+                cue = unpack_chd(cue, pack.parent)
+            elif kind == ".zip":
+                print("Reading US disc archive", flush=True)
+                cue = unpack_zip(cue, pack.parent)
+            elif kind == ".7z":
                 print("Reading US disc archive", flush=True)
                 cue = unpack_us(cue, pack.parent)
             check_cue(cue)

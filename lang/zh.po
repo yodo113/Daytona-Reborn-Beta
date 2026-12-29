@@ -124,10 +124,10 @@ msgid "M O D E L   2    /    É D I T I O N   P C"
 msgstr "MODEL 2    /    PC 版"
 
 msgid "Joueur 1"
-msgstr ""
+msgstr "玩家 1"
 
 msgid "Joueur 2"
-msgstr ""
+msgstr "玩家 2"
 
 msgid "Préparation de la course..."
 msgstr "正在准备比赛…"
@@ -136,10 +136,10 @@ msgid "Course solo"
 msgstr "单人比赛"
 
 msgid "Préparation de la course à deux…"
-msgstr ""
+msgstr "正在准备双人比赛…"
 
 msgid "Quitter la course à deux"
-msgstr ""
+msgstr "退出双人比赛"
 
 msgid "Retour"
 msgstr "返回"
@@ -196,7 +196,7 @@ msgid "Réglages"
 msgstr "设置"
 
 msgid "Volants"
-msgstr ""
+msgstr "方向盘"
 
 msgid "Quitter"
 msgstr "退出"
@@ -217,22 +217,22 @@ msgid "Expérimental : Beginner, un écran par joueur. J1 : volant ou clavier. J
 msgstr ""
 
 msgid "Ombres"
-msgstr ""
+msgstr "阴影"
 
 msgid "Lumière du ciel"
-msgstr ""
+msgstr "天空光"
 
 msgid "Lissage 120 i/s"
-msgstr ""
+msgstr "120 帧平滑"
 
 msgid "Pris en compte au prochain lancement du jeu"
-msgstr ""
+msgstr "下次启动游戏时生效"
 
 msgid "Demande le rendu Matériel (Réglages > Affichage)"
 msgstr ""
 
 msgid "DEUX JOUEURS   /   DEUX ÉCRANS"
-msgstr ""
+msgstr "双人游戏   /   双屏"
 
 msgid "%s   /   %d × %d"
 msgstr "%s   /   %d × %d"
@@ -1233,6 +1233,87 @@ msgstr ""
 msgid "Écrit dans daytona.log chaque appui et relâchement, les affectations relues et les actions reçues en course. Utile pour un signalement."
 msgstr ""
 
+msgid "Course"
+msgstr "比赛"
+
+msgid "Joueurs"
+msgstr "玩家"
+
+msgid "Circuit"
+msgstr "赛道"
+
+msgid "Un bouton apparaît sur l'accueil dès qu'une version plus récente existe."
+msgstr "有新版本时，主界面会出现一个按钮。"
+
+msgid "Affiche en course le nombre d'images par seconde."
+msgstr "比赛中显示每秒帧数。"
+
+msgid "Le système qui pilote la carte graphique. Automatique convient presque toujours."
+msgstr "驱动显卡的系统。通常选择自动即可。"
+
+msgid "La fenêtre prend toute la place, sans passer en plein écran."
+msgstr "窗口占满空间，但不进入全屏。"
+
+msgid "Le jeu occupe tout l'écran."
+msgstr "游戏占满整个屏幕。"
+
+msgid "Sur un écran large, le temps, la position et la minicarte vont vers les bords au lieu de rester au centre."
+msgstr "在宽屏上，时间、名次和小地图移到两侧，而不是留在中间。"
+
+msgid "Ignore les petits mouvements du stick près du centre."
+msgstr "忽略摇杆中心附近的微小动作。"
+
+msgid "À activer si la voiture tourne du mauvais côté."
+msgstr "如果赛车转向相反，请开启。"
+
+msgid "Ignore les petits mouvements du volant près du centre."
+msgstr "忽略方向盘中心附近的微小动作。"
+
+msgid "À activer si le volant pousse du mauvais côté."
+msgstr "如果方向盘用力方向相反，请开启。"
+
+msgid "Le son du jeu en entier."
+msgstr "游戏的全部声音。"
+
+msgid "Coupe tout le son du jeu."
+msgstr "关闭游戏的全部声音。"
+
+msgid "La musique seulement."
+msgstr "仅音乐。"
+
+msgid "Vos morceaux remplacent la musique du circuit."
+msgstr "用您的曲目替换赛道音乐。"
+
+msgid "Montre le lecteur de musique pendant la course."
+msgstr "比赛中显示音乐播放器。"
+
+msgid "OUI"
+msgstr "开"
+
+msgid "NON"
+msgstr "关"
+
+msgid "RTX Dynamic Vibrance n'est pas disponible dans cette version."
+msgstr "此版本不支持 RTX Dynamic Vibrance。"
+
+msgid "TROIS JOUEURS"
+msgstr "三人游戏"
+
+msgid "Joueur 3"
+msgstr "玩家 3"
+
+msgid "Préparation de la course à trois…"
+msgstr "正在准备三人比赛…"
+
+msgid "1 joueur (solo)"
+msgstr "1 名玩家（单人）"
+
+msgid "2 joueurs en local"
+msgstr "本地 2 名玩家"
+
+msgid "3 joueurs en local (expérimental)"
+msgstr "本地 3 名玩家（实验性）"
+
 # Plus utilisés (no longer used):
 #~ msgid "Réseau"
 
@@ -1473,16 +1554,16 @@ msgstr "我的播放列表"
 msgid "Afficher dans le HUD"
 msgstr "在 HUD 中显示"
 
-msgid "Aléatoire"
+msgid "Au hasard"
 msgstr "随机播放"
 
-msgid "Un morceau en boucle"
+msgid "Un seul morceau"
 msgstr "单曲循环"
 
-msgid "Boucle complète"
+msgid "Toute la liste"
 msgstr "列表循环"
 
-msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgid "Toute la liste en boucle, un seul morceau en boucle, ou au hasard."
 msgstr "循环播放整个列表、单曲循环或随机播放。"
 
 msgid "Choisir un dossier..."
@@ -1694,3 +1775,66 @@ msgstr "WhatsApp 未能打开。请复制链接。"
 
 msgid "Mises à jour"
 msgstr "更新"
+
+msgid "Répéter une partie (A-B)"
+msgstr "重复一段（A-B）"
+
+msgid "Aucun morceau dans ce dossier."
+msgstr "此文件夹中没有歌曲。"
+
+msgid "Morceau"
+msgstr "歌曲"
+
+msgid "Le morceau à écouter et à régler ici."
+msgstr "在这里试听和设置的歌曲。"
+
+msgid "Lecture du morceau..."
+msgstr "正在读取歌曲..."
+
+msgid "Écouter"
+msgstr "试听"
+
+msgid "Placer A ici"
+msgstr "在此设 A"
+
+msgid "Placer B ici"
+msgstr "在此设 B"
+
+msgid "Effacer A-B"
+msgstr "清除 A-B"
+
+msgid "La partie jaune se répète. Fais glisser A et B pour la changer."
+msgstr "黄色部分会重复。拖动 A 和 B 可更改。"
+
+msgid "A est placé. Au bon moment, appuie encore pour placer B."
+msgstr "A 已设好。到合适的位置再按一次，设置 B。"
+
+msgid "Écoute le morceau. Au bon moment, appuie sur Placer A ici."
+msgstr "试听歌曲。到合适的位置，按“在此设 A”。"
+
+msgid "Active « Ma liste de lecture » pour l'entendre en course."
+msgstr "打开“我的播放列表”，比赛中才能听到。"
+
+msgid "En course : le début du morceau, puis la partie A-B en boucle."
+msgstr "比赛中：先放歌曲开头，然后循环 A-B 段。"
+
+msgid "Touches du lecteur"
+msgstr "播放器按键"
+
+msgid "Images par seconde en course (touche F4)"
+msgstr "比赛中显示每秒帧数（F4 键）"
+
+msgid "Un PC et un écran. Manette, volant ou clavier."
+msgstr "一台电脑和一个屏幕。手柄、方向盘或键盘。"
+
+msgid "Un PC et deux écrans, un par joueur. Deux manettes, ou le joueur 1 au volant ou au clavier."
+msgstr "一台电脑和两个屏幕，每位玩家一个。两个手柄，或玩家 1 使用方向盘或键盘。"
+
+msgid "Un PC et trois écrans, un par joueur. Joueur 1 au volant ou au clavier, une manette pour chacun des autres. S'il manque un écran, les trois images partagent le premier."
+msgstr "一台电脑和三个屏幕，每位玩家一个。玩家 1 使用方向盘或键盘，其他玩家各用一个手柄。如果屏幕不够，三个画面共用第一个屏幕。"
+
+msgid "Reflets sur les vitres"
+msgstr "车窗反射"
+
+msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
+msgstr "后窗反射天空和附近的景物。仅限 Direct3D 12，下次启动时生效。"

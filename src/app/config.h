@@ -41,6 +41,7 @@ struct Config {
     bool hold_test = false;
     float volume = 0.8f;      // 0..1
     bool mute = false;
+    bool show_fps = false;     // pictures per second, bottom right during a race (F4)
     bool race_announcements = true; // independent of music, effects and master mute
     float music_volume = 1.0f;   // 0..1: the music against the effects (both 1: as the arcade mixes them)
     float effects_volume = 1.0f; // 0..1
@@ -63,6 +64,7 @@ struct Config {
     int draw_distance = 0;     // scenery: 0 = the game's own, -2..+2 (rt::Enhance)
     bool scenery_3d = false;   // fir trees in volume, filled stands, Dinosaur Canyon piers (next start)
     bool night_mode = false;
+    bool glass_reflections = false; // Optional local reflections, D3D12 only.
     // Course de nuit : halo autour des feux et eclat en etoile, 0..100 % (0 = coupe).
     // Effet de l'image (gpu/night_glow.h), pris en compte image par image.
     int night_glow = 60;

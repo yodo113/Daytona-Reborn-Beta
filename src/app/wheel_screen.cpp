@@ -105,16 +105,19 @@ bool WheelScreen::draw_preview(const Config &cfg, const Devices &devices) {
     const bool xbox = type == SDL_GAMEPAD_TYPE_XBOX360 || type == SDL_GAMEPAD_TYPE_XBOXONE;
 
     const auto view = ImGui::GetMainViewport();
-    const float s = std::min(view->Size.x / 980.f, view->Size.y / 900.f);
-    const ImVec2 origin(view->Pos.x + view->Size.x - 475*s, view->Pos.y + 30*s);
+    // Over the scene at the right of the home, under the band (home_menu.cpp:
+    // `unit` is 1 at 1920x1080, the scene starts at 954).
+    const float unit = std::min(view->Size.y / 1080.f, view->Size.x / 1300.f);
+    const float s = std::min(1.2f * unit, (view->Size.x - 978 * unit) / 440.f);
+    const ImVec2 origin(view->Pos.x + view->Size.x - 24*unit - 440*s, view->Pos.y + 184*unit);
     auto pos = [&](float x, float y) { return ImVec2(origin.x+x*s, origin.y+y*s); };
     ImGui::SetCursorScreenPos(origin);
     const bool clicked = ImGui::InvisibleButton("##controller-preview", {440*s,90*s}, ImGuiButtonFlags_EnableNav);
     if (clicked) selected_ = id;
     auto *d = ImGui::GetWindowDrawList();
-    const auto mint = IM_COL32(133,251,205,255), white = IM_COL32(226,240,246,255);
-    d->AddRectFilled(origin,pos(440,90),IM_COL32(15,32,42,235),8*s);
-    d->AddRect(origin,pos(440,90),ImGui::IsItemHovered() || ImGui::IsItemFocused() ? mint : IM_COL32(82,111,125,255),8*s);
+    const auto mint = IM_COL32(255,210,30,255), white = IM_COL32(255,255,255,255);
+    d->AddRectFilled(origin,pos(440,90),IM_COL32(6,48,127,255),14*s);
+    d->AddRect(origin,pos(440,90),ImGui::IsItemHovered() || ImGui::IsItemFocused() ? mint : IM_COL32(122,178,255,255),14*s,0,2.5f*s);
     int pressed = -1;
     for (int i=0; i<SDL_GetNumJoystickButtons(j); ++i) {
         if (SDL_GetJoystickButton(j,i)) { pressed=i; break; }
@@ -134,7 +137,7 @@ bool WheelScreen::draw_preview(const Config &cfg, const Devices &devices) {
         d->AddCircleFilled(pos(40,41),6*s,pressed>=0 ? mint : white);
     } else if (pad) {
         // The left stick sits high on Xbox and alongside the right stick on PlayStation.
-        d->AddRectFilled(pos(9,23),pos(73,54),IM_COL32(68,90,104,255),12*s);
+        d->AddRectFilled(pos(9,23),pos(73,54),IM_COL32(40,96,196,255),12*s);
         d->AddLine(pos(19,42),pos(13,59),white,5*s);
         d->AddLine(pos(62,42),pos(69,59),white,5*s);
         auto stick = [&](float x,float y, SDL_GamepadAxis ax, SDL_GamepadAxis ay) {
@@ -282,8 +285,8 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
     const ImVec2 o = ImGui::GetCursorScreenPos();
     ImGui::InvisibleButton("diagram", ImVec2(W, H));
     ImDrawList *dl = ImGui::GetWindowDrawList();
-    const ImU32 line = IM_COL32(150, 190, 210, 255), dim = IM_COL32(40, 70, 90, 255), lit = IM_COL32(120, 250, 200, 255);
-    const ImU32 bound = IM_COL32(255, 200, 100, 255), clash = IM_COL32(255, 80, 80, 255), text = IM_COL32(230, 245, 255, 255);
+    const ImU32 line = IM_COL32(122, 178, 255, 255), dim = IM_COL32(3, 26, 77, 255), lit = IM_COL32(255, 210, 30, 255);
+    const ImU32 bound = IM_COL32(255, 160, 20, 255), clash = IM_COL32(255, 80, 80, 255), text = IM_COL32(255, 255, 255, 255);
     dl->AddRect(o, ImVec2(o.x + W, o.y + H), dim, 6.f * z);
     int drawn_buttons = 0;
     ImGui::PushFont(nullptr, 13.f * z); // the numbers in the circles
@@ -293,7 +296,7 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
         dl->AddCircleFilled(p, r, on ? lit : dim);
         dl->AddCircle(p, r, conflicting(c, acts) ? clash : acts.empty() ? line : bound, 0, acts.empty() ? 1.f : 2.5f * z);
         const ImVec2 ts = ImGui::CalcTextSize(label);
-        dl->AddText(ImVec2(p.x - ts.x / 2, p.y - ts.y / 2), on ? IM_COL32(0, 30, 30, 255) : text, label);
+        dl->AddText(ImVec2(p.x - ts.x / 2, p.y - ts.y / 2), on ? IM_COL32(12, 14, 20, 255) : text, label);
         if (ImGui::IsMouseHoveringRect(ImVec2(p.x - r, p.y - r), ImVec2(p.x + r, p.y + r))) {
             ImGui::SetTooltip("%s", (std::string(label) + " : " + action_list(acts) + (conflicting(c, acts) ? std::string(TX(" (conflit)")) : "")).c_str());
             if (ImGui::IsMouseClicked(0)) {

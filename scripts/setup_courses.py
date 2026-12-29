@@ -60,8 +60,8 @@ def dependencies(build):
 
 
 def prepare(build, disc, jobs=1, progress=None):
-    if not disc.is_file() or disc.suffix.lower() not in (".cue", ".7z"):
-        raise ValueError("Choose your local US Dreamcast .cue or .7z file.")
+    if not disc.is_file() or disc.suffix.lower() not in (".cue", ".7z", ".zip", ".chd"):
+        raise ValueError("Select your US Dreamcast disc MK-51037 V1.004 (.cue with Track 3, .7z, .zip or .chd).")
     if sys.version_info < (3, 12):
         raise ValueError("Python 3.12 or newer is required")
     print("Preparing five single-player courses from the local US disc.", flush=True)
@@ -70,7 +70,7 @@ def prepare(build, disc, jobs=1, progress=None):
     chips = build / "rom_cache/daytona"
     digest = hashlib.sha256()
     sources = [disc]
-    if disc.suffix.lower() == ".cue":
+    if pack_courses.disc_kind(disc) == ".cue":
         sources.append(pack_courses.check_cue(disc))
     for source in sources:
         with source.open("rb") as stream:

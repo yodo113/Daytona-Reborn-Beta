@@ -186,6 +186,8 @@ public:
         return geo_->present_pose_scene(now_ns, delay_ns);
     }
 
+    // The memories the 3D rasterizer reads, current as of now.
+    VideoMem video_mem() const;
     Video &video() { return *video_; }
     // Widescreen (enhancement): pixels added to each side; 0 = the original screen.
     void set_wide_margin(int pixels);

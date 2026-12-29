@@ -39,6 +39,13 @@ internal static class CheckUpdate
         return tag;
     }
 
+    // The game may fill the screen: the answer comes in front of it.
+    private static DialogResult Show(string text, string title, MessageBoxButtons buttons)
+    {
+        using (var front = new Form { TopMost = true, ShowInTaskbar = false })
+            return MessageBox.Show(front, text, title, buttons);
+    }
+
     [STAThread] private static int Main(string[] args)
     {
         bool fr = args.Length > 0 && args[0] == "fr";
@@ -53,17 +60,17 @@ internal static class CheckUpdate
             using (var stream = response.GetResponseStream())
                 tag = FindUpdate(stream, new Version(ReleaseVersion.Number));
             if (tag == null) {
-                MessageBox.Show(fr ? "Aucune mise à jour Windows disponible." : "No Windows update is available.", title);
+                Show(fr ? "Le jeu est à jour (version " + ReleaseVersion.Number + ")." : "The game is up to date (version " + ReleaseVersion.Number + ").", title, MessageBoxButtons.OK);
             } else {
                 string question = fr ? " est disponible. Ouvrir la page officielle pour télécharger la mise à jour ?" :
                                        " is available. Open the official release page to download the update?";
-                if (MessageBox.Show("Daytona Reborn " + tag + question, title, MessageBoxButtons.YesNo) == DialogResult.Yes)
+                if (Show("Daytona Reborn " + tag + question, title, MessageBoxButtons.YesNo) == DialogResult.Yes)
                     Process.Start(new ProcessStartInfo("https://github.com/" + Repo + "/releases/tag/" + tag) { UseShellExecute = true });
             }
             return 0;
         } catch (Exception) {
-            MessageBox.Show(fr ? "Impossible de vérifier les mises à jour sur GitHub. Réessayez plus tard." :
-                                 "Could not check GitHub for updates. Please try again later.", title);
+            Show(fr ? "Impossible de vérifier les mises à jour sur GitHub. Réessayez plus tard." :
+                                 "Could not check GitHub for updates. Please try again later.", title, MessageBoxButtons.OK);
             return 1;
         }
     }

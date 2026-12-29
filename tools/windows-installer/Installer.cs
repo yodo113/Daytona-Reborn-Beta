@@ -89,11 +89,21 @@ internal static class Installer
 
     private static string PickRom()
     {
+        if (MessageBox.Show(T("Daytona USA arcade \u00b7 R\u00e9vision A (1994)\n\nUtilisez votre propre archive daytona.zip ou daytona.7z. La version Deluxe (daytona93) est diff\u00e9rente.\n\nLe disque Dreamcast, facultatif, sera propos\u00e9 ensuite.",
+                              "Daytona USA arcade \u00b7 Revision A (1994)\n\nSelect your own daytona.zip or daytona.7z archive. The Deluxe set (daytona93) is different.\n\nThe optional Dreamcast disc comes next."),
+                            Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return null;
+        while (true)
         using (var picker = new OpenFileDialog())
         {
-            picker.Title = T("Choisissez votre ROM Daytona USA Revision A", "Choose your Daytona USA Revision A ROM");
-            picker.Filter = "Daytona USA Revision A (*.zip, *.7z)|*.zip;*.7z";
+            picker.Title = T("Daytona USA arcade 1994 · Révision A · daytona.zip ou daytona.7z", "Daytona USA arcade 1994 · Revision A · daytona.zip or daytona.7z");
+            picker.Filter = "Daytona USA 1994 Rev A (*.zip, *.7z)|*.zip;*.7z";
             if (picker.ShowDialog() != DialogResult.OK) return null;
+            if (String.Equals(Path.GetFileNameWithoutExtension(picker.FileName), "daytona93", StringComparison.OrdinalIgnoreCase)) {
+                MessageBox.Show(T("Daytona 93 est la version Deluxe de 1993. Choisissez la Révision A de 1994 (daytona.zip ou daytona.7z). Renommer le fichier ne suffit pas.",
+                                  "Daytona 93 is the 1993 Deluxe set. Select the 1994 Revision A set (daytona.zip or daytona.7z). Renaming it will not work."),
+                                Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                continue;
+            }
             var message = T("L'installation va préparer la version " + Version + " du jeu à partir de votre ROM. Elle télécharge les outils manquants et peut prendre plus d'une demi-heure. Continuer ?",
                             "Setup will build version " + Version + " of the game from your ROM. It downloads missing tools and can take over half an hour. Continue?");
             if (MessageBox.Show(message, Title, MessageBoxButtons.OKCancel) != DialogResult.OK) return null;
@@ -105,15 +115,15 @@ internal static class Installer
     {
         disc = null;
         var answer = MessageBox.Show(T(
-            "Ajouter les 5 circuits Dreamcast pour jouer en solo de jour ?\n\nOui  ·  8 circuits. Choisissez votre disque Dreamcast USA (.7z ou .cue avec sa piste 3). Les outils de conversion seront téléchargés. Gardez le disque accessible pendant l’installation.\n\nNon  ·  3 circuits d’origine. Aucun disque Dreamcast nécessaire.\n\nAnnuler  ·  Quitter l’installation.",
-            "Add the 5 Dreamcast tracks for single-player daytime races?\n\nYes  ·  8 tracks. Select your US Dreamcast disc (.7z or .cue with Track 3). Setup will download the conversion tools. Keep your disc available during setup.\n\nNo  ·  3 original tracks. No Dreamcast disc required.\n\nCancel  ·  Exit setup.",
-            "Die 5 Dreamcast-Strecken für Einzelrennen bei Tag hinzufügen?\n\nJa  ·  8 Strecken. Wähle dein US-Dreamcast-Abbild (.7z oder .cue mit Spur 3). Die Konvertierungsprogramme werden heruntergeladen. Das Abbild muss bis zum Ende der Installation verfügbar bleiben.\n\nNein  ·  3 Originalstrecken. Kein Dreamcast-Abbild erforderlich.\n\nAbbrechen  ·  Installation beenden."),
+            "Ajouter les 5 circuits Dreamcast pour jouer en solo de jour ?\n\nOui  ·  8 circuits. Choisissez votre disque Dreamcast USA MK-51037 V1.004 (.7z, .zip, .chd ou .cue avec sa piste 3). Les outils de conversion seront téléchargés. Gardez le disque accessible pendant l’installation.\n\nNon  ·  3 circuits d’origine. Aucun disque Dreamcast nécessaire.\n\nAnnuler  ·  Quitter l’installation.",
+            "Add the 5 Dreamcast tracks for single-player daytime races?\n\nYes  ·  8 tracks. Select your US Dreamcast disc MK-51037 V1.004 (.7z, .zip, .chd or .cue with Track 3). Setup will download the conversion tools. Keep your disc available during setup.\n\nNo  ·  3 original tracks. No Dreamcast disc required.\n\nCancel  ·  Exit setup.",
+            "Die 5 Dreamcast-Strecken für Einzelrennen bei Tag hinzufügen?\n\nJa  ·  8 Strecken. Wähle dein US-Dreamcast-Abbild MK-51037 V1.004 (.7z, .zip, .chd oder .cue mit Spur 3). Die Konvertierungsprogramme werden heruntergeladen. Das Abbild muss bis zum Ende der Installation verfügbar bleiben.\n\nNein  ·  3 Originalstrecken. Kein Dreamcast-Abbild erforderlich.\n\nAbbrechen  ·  Installation beenden."),
             Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
         if (answer != DialogResult.Yes) return answer == DialogResult.No;
         using (var picker = new OpenFileDialog())
         {
-            picker.Title = T("Disque Dreamcast USA · MK-51037", "US Dreamcast disc · MK-51037", "US-Dreamcast-Abbild · MK-51037");
-            picker.Filter = "Daytona USA · Dreamcast USA (*.7z, *.cue)|*.7z;*.cue";
+            picker.Title = T("Disque Dreamcast USA · MK-51037 V1.004", "US Dreamcast disc · MK-51037 V1.004", "US-Dreamcast-Abbild · MK-51037 V1.004");
+            picker.Filter = "Daytona USA · Dreamcast USA (*.7z, *.zip, *.chd, *.cue)|*.7z;*.zip;*.chd;*.cue";
             if (picker.ShowDialog() != DialogResult.OK) return false;
             disc = picker.FileName;
             return true;
@@ -131,13 +141,13 @@ internal static class Installer
             File.WriteAllText(arcade, "3");
             return;
         }
-        if (!File.Exists(disc) || !new[] { ".7z", ".cue" }.Contains(Path.GetExtension(disc), StringComparer.OrdinalIgnoreCase))
+        if (!File.Exists(disc) || !new[] { ".7z", ".cue", ".zip", ".chd" }.Contains(Path.GetExtension(disc), StringComparer.OrdinalIgnoreCase))
             throw new InvalidDataException(T("Disque Dreamcast introuvable ou incompatible.", "Missing or unsupported Dreamcast disc."));
         File.Delete(arcade);
         File.WriteAllText(choice, Path.GetFullPath(disc));
     }
 
-    private static readonly string[] UpgradeVersions = { "0.17", "0.16.5", "0.16.4", "0.16.3", "0.16.2", "0.16.1", "0.16", "0.15" };
+    private static readonly string[] UpgradeVersions = { "0.18", "0.17", "0.16.5", "0.16.4", "0.16.3", "0.16.2", "0.16.1", "0.16", "0.15" };
 
     private static string InstalledRom(string folder)
     {
@@ -158,7 +168,7 @@ internal static class Installer
         string choice = Path.Combine(folder, "roms", DiscChoice);
         if (!File.Exists(choice)) return null;
         string disc = File.ReadAllText(choice).Trim();
-        return File.Exists(disc) && new[] { ".7z", ".cue" }.Contains(Path.GetExtension(disc), StringComparer.OrdinalIgnoreCase) ? disc : null;
+        return File.Exists(disc) && new[] { ".7z", ".cue", ".zip", ".chd" }.Contains(Path.GetExtension(disc), StringComparer.OrdinalIgnoreCase) ? disc : null;
     }
 
     private static string GameFolder(string install)
@@ -211,15 +221,15 @@ internal static class Installer
         {
             using (var picker = new FolderBrowserDialog())
             {
-                picker.Description = T("Choisissez le dossier de votre installation 0.15 à 0.17 contenant setup.ps1 et roms.",
-                                       "Select your installation folder (0.15 through 0.17) containing setup.ps1 and roms.");
+                picker.Description = T("Choisissez le dossier de votre installation 0.15 à 0.18 contenant setup.ps1 et roms.",
+                                       "Select your installation folder (0.15 through 0.18) containing setup.ps1 and roms.");
                 picker.ShowNewFolderButton = false;
                 if (Directory.Exists(oldRoot)) picker.SelectedPath = oldRoot;
                 if (picker.ShowDialog() != DialogResult.OK) return null;
                 rom = InstalledRom(picker.SelectedPath);
             }
             if (rom == null && MessageBox.Show(T("Installation précédente complète introuvable. Choisir un autre dossier ?",
-                                                  "A complete installation (0.15 through 0.17) was not found. Choose another folder?"),
+                                                  "A complete installation (0.15 through 0.18) was not found. Choose another folder?"),
                     Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return null;
         }
         string question = T("Mettre à jour cette installation vers la ", "Update this installation to ") + Version +
@@ -263,7 +273,7 @@ internal static class Installer
         if (File.Exists(choice))
         {
             string disc = File.ReadAllText(choice).Trim();
-            if (File.Exists(disc) && new[] { ".7z", ".cue" }.Contains(Path.GetExtension(disc), StringComparer.OrdinalIgnoreCase))
+            if (File.Exists(disc) && new[] { ".7z", ".cue", ".zip", ".chd" }.Contains(Path.GetExtension(disc), StringComparer.OrdinalIgnoreCase))
                 SaveDiscChoice(fresh, disc);
             // Otherwise the normal disc question is shown before building.
         }

@@ -3,6 +3,7 @@
 #include "nightona_canyon.h"
 #include "nightona_expert.h"
 #include "nightona_gen.h"
+#include "glazing_gen.h"
 #include "night_glow_mode.h"
 #include "night_lamps_gen.h"
 #include "app/choix.h"
@@ -198,6 +199,8 @@ inline bool car_glass_on() {
     return on;
 }
 
+#include "glazing.h"
+
 constexpr uint32_t kSheetWords = 0x80000;                 // one texture sheet (VideoMem tex0, tex1)
 constexpr uint32_t kTexramBytes = kSheetWords * 4 * 2;    // both sheets
 constexpr uint32_t kLumaBytes = 0x20000;                  // luma RAM (one entry per dword)
@@ -240,27 +243,11 @@ void GpuRenderer::set_surface_sun(const std::array<float,3>& light, float diamet
     sun_disc_limit_ = std::hypot(light[0],light[1],light[2]) * std::sin(diameter_degrees * 0.00872664626f);
 }
 
-bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
-    dev_ = dev;
-    frame_format_ = format;
-    auto formats = SDL_GetGPUShaderFormats(dev_);
+// The pipelines that draw the scene: by day, or by night (Direct3D 12).
+bool GpuRenderer::make_scene_pipes(bool night) {
+    const SDL_GPUTextureFormat format = frame_format_;
+    const auto formats = SDL_GetGPUShaderFormats(dev_);
     const bool use_dxil = (formats & SDL_GPU_SHADERFORMAT_DXIL) && !(formats & SDL_GPU_SHADERFORMAT_SPIRV);
-    const bool night = use_dxil && nightona::requested();
-    if(use_dxil){
-        SDL_GPUBufferCreateInfo ci{};ci.usage=SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;ci.size=wall_mips::bytes;
-        wall_mips::buffer=SDL_CreateGPUBuffer(dev_,&ci);
-        if(!wall_mips::buffer)return false;
-    }
-    if(use_dxil && rt::cherries::density() && !load_flowers(dev_))
-        SDL_Log("Cherry branch atlas unavailable; using the course trees.");
-    if (use_dxil && !load_poster(dev_)) {
-        if (poster_buffer) SDL_ReleaseGPUBuffer(dev_,poster_buffer);
-        poster_buffer = nullptr;
-        SDL_Log("RUA artwork unavailable; displaying the original billboard.");
-    }
-    for (int i = 0; i < 256; i++) // the rasterizer's gamma (MAME video_start)
-        gamma_[i] = uint8_t(std::max((double(i) - 64.0) * 255.0 / 191.0, 0.0));
-
     SDL_GPUShader *vs_poly = shader(k_vs_poly_spv, sizeof k_vs_poly_spv, night ? k_vs_poly_dxil : paint_vs, night ? sizeof k_vs_poly_dxil : sizeof paint_vs,
                                     k_vs_poly_msl, "vs_poly", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
     auto polygon_shader = [&](const unsigned char *code, size_t bytes) {
@@ -268,7 +255,17 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
                       SDL_GPU_SHADERSTAGE_FRAGMENT, night ? 1 : 0, 0, wall_mips::buffer ? 6 : 4);
     };
     SDL_GPUShader *ps_poly = nullptr;
-    if (night && app::night_glow_mode() == app::GlowMode::SoftHaloAndLamps) {
+    if (glass_ && use_dxil && wall_mips::buffer) {
+        const bool lamps = night && app::night_glow_mode() == app::GlowMode::SoftHaloAndLamps;
+        const auto *code = night ? (lamps ? glass_lamps : glass_night) : glass_day;
+        const size_t bytes = night ? (lamps ? sizeof glass_lamps : sizeof glass_night) : sizeof glass_day;
+        ps_poly = shader(nullptr, 0, code, bytes, nullptr, "ps_poly", SDL_GPU_SHADERSTAGE_FRAGMENT, night ? 2 : 1, 0, 6);
+        if (!ps_poly) {
+            if (vs_poly) SDL_ReleaseGPUShader(dev_,vs_poly);
+            return false;
+        }
+    }
+    if (!ps_poly && night && app::night_glow_mode() == app::GlowMode::SoftHaloAndLamps) {
         ps_poly = polygon_shader(k_lamps_ps_poly_dxil, sizeof k_lamps_ps_poly_dxil);
         std::printf("daytona: soft lamps %s\n", ps_poly ? "active" : "unavailable, using reference");
     }
@@ -390,9 +387,71 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
     for (SDL_GPUShader *s : {vs_poly, ps_poly, vs_quad, ps_quad, ps_back, ps_front}) SDL_ReleaseGPUShader(dev_, s);
     if (!poly_pipe_ || !quad_pipe_ || !back_pipe_ || !front_pipe_) {
         error_ = std::string("SDL_CreateGPUGraphicsPipeline: ") + SDL_GetError();
+        return false;
+    }
+    return true;
+}
+
+void GpuRenderer::release(ScenePipes &pipes) {
+    for (SDL_GPUGraphicsPipeline **p : {&pipes.poly, &pipes.quad, &pipes.back, &pipes.front, &pipes.cherry})
+        if (*p) SDL_ReleaseGPUGraphicsPipeline(dev_, *p), *p = nullptr;
+}
+
+bool GpuRenderer::set_night(bool on) {
+    if (on == night_) return true;
+    if (!ok() || !wall_mips::buffer) return false; // the night's shaders are Direct3D 12's
+    const ScenePipes now{poly_pipe_, quad_pipe_, back_pipe_, front_pipe_, cherry_pipe_};
+    const auto use = [this](const ScenePipes &p) {
+        poly_pipe_ = p.poly, quad_pipe_ = p.quad, back_pipe_ = p.back, front_pipe_ = p.front, cherry_pipe_ = p.cherry;
+    };
+    use(other_pipes_);
+    if (!poly_pipe_ && !make_scene_pipes(on)) {
+        ScenePipes partial{poly_pipe_, quad_pipe_, back_pipe_, front_pipe_, cherry_pipe_};
+        release(partial);
+        use(now);
+        return false;
+    }
+    other_pipes_ = now;
+    nightona::state() = night_ = on;
+    return true;
+}
+
+bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
+    dev_ = dev;
+    frame_format_ = format;
+    auto formats = SDL_GetGPUShaderFormats(dev_);
+    const bool use_dxil = (formats & SDL_GPU_SHADERFORMAT_DXIL) && !(formats & SDL_GPU_SHADERFORMAT_SPIRV);
+    const bool night = use_dxil && nightona::requested();
+    if(use_dxil){
+        SDL_GPUBufferCreateInfo ci{};ci.usage=SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;ci.size=wall_mips::bytes;
+        wall_mips::buffer=SDL_CreateGPUBuffer(dev_,&ci);
+        if(!wall_mips::buffer)return false;
+    }
+    if(use_dxil && rt::cherries::density() && !load_flowers(dev_))
+        SDL_Log("Cherry branch atlas unavailable; using the course trees.");
+    if (use_dxil && !load_poster(dev_)) {
+        if (poster_buffer) SDL_ReleaseGPUBuffer(dev_,poster_buffer);
+        poster_buffer = nullptr;
+        SDL_Log("RUA artwork unavailable; displaying the original billboard.");
+    }
+    for (int i = 0; i < 256; i++) // the rasterizer's gamma (MAME video_start)
+        gamma_[i] = uint8_t(std::max((double(i) - 64.0) * 255.0 / 191.0, 0.0));
+
+    glass_ = glass_ && use_dxil && wall_mips::buffer;
+    const auto glass_fallback = [&]() {
+        if (!glass_) return false;
+        ScenePipes incomplete{poly_pipe_,quad_pipe_,back_pipe_,front_pipe_,cherry_pipe_};
+        release(incomplete);
+        poly_pipe_=quad_pipe_=back_pipe_=front_pipe_=cherry_pipe_=nullptr;
+        glass_=false;
+        SDL_Log("Glass reflections unavailable. Retrying original surfaces.");
+        return make_scene_pipes(night);
+    };
+    if (!make_scene_pipes(night) && !glass_fallback()) {
         shutdown();
         return false;
     }
+    night_ = night;
 
     SDL_GPUSamplerCreateInfo smp{}; // layers are drawn 1:1: nearest
     smp.min_filter = smp.mag_filter = SDL_GPU_FILTER_NEAREST;
@@ -438,6 +497,7 @@ void GpuRenderer::shutdown() {
     if(wall_mips::buffer){ 
         SDL_ReleaseGPUBuffer(dev_,wall_mips::buffer);wall_mips::buffer=nullptr;wall_mips::ready=false; }
     if (poster_buffer) { SDL_ReleaseGPUBuffer(dev_,poster_buffer); poster_buffer=nullptr; }
+    release(other_pipes_);
     if (poly_pipe_) SDL_ReleaseGPUGraphicsPipeline(dev_, poly_pipe_), poly_pipe_ = nullptr;
     for (SDL_GPUGraphicsPipeline **p : {&quad_pipe_, &back_pipe_, &front_pipe_})
         if (*p) SDL_ReleaseGPUGraphicsPipeline(dev_, *p), *p = nullptr;
@@ -808,6 +868,8 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
                     r, g, b, texture_slot, {material.info[0], material.info[1], material.info[2], material.info[3]},
                     {material.more[0], material.more[1]}};
         }
+        if (glass_ && reflection && poly.window==1 && !imported)
+            for (int k=0; k<poly.num_vertices; ++k) v[k].info[0] |= 1u<<31;
         if (paint_grid && !actor && !overlay && renderer>=2)
             grid_paint::bind(poly,v,course_id);
         const bool bulb=i>=polys.size() && i<first_blossom && poly.local_solid_palette==nightona::lamp_bulb;
@@ -1442,6 +1504,11 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
         SDL_PushGPUFragmentUniformData(cmd,0,&lighting,sizeof lighting);
     }
     draw_quad(back_pipe_);
+    if (glass_) {
+        GlassScene scene{};
+        gather_glass(scene,original,video, w,h,pixel_w,pixel_h);
+        SDL_PushGPUFragmentUniformData(cmd, night_ ? 1 : 0, &scene, sizeof scene);
+    }
     if (!verts_.empty()) {
         SDL_BindGPUGraphicsPipeline(pass, poly_pipe_);
         SDL_GPUBufferBinding vb{vbuf_, 0};
@@ -1588,6 +1655,11 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
                 SDL_SetGPUViewport(pass, &viewport);
                 SDL_PushGPUVertexUniformData(cmd, 0, screen, sizeof screen);
                 SDL_BindGPUGraphicsPipeline(pass, cherry_pipe_);
+                if (glass_) {
+                    // Deferred foliage has no panes but uses the same layout.
+                    static constexpr GlassScene no_glass{};
+                    SDL_PushGPUFragmentUniformData(cmd,night_ ? 1 : 0,&no_glass,sizeof no_glass);
+                }
                 if (nightona::requested() && wall_mips::buffer)
                     SDL_PushGPUFragmentUniformData(cmd,0,&night_uniforms,sizeof night_uniforms);
                 SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);

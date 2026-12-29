@@ -106,6 +106,7 @@ void Config::read(std::istream &f) {
         else if (k == "scenery_3d") scenery_3d = v == "1";
         else if (k == "night_mode") night_mode = v == "1";
         else if (k == "night_glow") night_glow = std::clamp(std::atoi(v.c_str()), 0, 100);
+        else if (k == "glass_reflections") glass_reflections = v == "1";
         else if (k == "night_star") night_star = std::clamp(std::atoi(v.c_str()), 0, 100);
         else if (k == "night_dim") night_dim = std::clamp(std::atoi(v.c_str()), 0, 100);
         else if (k == "interpolate") interpolate = v == "1";
@@ -156,6 +157,8 @@ void Config::read(std::istream &f) {
         else if (k == "player_enabled") player.enabled = v == "1";
         else if (k == "player_directory") player.directory = v;
         else if (k == "player_hide_cassette") player.hide_cassette = v == "1";
+        else if (k == "show_fps") show_fps = v == "1";
+        else if (k == "player_loop") read_loop(v, player.loops);
         else if (k == "player_mode") player.mode = music_mode(v);
         else if (k == "player_skin") player.select_skin(v);
         else if (k == "player_visible") player.visible = v == "1";
@@ -270,6 +273,7 @@ void Config::write(std::ostream &f) const {
     f << "scenery_3d=" << (scenery_3d ? 1 : 0) << "\n";
     f << "night_mode=" << (night_mode ? 1 : 0) << "\n";
     f << "night_glow=" << night_glow << "\n";
+    f << "glass_reflections=" << (glass_reflections ? 1 : 0) << "\n";
     f << "night_star=" << night_star << "\n";
     f << "night_dim=" << night_dim << "\n";
     f << "interpolate=" << (interpolate ? 1 : 0) << "\n";
@@ -290,6 +294,7 @@ void Config::write(std::ostream &f) const {
     else if (supersampling == kNativeDirect) f << "native-direct\n";
     else f << supersampling << '\n';
     f << "volume=" << volume << "\n";
+    f << "show_fps=" << (show_fps ? 1 : 0) << "\n";
     f << "mute=" << (mute ? 1 : 0) << "\n";
     f << "race_announcements=" << int(race_announcements) << "\n";
     f << "fullscreen_mode=" << fullscreen_mode << "\n";
@@ -300,6 +305,8 @@ void Config::write(std::ostream &f) const {
     if (!player.directory.empty()) f << "player_directory=" << player.directory << "\n";
     f << "player_enabled=" << int(player.enabled) << "\n";
     f << "player_hide_cassette=" << int(player.hide_cassette) << "\n";
+    for (const auto &[name, loop] : player.loops)
+        if (loop.on()) f << "player_loop=" << write_loop(name, loop) << "\n";
     f << "player_mode=" << mode_id(player.mode) << "\n";
     f << "player_skin=" << MusicPanel::skin_ids[size_t(player.skin)] << "\n";
     f << "player_visible=" << int(player.visible) << "\n";

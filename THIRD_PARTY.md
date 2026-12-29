@@ -84,3 +84,10 @@ NumPy 2.5.5 into the build directory. The converter licence is also copied
 beside the converted courses. NumPy and its dependencies retain their
 licences in the installed wheel. These tools run during installation.
 The installer contains no disc images, converted course files or ROMs.
+
+## Menu fonts
+
+The home and the settings use two fonts under the SIL Open Font License 1.1,
+reduced to the Latin script and compressed in src/app/arcade_fonts.h: Kanit
+Black Italic (docs/polices/Kanit-OFL.txt) and Atkinson Hyperlegible Next
+SemiBold (docs/polices/AtkinsonHyperlegibleNext-OFL.txt).

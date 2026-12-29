@@ -8,10 +8,13 @@
 #include <vector>
 
 namespace nightona {
-inline bool requested() {
-    static const bool on = [] { const char *v = std::getenv("M2_NIGHTONA"); return v && *v == '1'; }();
+// Night or day at the process's start; behind the home the demo follows the
+// chosen light at once (GpuRenderer::set_night, the only writer).
+inline bool &state() {
+    static bool on = [] { const char *v = std::getenv("M2_NIGHTONA"); return v && *v == '1'; }();
     return on;
 }
+inline bool requested() { return state(); }
 // Penombre de Beginner, 0..1 (nightona.hlsl nightDim) : 0 = l'eclairage
 // d'origine. Le jeu la tient a jour depuis le reglage night_dim.
 inline float dim = 0.5f;

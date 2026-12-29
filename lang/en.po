@@ -1239,6 +1239,69 @@ msgstr ""
 msgid "Écrit dans daytona.log chaque appui et relâchement, les affectations relues et les actions reçues en course. Utile pour un signalement."
 msgstr ""
 
+msgid "Course"
+msgstr "Race"
+
+msgid "Joueurs"
+msgstr "Players"
+
+msgid "Circuit"
+msgstr "Track"
+
+msgid "Un bouton apparaît sur l'accueil dès qu'une version plus récente existe."
+msgstr "A button appears on the home screen when a newer version exists."
+
+msgid "Affiche en course le nombre d'images par seconde."
+msgstr "Shows the frames per second during the race."
+
+msgid "Le système qui pilote la carte graphique. Automatique convient presque toujours."
+msgstr "The system that drives the graphics card. Automatic is almost always right."
+
+msgid "La fenêtre prend toute la place, sans passer en plein écran."
+msgstr "The window takes all the room, without going full screen."
+
+msgid "Le jeu occupe tout l'écran."
+msgstr "The game fills the whole screen."
+
+msgid "Sur un écran large, le temps, la position et la minicarte vont vers les bords au lieu de rester au centre."
+msgstr "On a wide screen, the time, position and minimap move to the edges instead of staying in the centre."
+
+msgid "Ignore les petits mouvements du stick près du centre."
+msgstr "Ignores small movements of the stick near its centre."
+
+msgid "À activer si la voiture tourne du mauvais côté."
+msgstr "Turn on if the car steers the wrong way."
+
+msgid "Ignore les petits mouvements du volant près du centre."
+msgstr "Ignores small movements of the wheel near its centre."
+
+msgid "À activer si le volant pousse du mauvais côté."
+msgstr "Turn on if the wheel pushes the wrong way."
+
+msgid "Le son du jeu en entier."
+msgstr "All of the game's sound."
+
+msgid "Coupe tout le son du jeu."
+msgstr "Turns off all of the game's sound."
+
+msgid "La musique seulement."
+msgstr "The music only."
+
+msgid "Vos morceaux remplacent la musique du circuit."
+msgstr "Your tracks replace the circuit's music."
+
+msgid "Montre le lecteur de musique pendant la course."
+msgstr "Shows the music player during the race."
+
+msgid "OUI"
+msgstr "ON"
+
+msgid "NON"
+msgstr "OFF"
+
+msgid "RTX Dynamic Vibrance n'est pas disponible dans cette version."
+msgstr "RTX Dynamic Vibrance is not available in this version."
+
 # Plus utilisés (no longer used):
 #~ msgid "Réseau"
 #~ msgid "Nightona : mode nuit (au redémarrage)"
@@ -1551,16 +1614,16 @@ msgstr "My playlist"
 msgid "Afficher dans le HUD"
 msgstr "Show in HUD"
 
-msgid "Aléatoire"
+msgid "Au hasard"
 msgstr "Shuffle"
 
-msgid "Un morceau en boucle"
+msgid "Un seul morceau"
 msgstr "Repeat one"
 
-msgid "Boucle complète"
+msgid "Toute la liste"
 msgstr "Repeat all"
 
-msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgid "Toute la liste en boucle, un seul morceau en boucle, ou au hasard."
 msgstr "Repeat all, repeat one or shuffle."
 
 msgid "Choisir un dossier..."
@@ -1745,3 +1808,66 @@ msgstr "WhatsApp didn’t open. Copy the link."
 
 msgid "Mises à jour"
 msgstr "Updates"
+
+msgid "Répéter une partie (A-B)"
+msgstr "Repeat a part (A-B)"
+
+msgid "Aucun morceau dans ce dossier."
+msgstr "No song in this folder."
+
+msgid "Morceau"
+msgstr "Song"
+
+msgid "Le morceau à écouter et à régler ici."
+msgstr "The song to listen to and set here."
+
+msgid "Lecture du morceau..."
+msgstr "Reading the song..."
+
+msgid "Écouter"
+msgstr "Listen"
+
+msgid "Placer A ici"
+msgstr "Place A here"
+
+msgid "Placer B ici"
+msgstr "Place B here"
+
+msgid "Effacer A-B"
+msgstr "Clear A-B"
+
+msgid "La partie jaune se répète. Fais glisser A et B pour la changer."
+msgstr "The yellow part repeats. Drag A and B to change it."
+
+msgid "A est placé. Au bon moment, appuie encore pour placer B."
+msgstr "A is placed. At the right moment, press again to place B."
+
+msgid "Écoute le morceau. Au bon moment, appuie sur Placer A ici."
+msgstr "Listen to the song. At the right moment, press Place A here."
+
+msgid "Active « Ma liste de lecture » pour l'entendre en course."
+msgstr "Turn on “My playlist” to hear it in a race."
+
+msgid "En course : le début du morceau, puis la partie A-B en boucle."
+msgstr "In a race: the start of the song, then the A-B part over and over."
+
+msgid "Touches du lecteur"
+msgstr "Player keys"
+
+msgid "Images par seconde en course (touche F4)"
+msgstr "Frames per second in the race (F4 key)"
+
+msgid "Un PC et un écran. Manette, volant ou clavier."
+msgstr "One PC and one screen. Gamepad, wheel or keyboard."
+
+msgid "Un PC et deux écrans, un par joueur. Deux manettes, ou le joueur 1 au volant ou au clavier."
+msgstr "One PC and two screens, one per player. Two gamepads, or player 1 with a wheel or the keyboard."
+
+msgid "Un PC et trois écrans, un par joueur. Joueur 1 au volant ou au clavier, une manette pour chacun des autres. S'il manque un écran, les trois images partagent le premier."
+msgstr "One PC and three screens, one per player. Player 1 with a wheel or the keyboard, a gamepad for each of the others. If a screen is missing, all three pictures share the first one."
+
+msgid "Reflets sur les vitres"
+msgstr "Window reflections"
+
+msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
+msgstr "Your rear window, sky and nearby scenery. Direct3D 12, next launch."

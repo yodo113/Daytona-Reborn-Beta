@@ -1500,16 +1500,16 @@ msgstr "Meine Playlist"
 msgid "Afficher dans le HUD"
 msgstr "Im HUD anzeigen"
 
-msgid "Aléatoire"
+msgid "Au hasard"
 msgstr "Zufall"
 
-msgid "Un morceau en boucle"
+msgid "Un seul morceau"
 msgstr "Titel wiederholen"
 
-msgid "Boucle complète"
+msgid "Toute la liste"
 msgstr "Alle wiederholen"
 
-msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgid "Toute la liste en boucle, un seul morceau en boucle, ou au hasard."
 msgstr "Alle Titel wiederholen, einen Titel wiederholen oder zufällig abspielen."
 
 msgid "Choisir un dossier..."
@@ -1745,3 +1745,129 @@ msgstr "WhatsApp wurde nicht geöffnet. Kopiere den Link."
 
 msgid "Mises à jour"
 msgstr "Updates"
+
+msgid "Course"
+msgstr "Rennen"
+
+msgid "Joueurs"
+msgstr "Spieler"
+
+msgid "Circuit"
+msgstr "Strecke"
+
+msgid "Un bouton apparaît sur l'accueil dès qu'une version plus récente existe."
+msgstr "Auf der Startseite erscheint ein Knopf, sobald es eine neuere Version gibt."
+
+msgid "Affiche en course le nombre d'images par seconde."
+msgstr "Zeigt im Rennen die Bilder pro Sekunde."
+
+msgid "Le système qui pilote la carte graphique. Automatique convient presque toujours."
+msgstr "Das System, das die Grafikkarte steuert. Automatisch passt fast immer."
+
+msgid "La fenêtre prend toute la place, sans passer en plein écran."
+msgstr "Das Fenster nimmt den ganzen Platz ein, ohne Vollbild."
+
+msgid "Le jeu occupe tout l'écran."
+msgstr "Das Spiel füllt den ganzen Bildschirm."
+
+msgid "Sur un écran large, le temps, la position et la minicarte vont vers les bords au lieu de rester au centre."
+msgstr "Auf einem breiten Bildschirm rücken Zeit, Position und Minikarte an die Ränder, statt in der Mitte zu bleiben."
+
+msgid "Ignore les petits mouvements du stick près du centre."
+msgstr "Ignoriert kleine Bewegungen des Sticks nahe der Mitte."
+
+msgid "À activer si la voiture tourne du mauvais côté."
+msgstr "Einschalten, wenn das Auto in die falsche Richtung lenkt."
+
+msgid "Ignore les petits mouvements du volant près du centre."
+msgstr "Ignoriert kleine Bewegungen des Lenkrads nahe der Mitte."
+
+msgid "À activer si le volant pousse du mauvais côté."
+msgstr "Einschalten, wenn das Lenkrad in die falsche Richtung drückt."
+
+msgid "Le son du jeu en entier."
+msgstr "Der gesamte Ton des Spiels."
+
+msgid "Coupe tout le son du jeu."
+msgstr "Schaltet den gesamten Ton des Spiels aus."
+
+msgid "La musique seulement."
+msgstr "Nur die Musik."
+
+msgid "Vos morceaux remplacent la musique du circuit."
+msgstr "Ihre Titel ersetzen die Musik der Strecke."
+
+msgid "Montre le lecteur de musique pendant la course."
+msgstr "Zeigt den Musikplayer während des Rennens."
+
+msgid "OUI"
+msgstr "AN"
+
+msgid "NON"
+msgstr "AUS"
+
+msgid "RTX Dynamic Vibrance n'est pas disponible dans cette version."
+msgstr "RTX Dynamic Vibrance ist in dieser Version nicht verfügbar."
+
+msgid "Répéter une partie (A-B)"
+msgstr "Einen Teil wiederholen (A-B)"
+
+msgid "Aucun morceau dans ce dossier."
+msgstr "Kein Titel in diesem Ordner."
+
+msgid "Morceau"
+msgstr "Titel"
+
+msgid "Le morceau à écouter et à régler ici."
+msgstr "Der Titel zum Anhören und Einstellen."
+
+msgid "Lecture du morceau..."
+msgstr "Titel wird gelesen..."
+
+msgid "Écouter"
+msgstr "Anhören"
+
+msgid "Placer A ici"
+msgstr "A hier setzen"
+
+msgid "Placer B ici"
+msgstr "B hier setzen"
+
+msgid "Effacer A-B"
+msgstr "A-B löschen"
+
+msgid "La partie jaune se répète. Fais glisser A et B pour la changer."
+msgstr "Der gelbe Teil wiederholt sich. Ziehe A und B, um ihn zu ändern."
+
+msgid "A est placé. Au bon moment, appuie encore pour placer B."
+msgstr "A ist gesetzt. Drücke im richtigen Moment noch einmal für B."
+
+msgid "Écoute le morceau. Au bon moment, appuie sur Placer A ici."
+msgstr "Höre den Titel an. Drücke im richtigen Moment auf „A hier setzen“."
+
+msgid "Active « Ma liste de lecture » pour l'entendre en course."
+msgstr "Schalte „Meine Playlist“ ein, um es im Rennen zu hören."
+
+msgid "En course : le début du morceau, puis la partie A-B en boucle."
+msgstr "Im Rennen: der Anfang des Titels, dann der Teil A-B in Schleife."
+
+msgid "Touches du lecteur"
+msgstr "Tasten des Players"
+
+msgid "Images par seconde en course (touche F4)"
+msgstr "Bilder pro Sekunde im Rennen (Taste F4)"
+
+msgid "Un PC et un écran. Manette, volant ou clavier."
+msgstr "Ein PC und ein Bildschirm. Gamepad, Lenkrad oder Tastatur."
+
+msgid "Un PC et deux écrans, un par joueur. Deux manettes, ou le joueur 1 au volant ou au clavier."
+msgstr "Ein PC und zwei Bildschirme, einer pro Spieler. Zwei Gamepads, oder Spieler 1 mit Lenkrad oder Tastatur."
+
+msgid "Un PC et trois écrans, un par joueur. Joueur 1 au volant ou au clavier, une manette pour chacun des autres. S'il manque un écran, les trois images partagent le premier."
+msgstr "Ein PC und drei Bildschirme, einer pro Spieler. Spieler 1 mit Lenkrad oder Tastatur, je ein Gamepad für die anderen. Fehlt ein Bildschirm, teilen sich alle drei Bilder den ersten."
+
+msgid "Reflets sur les vitres"
+msgstr "Scheibenreflexionen"
+
+msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
+msgstr "Himmel und nahe Umgebung auf der Heckscheibe. Direct3D 12, ab dem nächsten Start."

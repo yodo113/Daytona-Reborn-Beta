@@ -1416,16 +1416,16 @@ msgstr ""
 msgid "Afficher dans le HUD"
 msgstr ""
 
-msgid "Aléatoire"
+msgid "Au hasard"
 msgstr ""
 
-msgid "Un morceau en boucle"
+msgid "Un seul morceau"
 msgstr ""
 
-msgid "Boucle complète"
+msgid "Toute la liste"
 msgstr ""
 
-msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgid "Toute la liste en boucle, un seul morceau en boucle, ou au hasard."
 msgstr ""
 
 msgid "Choisir un dossier..."
@@ -1660,4 +1660,82 @@ msgid "WhatsApp ne s’est pas ouvert. Copiez le lien."
 msgstr ""
 
 msgid "Mises à jour"
+msgstr ""
+
+msgid "Course"
+msgstr ""
+
+msgid "Joueurs"
+msgstr ""
+
+msgid "Circuit"
+msgstr ""
+
+msgid "Un bouton apparaît sur l'accueil dès qu'une version plus récente existe."
+msgstr ""
+
+msgid "Affiche en course le nombre d'images par seconde."
+msgstr ""
+
+msgid "Le système qui pilote la carte graphique. Automatique convient presque toujours."
+msgstr ""
+
+msgid "La fenêtre prend toute la place, sans passer en plein écran."
+msgstr ""
+
+msgid "Le jeu occupe tout l'écran."
+msgstr ""
+
+msgid "Sur un écran large, le temps, la position et la minicarte vont vers les bords au lieu de rester au centre."
+msgstr ""
+
+msgid "Ignore les petits mouvements du stick près du centre."
+msgstr ""
+
+msgid "À activer si la voiture tourne du mauvais côté."
+msgstr ""
+
+msgid "Ignore les petits mouvements du volant près du centre."
+msgstr ""
+
+msgid "À activer si le volant pousse du mauvais côté."
+msgstr ""
+
+msgid "Le son du jeu en entier."
+msgstr ""
+
+msgid "Coupe tout le son du jeu."
+msgstr ""
+
+msgid "La musique seulement."
+msgstr ""
+
+msgid "Vos morceaux remplacent la musique du circuit."
+msgstr ""
+
+msgid "Montre le lecteur de musique pendant la course."
+msgstr ""
+
+msgid "OUI"
+msgstr ""
+
+msgid "NON"
+msgstr ""
+
+msgid "RTX Dynamic Vibrance n'est pas disponible dans cette version."
+msgstr ""
+
+msgid "Un PC et un écran. Manette, volant ou clavier."
+msgstr ""
+
+msgid "Un PC et deux écrans, un par joueur. Deux manettes, ou le joueur 1 au volant ou au clavier."
+msgstr ""
+
+msgid "Un PC et trois écrans, un par joueur. Joueur 1 au volant ou au clavier, une manette pour chacun des autres. S'il manque un écran, les trois images partagent le premier."
+msgstr ""
+
+msgid "Reflets sur les vitres"
+msgstr ""
+
+msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
 msgstr ""

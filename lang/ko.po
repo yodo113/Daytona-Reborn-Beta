@@ -27,16 +27,16 @@ msgstr "내 재생 목록"
 msgid "Afficher dans le HUD"
 msgstr "HUD에 표시"
 
-msgid "Aléatoire"
+msgid "Au hasard"
 msgstr "무작위 재생"
 
-msgid "Un morceau en boucle"
+msgid "Un seul morceau"
 msgstr "한 곡 반복"
 
-msgid "Boucle complète"
+msgid "Toute la liste"
 msgstr "전체 반복"
 
-msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgid "Toute la liste en boucle, un seul morceau en boucle, ou au hasard."
 msgstr "전체 반복, 한 곡 반복, 무작위 재생 중에서 선택하세요."
 
 msgid "Choisir un dossier..."
@@ -1571,3 +1571,129 @@ msgstr "WhatsApp이 열리지 않았습니다. 링크를 복사하세요."
 
 msgid "Mises à jour"
 msgstr "업데이트"
+
+msgid "Course"
+msgstr "레이스"
+
+msgid "Joueurs"
+msgstr "플레이어"
+
+msgid "Circuit"
+msgstr "서킷"
+
+msgid "Un bouton apparaît sur l'accueil dès qu'une version plus récente existe."
+msgstr "새 버전이 나오면 홈 화면에 버튼이 표시됩니다."
+
+msgid "Affiche en course le nombre d'images par seconde."
+msgstr "레이스 중 초당 프레임 수를 표시합니다."
+
+msgid "Le système qui pilote la carte graphique. Automatique convient presque toujours."
+msgstr "그래픽 카드를 구동하는 방식입니다. 대부분 자동이면 충분합니다."
+
+msgid "La fenêtre prend toute la place, sans passer en plein écran."
+msgstr "전체 화면으로 바꾸지 않고 창을 최대로 키웁니다."
+
+msgid "Le jeu occupe tout l'écran."
+msgstr "게임이 화면 전체를 채웁니다."
+
+msgid "Sur un écran large, le temps, la position et la minicarte vont vers les bords au lieu de rester au centre."
+msgstr "넓은 화면에서 시간, 순위, 미니맵이 가운데 대신 가장자리에 표시됩니다."
+
+msgid "Ignore les petits mouvements du stick près du centre."
+msgstr "스틱 중앙 부근의 작은 움직임을 무시합니다."
+
+msgid "À activer si la voiture tourne du mauvais côté."
+msgstr "차가 반대 방향으로 돌면 켜세요."
+
+msgid "Ignore les petits mouvements du volant près du centre."
+msgstr "휠 중앙 부근의 작은 움직임을 무시합니다."
+
+msgid "À activer si le volant pousse du mauvais côté."
+msgstr "휠이 반대 방향으로 밀면 켜세요."
+
+msgid "Le son du jeu en entier."
+msgstr "게임 전체의 소리입니다."
+
+msgid "Coupe tout le son du jeu."
+msgstr "게임의 모든 소리를 끕니다."
+
+msgid "La musique seulement."
+msgstr "음악만 조절합니다."
+
+msgid "Vos morceaux remplacent la musique du circuit."
+msgstr "내 곡이 서킷 음악을 대신합니다."
+
+msgid "Montre le lecteur de musique pendant la course."
+msgstr "레이스 중 음악 플레이어를 표시합니다."
+
+msgid "OUI"
+msgstr "켬"
+
+msgid "NON"
+msgstr "끔"
+
+msgid "RTX Dynamic Vibrance n'est pas disponible dans cette version."
+msgstr "이 버전에서는 RTX Dynamic Vibrance를 사용할 수 없습니다."
+
+msgid "Répéter une partie (A-B)"
+msgstr "구간 반복 (A-B)"
+
+msgid "Aucun morceau dans ce dossier."
+msgstr "이 폴더에 곡이 없습니다."
+
+msgid "Morceau"
+msgstr "곡"
+
+msgid "Le morceau à écouter et à régler ici."
+msgstr "여기서 듣고 설정할 곡입니다."
+
+msgid "Lecture du morceau..."
+msgstr "곡을 읽는 중..."
+
+msgid "Écouter"
+msgstr "듣기"
+
+msgid "Placer A ici"
+msgstr "여기에 A"
+
+msgid "Placer B ici"
+msgstr "여기에 B"
+
+msgid "Effacer A-B"
+msgstr "A-B 지우기"
+
+msgid "La partie jaune se répète. Fais glisser A et B pour la changer."
+msgstr "노란 부분이 반복됩니다. A와 B를 끌어서 바꾸세요."
+
+msgid "A est placé. Au bon moment, appuie encore pour placer B."
+msgstr "A를 놓았습니다. 알맞은 순간에 다시 누르면 B가 놓입니다."
+
+msgid "Écoute le morceau. Au bon moment, appuie sur Placer A ici."
+msgstr "곡을 듣다가 알맞은 순간에 '여기에 A'를 누르세요."
+
+msgid "Active « Ma liste de lecture » pour l'entendre en course."
+msgstr "레이스에서 들으려면 내 재생 목록을 켜세요."
+
+msgid "En course : le début du morceau, puis la partie A-B en boucle."
+msgstr "레이스 중: 곡의 처음부터 나온 뒤 A-B 구간이 반복됩니다."
+
+msgid "Touches du lecteur"
+msgstr "플레이어 키"
+
+msgid "Images par seconde en course (touche F4)"
+msgstr "레이스 중 초당 프레임 수 (F4 키)"
+
+msgid "Un PC et un écran. Manette, volant ou clavier."
+msgstr "PC 한 대와 화면 하나. 게임패드, 휠 또는 키보드."
+
+msgid "Un PC et deux écrans, un par joueur. Deux manettes, ou le joueur 1 au volant ou au clavier."
+msgstr "PC 한 대와 화면 두 개, 플레이어마다 하나. 게임패드 두 개, 또는 플레이어 1은 휠이나 키보드."
+
+msgid "Un PC et trois écrans, un par joueur. Joueur 1 au volant ou au clavier, une manette pour chacun des autres. S'il manque un écran, les trois images partagent le premier."
+msgstr "PC 한 대와 화면 세 개, 플레이어마다 하나. 플레이어 1은 휠이나 키보드, 나머지는 각자 게임패드. 화면이 부족하면 세 영상이 첫 번째 화면을 나누어 씁니다."
+
+msgid "Reflets sur les vitres"
+msgstr "유리 반사"
+
+msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
+msgstr "뒷유리에 하늘과 주변 풍경을 비춥니다. Direct3D 12에서 다음 실행 시 적용됩니다."

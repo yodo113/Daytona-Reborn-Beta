@@ -1,3 +1,4 @@
+#include "fake_cars.h"
 #include "app/home_menu.h"
 #include "app/config.h"
 #include "app/i18n.h"
@@ -44,6 +45,14 @@ struct Screen {
         while (SDL_PollEvent(&event)) ImGui_ImplSDL3_ProcessEvent(&event);
         ImGui_ImplSDL3_NewFrame();
         ImGui::GetIO().DeltaTime = 1.f / 60.f;
+        // Language changes invalidate the atlas. Normally the renderer uploads it here.
+        ImGuiIO &io = ImGui::GetIO();
+        if (!io.Fonts->IsBuilt()) {
+            unsigned char *pixels = nullptr;
+            int width = 0, height = 0;
+            io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+            require(pixels && width > 0 && height > 0, "font atlas refresh failed");
+        }
         ImGui::NewFrame();
         const auto result = shown ? menu.draw(has_race, loading, false, nullptr, 1.f, {}, 0, original_track, 2, &config) : app::HomeMenu::Stay;
         ImGui::Render();
@@ -75,18 +84,24 @@ struct Screen {
     }
     const char *focus() const {
         auto *home = ImGui::FindWindowByName("Daytona accueil");
-        if (home) for (auto label : {"###play", "Reprendre", "Retour", "##gearbox", "##daynight", "01", "02", "03", "##solo-course",
-                                     "Multijoueur", "Réglages", "Quitter", "Nouvelle course", "##local-players", "##playlist-mode", "##music-folder", "##race-music"})
+        if (home) for (auto label : {"###play", "Reprendre", "Retour", "##gearbox", "##daynight", "##race", "##solo-course",
+                                     "Multijoueur", "Réglages", "Quitter", "Nouvelle course", "Volants", "##local-players", "##playlist-mode", "##music-folder", "##race-music", "##update"})
             if (home->GetID(label) == ImGui::GetCurrentContext()->NavId) return label;
+        const auto &g = *ImGui::GetCurrentContext();
+        if (home && ImHashStr("##language", 0, home->GetID("language")) == g.NavId) return "##language";
+        if (!g.OpenPopupStack.empty() && g.OpenPopupStack.back().Window) // the languages' list
+            for (const auto &l : app::i18n::languages())
+                if (g.OpenPopupStack.back().Window->GetID(l.code) == g.NavId) return l.code;
         return "(none)";
     }
 };
 
-int main() try {
+int main(int argc, char **argv) try {
+    const bool deck=argc==2 && std::string_view(argv[1])=="--deck";
     require(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE), "cannot select SDL dummy video");
     require(SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"), "cannot allow background test events");
     require(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD), SDL_GetError());
-    auto *window = SDL_CreateWindow("Home input test", 1280, 720, SDL_WINDOW_HIDDEN);
+    auto *window = SDL_CreateWindow("Home input test", 1280, deck ? 800 : 720, SDL_WINDOW_HIDDEN);
     require(window, SDL_GetError());
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
@@ -111,23 +126,42 @@ int main() try {
         require(std::string_view(screen.focus()) == "Multijoueur", "multiplayer is not beside Play");
         require(confirm() == app::HomeMenu::Multiplayer, "multiplayer did not open");
 #ifdef _WIN32
-        // the music comes last
-        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "##playlist-mode"; ++i)
+        // the music comes last: the arrows go through the circuit's, the
+        // player's list and the studio's tracks, and back
+        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "##race-music"; ++i)
             expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-        require(std::string_view(screen.focus())=="##playlist-mode","cannot focus the cassette mode switch");
-        for (auto expected : {app::MusicMode::One,app::MusicMode::Shuffle,app::MusicMode::All}) {
-            require(confirm()==app::HomeMenu::MusicChanged && screen.config.player.mode==expected,
-                    "cassette mode did not advance once");
-            require(!screen.config.player.enabled && !screen.original_track,"mode changed music source");
-        }
-        expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
-        if (std::string_view(screen.focus())=="##music-folder")
-            expect_move(SDL_SCANCODE_LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
-        require(std::string_view(screen.focus())=="##race-music", "cannot focus the music selector");
+        require(std::string_view(screen.focus()) == "##race-music", "cannot focus the music selector");
+        require(screen.press(SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) == app::HomeMenu::MusicChanged &&
+                screen.config.player.enabled && !screen.original_track, "right did not choose the playlist");
+        require(confirm() == app::HomeMenu::MusicChanged && !screen.config.player.enabled && screen.original_track == 1,
+                "a press did not choose the studio's first track");
+        for (int i = 0; i < 2; ++i)
+            require(screen.press(SDL_SCANCODE_LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT) == app::HomeMenu::MusicChanged, "left did not go back");
+        require(!screen.config.player.enabled && !screen.original_track, "the circuit's music did not come back");
+        require(std::string_view(screen.focus()) == "##race-music", "changing the music moved the focus");
 #endif
-        // the gearbox is one switch now: focus it, a press turns Automatic into Manual
-        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "##gearbox"; ++i)
+        // The language, in the band above everything: found without reading a word.
+        const auto language = [&] { return screen.menu.language_changed(); };
+        for (int i = 0; i < 14 && std::string_view(screen.focus()) != "##language"; ++i)
             expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        if (std::string_view(screen.focus()) != "##language") expect_move(SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+        require(std::string_view(screen.focus()) == "##language", "cannot focus the language");
+        require(confirm() == app::HomeMenu::Stay && !language(), "opening the languages changed one");
+        require(std::string_view(screen.focus()) == "fr", "the list does not start on the language in use");
+        expect_move(SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+        require(confirm() == app::HomeMenu::Stay && language() && app::i18n::current() == "en", "English was not chosen");
+        app::i18n::set("fr");
+        require(std::string_view(screen.focus()) == "##language", "choosing a language lost the focus");
+        for (int i = 0; i < 14 && std::string_view(screen.focus()) != "###play" && std::string_view(screen.focus()) != "Multijoueur"; ++i)
+            expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        // the gearbox is one switch now: focus it, a press turns Automatic into Manual
+        // (the day or night switch is on its right, above Multiplayer)
+        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "##gearbox"; ++i) {
+            if (std::string_view(screen.focus()) == "##daynight") {
+                require(confirm() == app::HomeMenu::Night, "the switch does not ask for the night");
+                expect_move(SDL_SCANCODE_LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+            } else expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        }
         require(std::string_view(screen.focus()) == "##gearbox", "cannot focus the gearbox switch");
         require(confirm() == app::HomeMenu::Stay && screen.menu.request().transmission == rt::RaceTransmission::Manual,
                 "Manual choice not applied");
@@ -135,14 +169,17 @@ int main() try {
             expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
         require(std::string_view(screen.focus()) == "###play", "cannot return to Play");
         expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP); // the course is right above Play
-#ifdef M2_EXTRA_COURSES
+        // Left and right change it, and stay on it.
         auto pick = [&](unsigned index) {
-            require(std::string_view(screen.focus()) == "##solo-course", "cannot focus course list");
-            const auto from = screen.menu.layout();
-            require(confirm() == app::HomeMenu::Stay, "opening list started a game");
-            for (auto n = from; n < index; ++n) expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-            for (auto n = from; n > index; --n) expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
-            require(confirm() == app::HomeMenu::Stay && screen.menu.layout() == index, "course selection failed");
+            require(std::string_view(screen.focus()) == "##solo-course", "cannot focus the course");
+            for (int i = 0; i < 20 && screen.menu.layout() != index; ++i) {
+                const auto from = screen.menu.layout();
+                if (from < index) expect_move(SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+                else expect_move(SDL_SCANCODE_LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+                require(screen.menu.layout() == (from < index ? from + 1 : from - 1), "one press is not one course");
+            }
+            require(screen.menu.layout() == index, "course selection failed");
+            require(std::string_view(screen.focus()) == "##solo-course", "changing the course moved the focus");
             require(unsigned(screen.menu.request().course) == (index < 3 ? index : 0), "invalid arcade slot");
             require(screen.menu.request().transmission == rt::RaceTransmission::Manual, "lost gearbox");
         };
@@ -153,38 +190,25 @@ int main() try {
             expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
         }
         pick(2);
-#else
-        for (int i = 0; i < 2 && std::string_view(screen.focus()) != "03"; ++i)
-            expect_move(SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
-        require(std::string_view(screen.focus()) == "03", "cannot focus Expert");
-        require(confirm() == app::HomeMenu::Stay && screen.menu.request().course == rt::RaceCourse::Expert,
-                "Expert choice not applied");
-#endif
         expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-#ifndef M2_EXTRA_COURSES
-        // "03" is on the right: what is below it is Multiplayer, Play is beside
-        require(std::string_view(screen.focus()) == "Multijoueur", "multiplayer is not below Expert");
-        expect_move(SDL_SCANCODE_LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
-#endif
         require(confirm() == app::HomeMenu::Play, "Expert Manual did not request Play");
-#ifdef _WIN32
-        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "##local-players"; ++i)
-            expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-        require(std::string_view(screen.focus()) == "##local-players", "cannot focus local player count");
-        require(confirm() == app::HomeMenu::Stay, "player count opened a race");
-        expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-        expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-        require(confirm() == app::HomeMenu::Stay && screen.menu.local_players() == 3, "three-player choice missing");
-        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "###play"; ++i)
-            expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        // the number of local players, at the top right: each press, one more
+        auto go = [&](const char *target, SDL_Scancode key, SDL_GamepadButton button) {
+            for (int i = 0; i < 12 && std::string_view(screen.focus()) != target; ++i) expect_move(key, button);
+            require(std::string_view(screen.focus()) == target, target);
+        };
+        go("##race", SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        go("##local-players", SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+        for (int count : {2, 3})
+            require(confirm() == app::HomeMenu::Stay && screen.menu.local_players() == count, "player count did not advance once");
+        go("Multijoueur", SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN); // the right column
+        go("###play", SDL_SCANCODE_LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
         require(confirm() == app::HomeMenu::DualScreen, "Play did not request the selected local race");
-        for (int i = 0; i < 12 && std::string_view(screen.focus()) != "##local-players"; ++i)
-            expect_move(SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-        require(confirm() == app::HomeMenu::Stay, "count could not be reopened");
-        expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
-        expect_move(SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        go("##race", SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        go("##local-players", SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
         require(confirm() == app::HomeMenu::Stay && screen.menu.local_players() == 1, "solo choice missing");
-#endif
+        go("Multijoueur", SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN); // the right column
+        go("###play", SDL_SCANCODE_LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
         screen.loading = true;
         for (int i = 0; i < 3; ++i) screen.frame();
         require(confirm() == app::HomeMenu::Cancel, "default loading action did not cancel");
@@ -237,6 +261,68 @@ int main() try {
             require(screen.config.player.enabled && screen.config.player.mode == app::MusicMode::Shuffle,
                     "language change reset the playlist");
         }
+    }
+    {   // The updates, in the white band: reached from the languages, before and after a race.
+        Screen screen(window, nullptr);
+        for (bool race : {false, true}) {
+            screen.has_race = race;
+            for (int i = 0; i < 3; ++i) screen.frame();
+            auto *home = ImGui::FindWindowByName("Daytona accueil");
+            ImGui::GetCurrentContext()->NavWindow = home;
+            ImGui::SetNavID(ImHashStr("##language", 0, home->GetID("language")), ImGuiNavLayer_Main, 0, {});
+            ImGui::SetNavCursorVisible(true);
+            screen.frame(), screen.frame();
+            screen.press(SDL_SCANCODE_LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+            require(std::string_view(screen.focus()) == "##update", "the updates are not beside the languages");
+            screen.menu.set_update("", true); // a search is running
+            require(screen.press(SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_SOUTH) == app::HomeMenu::Stay, "a second search was started");
+            screen.menu.set_update("", false);
+            require(screen.press(SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_SOUTH) == app::HomeMenu::Update, "the updates' button does nothing");
+        }
+    }
+    {   // The picture at the right follows the choice aimed at last, at once.
+        using Scene = app::HomeMenu::Scene;
+        Screen screen(window, nullptr);
+        const FakeCars fake;
+        screen.menu.set_cars(app::read_car_model(fake.source(), fake.mem()));
+        app::CourseMap map;
+        for (int i = 0; i < 40; ++i) map.line.push_back({std::cos(i * .157f) * 50, 0, std::sin(i * .157f) * 30});
+        map.width = 8;
+        for (unsigned i = 0; i < app::courses::count; ++i) screen.menu.set_course_map(i, map);
+        screen.menu.set_live(true);
+        auto &io = ImGui::GetIO();
+        const auto step = [&](int count = 2) { while (count--) screen.frame(); };
+        const auto point = [&](const char *id) {
+            step(3);
+            const float s = std::min(io.DisplaySize.x / 1920, io.DisplaySize.y / 1080);
+            const bool gears = std::string_view(id) == "##gearbox";
+            io.AddMousePosEvent(200 * s, (gears ? 418 : 590) * s);
+            step(3);
+        };
+        const auto focus = [&](const char *id) {
+            auto *home = ImGui::FindWindowByName("Daytona accueil");
+            ImGui::GetCurrentContext()->NavWindow = home;
+            ImGui::SetNavID(home->GetID(id), ImGuiNavLayer_Main, 0, {});
+            ImGui::SetNavCursorVisible(true);
+            step(3);
+        };
+        step(4);
+        point("##gearbox");
+        require(screen.menu.scene() == Scene::Cars, "the gearbox does not show the cars");
+        io.AddMouseButtonEvent(0, true), step(), io.AddMouseButtonEvent(0, false), step();
+        require(screen.menu.request().transmission == rt::RaceTransmission::Manual, "the gearbox was not changed");
+        point("##solo-course");
+        require(screen.menu.scene() == Scene::Course, "the circuit waits for the cars");
+        focus("##local-players");
+        require(screen.menu.scene() == Scene::Players, "the players' choice shows no picture");
+        point("##gearbox");
+        require(screen.menu.scene() == Scene::Cars, "the cars wait for the circuit");
+        focus("##solo-course"); // the mouse stays on the gearbox
+        require(screen.menu.scene() == Scene::Course, "the keys do not take over from the mouse");
+        step(200);
+        require(screen.menu.scene() == Scene::Course, "a still mouse took over again");
+        focus("##gearbox");
+        require(screen.menu.scene() == Scene::Cars, "the keys do not bring the cars back");
     }
     SDL_CloseGamepad(pad);
     SDL_DetachVirtualJoystick(id);

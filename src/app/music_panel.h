@@ -1,5 +1,6 @@
 #pragma once
 #include "app/controls.h"
+#include "app/music_loop.h"
 #include "app/music_mode.h"
 #include <algorithm>
 #include <array>
@@ -20,6 +21,7 @@ struct MusicPanel {
     }
     Skin skin = Skin::Compact;
     MusicMode mode = MusicMode::All;
+    MusicLoops loops; // the part of a song that repeats, from A to B
     void select_skin(const std::string &id) {
         skin = Skin::Compact;
         for (size_t i=0; i<skin_ids.size(); ++i)
@@ -45,7 +47,7 @@ struct MusicPanel {
     }
     bool conflict(int slot, SDL_Scancode key, const Controls &driving) const {
         if (key <= SDL_SCANCODE_UNKNOWN || key >= SDL_SCANCODE_COUNT || key == SDL_SCANCODE_ESCAPE ||
-            key == SDL_SCANCODE_F8 || key == SDL_SCANCODE_F11) return true;
+            key == SDL_SCANCODE_F4 || key == SDL_SCANCODE_F8 || key == SDL_SCANCODE_F11) return true;
         for (const auto &b : driving.bind) if (b.key == key) return true;
         for (int i = 0; i < Count; ++i) if (i != slot && keys[i] == key) return true;
         return false;

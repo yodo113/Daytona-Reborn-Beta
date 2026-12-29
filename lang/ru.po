@@ -27,16 +27,16 @@ msgstr "Мой плейлист"
 msgid "Afficher dans le HUD"
 msgstr "Показать в HUD"
 
-msgid "Aléatoire"
+msgid "Au hasard"
 msgstr "Вперемешку"
 
-msgid "Un morceau en boucle"
+msgid "Un seul morceau"
 msgstr "Повтор трека"
 
-msgid "Boucle complète"
+msgid "Toute la liste"
 msgstr "Повтор списка"
 
-msgid "Boucle complète, un morceau en boucle ou lecture aléatoire."
+msgid "Toute la liste en boucle, un seul morceau en boucle, ou au hasard."
 msgstr "Повторять список, один трек или слушать в случайном порядке."
 
 msgid "Choisir un dossier..."
@@ -1571,3 +1571,129 @@ msgstr "WhatsApp не открылся. Скопируйте ссылку."
 
 msgid "Mises à jour"
 msgstr "Обновления"
+
+msgid "Course"
+msgstr "Гонка"
+
+msgid "Joueurs"
+msgstr "Игроки"
+
+msgid "Circuit"
+msgstr "Трасса"
+
+msgid "Un bouton apparaît sur l'accueil dès qu'une version plus récente existe."
+msgstr "На главном экране появится кнопка, когда выйдет новая версия."
+
+msgid "Affiche en course le nombre d'images par seconde."
+msgstr "Показывает в гонке число кадров в секунду."
+
+msgid "Le système qui pilote la carte graphique. Automatique convient presque toujours."
+msgstr "Система, которая управляет видеокартой. Почти всегда подходит «Автоматически»."
+
+msgid "La fenêtre prend toute la place, sans passer en plein écran."
+msgstr "Окно занимает всё место, без полноэкранного режима."
+
+msgid "Le jeu occupe tout l'écran."
+msgstr "Игра занимает весь экран."
+
+msgid "Sur un écran large, le temps, la position et la minicarte vont vers les bords au lieu de rester au centre."
+msgstr "На широком экране время, позиция и мини-карта сдвигаются к краям, а не остаются в центре."
+
+msgid "Ignore les petits mouvements du stick près du centre."
+msgstr "Не замечает малых движений стика возле центра."
+
+msgid "À activer si la voiture tourne du mauvais côté."
+msgstr "Включите, если машина поворачивает не в ту сторону."
+
+msgid "Ignore les petits mouvements du volant près du centre."
+msgstr "Не замечает малых движений руля возле центра."
+
+msgid "À activer si le volant pousse du mauvais côté."
+msgstr "Включите, если руль толкает не в ту сторону."
+
+msgid "Le son du jeu en entier."
+msgstr "Весь звук игры."
+
+msgid "Coupe tout le son du jeu."
+msgstr "Отключает весь звук игры."
+
+msgid "La musique seulement."
+msgstr "Только музыка."
+
+msgid "Vos morceaux remplacent la musique du circuit."
+msgstr "Ваши композиции заменяют музыку трассы."
+
+msgid "Montre le lecteur de musique pendant la course."
+msgstr "Показывает музыкальный плеер во время гонки."
+
+msgid "OUI"
+msgstr "ДА"
+
+msgid "NON"
+msgstr "НЕТ"
+
+msgid "RTX Dynamic Vibrance n'est pas disponible dans cette version."
+msgstr "RTX Dynamic Vibrance недоступна в этой версии."
+
+msgid "Répéter une partie (A-B)"
+msgstr "Повтор фрагмента (A-B)"
+
+msgid "Aucun morceau dans ce dossier."
+msgstr "В этой папке нет песен."
+
+msgid "Morceau"
+msgstr "Песня"
+
+msgid "Le morceau à écouter et à régler ici."
+msgstr "Песня для прослушивания и настройки."
+
+msgid "Lecture du morceau..."
+msgstr "Чтение песни..."
+
+msgid "Écouter"
+msgstr "Слушать"
+
+msgid "Placer A ici"
+msgstr "Поставить A"
+
+msgid "Placer B ici"
+msgstr "Поставить B"
+
+msgid "Effacer A-B"
+msgstr "Убрать A-B"
+
+msgid "La partie jaune se répète. Fais glisser A et B pour la changer."
+msgstr "Жёлтая часть повторяется. Перетащите A и B, чтобы её изменить."
+
+msgid "A est placé. Au bon moment, appuie encore pour placer B."
+msgstr "A стоит. В нужный момент нажмите ещё раз, чтобы поставить B."
+
+msgid "Écoute le morceau. Au bon moment, appuie sur Placer A ici."
+msgstr "Слушайте песню. В нужный момент нажмите «Поставить A»."
+
+msgid "Active « Ma liste de lecture » pour l'entendre en course."
+msgstr "Включите свой плейлист, чтобы слышать это в гонке."
+
+msgid "En course : le début du morceau, puis la partie A-B en boucle."
+msgstr "В гонке: начало песни, затем фрагмент A-B по кругу."
+
+msgid "Touches du lecteur"
+msgstr "Клавиши плеера"
+
+msgid "Images par seconde en course (touche F4)"
+msgstr "Кадры в секунду в гонке (клавиша F4)"
+
+msgid "Un PC et un écran. Manette, volant ou clavier."
+msgstr "Один ПК и один экран. Геймпад, руль или клавиатура."
+
+msgid "Un PC et deux écrans, un par joueur. Deux manettes, ou le joueur 1 au volant ou au clavier."
+msgstr "Один ПК и два экрана, по одному на игрока. Два геймпада, либо игрок 1 с рулём или клавиатурой."
+
+msgid "Un PC et trois écrans, un par joueur. Joueur 1 au volant ou au clavier, une manette pour chacun des autres. S'il manque un écran, les trois images partagent le premier."
+msgstr "Один ПК и три экрана, по одному на игрока. Игрок 1 с рулём или клавиатурой, у остальных по геймпаду. Если экрана не хватает, все три картинки делят первый."
+
+msgid "Reflets sur les vitres"
+msgstr "Отражения на стёклах"
+
+msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
+msgstr "Небо и ближайшие объекты в заднем стекле. Direct3D 12, со следующего запуска."

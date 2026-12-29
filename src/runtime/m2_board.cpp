@@ -331,15 +331,7 @@ std::optional<M2Board::DrawnScene> M2Board::copy_drawn_scene() const {
     return DrawnScene{*last_drawn_context_, scene_cache_->copy_binary()};
 }
 
-void M2Board::vblank_end() {
-    if (port_observation_ && !port_observation_->flush())
-        throw std::runtime_error("port observation trace flush failed");
-
-    if (frame_skip_ && frame_ % uint64_t(frame_skip_ + 1) != 0) { // draw mode: keep the last picture
-        rt::m2trace::frame_end();
-        ++frame_;
-        return;
-    }
+VideoMem M2Board::video_mem() const {
     VideoMem m;
     m.palram = palette_.data();
     m.colorxlat = xlat_.data();
@@ -352,6 +344,19 @@ void M2Board::vblank_end() {
     m.tex1 = reinterpret_cast<const uint32_t *>(tex1_.data());
 #endif
     m.tex_generation = tex_generation_;
+    return m;
+}
+
+void M2Board::vblank_end() {
+    if (port_observation_ && !port_observation_->flush())
+        throw std::runtime_error("port observation trace flush failed");
+
+    if (frame_skip_ && frame_ % uint64_t(frame_skip_ + 1) != 0) { // draw mode: keep the last picture
+        rt::m2trace::frame_end();
+        ++frame_;
+        return;
+    }
+    const VideoMem m = video_mem();
     const msc2::FrameContext draw_context{frame_, video_->width(), Video::H,
         video_->crtc_x(), video_->crtc_y(), video_->render_x(), video_->render_y()};
     // Diagnostic: M2_FRAME_POLY_TRACE=FILE with M2_FRAME_POLY_AT=N logs every

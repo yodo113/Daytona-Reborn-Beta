@@ -42,6 +42,7 @@ inline void draw_hud_editor(Config &config, int &selected, ImVec2 &grab, SDL_GPU
             player.size=defaults.size;
             config.save();
         }
+        ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(TX("Style du lecteur"));
         ImGui::SameLine();
         const char *skins[] = {TX("Compact"), TX("Autoradio vert"),
