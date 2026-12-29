@@ -1,12 +1,12 @@
 # Daytona USA static recompilation
 
-**Daytona Reborn 0.18 beta for Windows x64**
+**Daytona Reborn 0.18.1 beta for Windows x64**
 
-[Download Setup or Update / Télécharger Setup ou Update](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.18-beta)
+[Setup and Update / Installation et mise à jour](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.18.1-beta)
 
-Choose **Setup** for a first installation or **Update** for versions 0.15 through 0.17. Bring your own arcade Revision A ROM. Your US Dreamcast disc unlocks five optional tracks for daytime solo races. [Windows installation guide](docs/INSTALLATION-EN.md) · [Music player](docs/race-music.md)
+Choose **Setup** for a first installation or **Update** for versions 0.15 through 0.18. Use your own **Daytona USA arcade Revision A (1994)**, daytona.zip or daytona.7z. The optional US Dreamcast release MK-51037 V1.004 adds five daytime tracks for solo play. [Windows guide](docs/INSTALLATION-EN.md) · [Music player](docs/race-music.md)
 
-Choisissez **Setup** pour une première installation ou **Update** pour les versions 0.15 à 0.17. Prévoyez votre ROM arcade Revision A. Votre disque Dreamcast américain permet d’ajouter cinq circuits pour les courses solo de jour. [Guide d’installation Windows](docs/INSTALLATION-FR.md)
+Choisissez **Setup** pour une première installation ou **Update** pour les versions 0.15 à 0.18. Utilisez votre exemplaire de **Daytona USA arcade Révision A (1994)**, daytona.zip ou daytona.7z. Le disque Dreamcast USA MK-51037 V1.004 est facultatif et ajoute cinq circuits de jour en solo. [Guide Windows](docs/INSTALLATION-FR.md)
 
 Daytona USA (Sega Model 2) rebuilt as native code: the game's i960 program
 and the TGP program it uploads are statically recompiled to portable C++,
@@ -14,7 +14,7 @@ and the fixed-function hardware (geometrizer, rasterizer, tilemaps) is native
 C++. No interpreter, no emulation core. MAME is used only as a test oracle.
 See `docs/daytona-usa-recomp-design.md`.
 
-No game data is in this repository. You need your own ROM set (a
+The following developer instructions also cover the separate Deluxe build. The Windows player installer above requires Revision A. No game data is in this repository. You need your own ROM set (a
 MAME-format `.zip` or `.7z`): `daytona93` (Daytona USA Deluxe '93) or
 `daytona` (Revision A, 1994), or both.
 

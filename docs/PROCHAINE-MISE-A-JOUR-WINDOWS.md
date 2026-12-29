@@ -1,8 +1,15 @@
-# Daytona Reborn 0.18 bêta pour Windows
+# Daytona Reborn 0.18.1 bêta pour Windows
 
 [English](#english)
 
-## Nouveautés de la 0.18
+## Nouveautés de la 0.18.1
+
+- Le lanceur bleu rassemble le choix de la course, la langue et la recherche de mises à jour. Le lecteur permet de répéter une partie du morceau. F4 affiche les images par seconde.
+- Beginner de nuit a sa propre lune. Les reflets de la lunette arrière sont facultatifs sous Direct3D 12. Ils sont désactivés au départ et le choix prend effet après relance. Le décor lointain ou hors champ et les rivaux peuvent manquer dans le reflet.
+- Le programme demande votre archive arcade Révision A de 1994 et accepte une image personnelle Dreamcast USA MK-51037 V1.004 pour les cinq circuits facultatifs. ZIP, CHD, 7z et CUE avec ses pistes sont proposés.
+- Chaque bouton d’affectation des vitesses a un identifiant distinct. Le contrôle des circuits supplémentaires ne dépend plus du programme CTest.
+
+## Historique de la 0.18
 
 **L’installation est environ trois fois plus rapide** : 3 min 49 au lieu de 11 min 23, ou 5 min 37 avec les cinq circuits Dreamcast. Ces temps sont mesurés sur un PC rapide, avec les outils déjà installés. Comptez bien plus sur un PC lent ou neuf.
 
@@ -50,11 +57,20 @@
 
 - La fenêtre montre les étapes, une barre de progression et le temps passé. Un bouton permet d’arrêter, puis l’installation reprend avec la même ROM.
 - Les dossiers avec des accents ou des espaces sont acceptés.
-- **Update** accepte les versions 0.15 à 0.17. Il garde votre ROM, vos réglages, vos sauvegardes, vos musiques ajoutées et votre disque Dreamcast s’il est toujours au même endroit.
+- **Update** accepte les versions 0.15 à 0.18. Il garde votre ROM, vos réglages, vos sauvegardes, vos musiques ajoutées et votre disque Dreamcast s’il est toujours au même endroit.
 
 [Guide d’installation](INSTALLATION-FR.md)
 
 ## English
+
+### Changes in 0.18.1
+
+- The blue launcher offers track and language selection, an update button, music loop points and an F4 frame rate counter.
+- Beginner has its own moon at night. Optional rear window reflections are off by default. Enable them under Enhancements on Direct3D 12 and restart. Distant scenery, off-screen objects and nearby cars may be missing from the reflection.
+- Setup identifies the 1994 arcade Revision A set and accepts your optional US Dreamcast MK-51037 V1.004 image in ZIP, CHD, 7z or CUE with its tracks.
+- Gear bindings have distinct button IDs. The extra course check can run without CTest on the path.
+
+### Previous release (0.18)
 
 **Setup is about three times faster**: 3 min 49 s instead of 11 min 23 s, or 5 min 37 s with the five Dreamcast tracks. These times were measured on a fast PC with the tools already installed. Allow much longer on a slow or new PC.
 
@@ -102,7 +118,7 @@
 
 - The window shows the steps, a progress bar and the elapsed time. A button lets you stop, and setup then resumes with the same ROM.
 - Folders with accents or spaces are accepted.
-- **Update** accepts versions 0.15 through 0.17. It keeps your ROM, settings, saves and added music, and your Dreamcast disc if it is still in the same place.
+- **Update** accepts versions 0.15 through 0.18. It keeps your ROM, settings, saves and added music, and your Dreamcast disc if it is still in the same place.
 
 [Installation guide](INSTALLATION-EN.md)
 
