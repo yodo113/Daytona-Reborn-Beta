@@ -1871,3 +1871,105 @@ msgstr "Window reflections"
 
 msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
 msgstr "Your rear window, sky and nearby scenery. Direct3D 12, next launch."
+
+msgid "Jeu de ROM arcade · Révision A (1994)"
+msgstr "Arcade ROM set · Revision A (1994)"
+
+msgid "Circuits Dreamcast"
+msgstr "Dreamcast tracks"
+
+msgid "5 circuits vérifiés. Relancez le jeu pour les retrouver dans Circuit."
+msgstr "5 tracks verified. Restart the game to see them in the track selector."
+
+msgid "Impossible d’ouvrir le sélecteur de disque."
+msgstr "Could not open the disc picker."
+
+msgid "Outil d’import indisponible. Vérifiez Python et le dossier d’installation."
+msgstr "Import tool unavailable. Check Python and your installation folder."
+
+msgid "Un autre import est en cours."
+msgstr "Another import is running."
+
+msgid "Disque refusé. Vérifiez la version USA et la présence de la piste 3."
+msgstr "Disc rejected. Check the US version and Track 3."
+
+msgid "Installation incomplète. Les fichiers existants ont été conservés."
+msgstr "Incomplete installation. Existing files were preserved."
+
+msgid "Les 5 circuits Dreamcast sont vérifiés."
+msgstr "All 5 Dreamcast tracks have been verified."
+
+msgid "Préparation impossible. Vérifiez les outils et la connexion. Voir dreamcast-import.log."
+msgstr "Preparation failed. Check the tools, connection and dreamcast-import.log."
+
+msgid "Les circuits sont prêts. Le chemin du disque n’a pas été mémorisé."
+msgstr "Tracks are ready. The disc path could not be saved."
+
+msgid "Import interrompu. Consultez le journal Dreamcast dans le dossier du jeu."
+msgstr "Import stopped. See the Dreamcast log in the game folder."
+
+msgid "%u/5 installés · Solo de jour · Édition USA MK-51037 V1.004"
+msgstr "%u/5 installed · Daytime solo · US version MK-51037 V1.004"
+
+msgid "Image personnelle ZIP, 7z, CHD ou CUE avec la piste 3."
+msgstr "Your own ZIP, 7z, CHD or CUE image with Track 3."
+
+msgid "La première activation prépare aussi le jeu à 8 circuits. L’exécutable précédent sera sauvegardé."
+msgstr "First activation also builds the eight-track game and backs up the previous executable."
+
+msgid "Quittez Daytona et attendez la confirmation avant de le relancer."
+msgstr "Exit Daytona and wait for confirmation before starting it again."
+
+msgid "Préparation et contrôle en cours… Gardez le disque accessible."
+msgstr "Preparing and verifying… Keep your disc accessible."
+
+msgid "Choisir un disque Dreamcast…"
+msgstr "Choose a Dreamcast disc…"
+
+msgid "Changer de disque…"
+msgstr "Choose another disc…"
+
+msgid "Vérifier les circuits"
+msgstr "Verify tracks"
+
+msgid "Les outils manquants seront téléchargés avant la conversion."
+msgstr "Missing tools will be downloaded before conversion."
+
+msgid "Ajouter les 5 circuits Dreamcast"
+msgstr "Add all 5 Dreamcast tracks"
+
+msgid "Vérifiez d’abord le jeu de ROM arcade."
+msgstr "Verify the arcade ROM set first."
+
+msgid "Actif · Intensité et saturation dans NVIDIA App avec Alt + F3."
+msgstr "Active · Adjust intensity and saturation in NVIDIA App with Alt + F3."
+
+msgid "Désactivé · Activez ce filtre pour Daytona uniquement."
+msgstr "Off · Enable this filter for Daytona only."
+
+msgid "Commande NVIDIA App absente. Essayez Alt + F3 en jeu."
+msgstr "NVIDIA App control not installed. Try Alt + F3 in game."
+
+msgid "Daytona doit être reconnu au premier plan. Réessayez en pause."
+msgstr "NVIDIA must recognize Daytona in the foreground. Retry while paused."
+
+msgid "Commande indisponible. Vérifiez les filtres NVIDIA avec Alt + F3."
+msgstr "Control unavailable. Check NVIDIA filters with Alt + F3."
+
+msgid "Accès refusé par NVIDIA. Aucun nouvel essai automatique."
+msgstr "NVIDIA denied access. No automatic retries."
+
+msgid "État non confirmé. Vérifiez le filtre avec Alt + F3."
+msgstr "Unconfirmed. Check the filter with Alt + F3."
+
+msgid "Signature NVIDIA non vérifiée. Commande bloquée."
+msgstr "NVIDIA signature not verified. Control blocked."
+
+msgid "Vérification auprès de NVIDIA App…"
+msgstr "Checking with NVIDIA App…"
+
+msgid "Éclat dynamique RTX"
+msgstr "RTX Dynamic Vibrance"
+
+msgid "Relire l’état du filtre NVIDIA"
+msgstr "Refresh NVIDIA filter status"

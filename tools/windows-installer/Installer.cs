@@ -147,7 +147,7 @@ internal static class Installer
         File.WriteAllText(choice, Path.GetFullPath(disc));
     }
 
-    private static readonly string[] UpgradeVersions = { "0.18", "0.17", "0.16.5", "0.16.4", "0.16.3", "0.16.2", "0.16.1", "0.16", "0.15" };
+    private static readonly string[] UpgradeVersions = { "0.18.1", "0.18", "0.17", "0.16.5", "0.16.4", "0.16.3", "0.16.2", "0.16.1", "0.16", "0.15" };
 
     private static string InstalledRom(string folder)
     {
@@ -221,15 +221,15 @@ internal static class Installer
         {
             using (var picker = new FolderBrowserDialog())
             {
-                picker.Description = T("Choisissez le dossier de votre installation 0.15 à 0.18 contenant setup.ps1 et roms.",
-                                       "Select your installation folder (0.15 through 0.18) containing setup.ps1 and roms.");
+                picker.Description = T("Choisissez le dossier de votre installation 0.15 à 0.18.1 contenant setup.ps1 et roms.",
+                                       "Select your installation folder (0.15 through 0.18.1) containing setup.ps1 and roms.");
                 picker.ShowNewFolderButton = false;
                 if (Directory.Exists(oldRoot)) picker.SelectedPath = oldRoot;
                 if (picker.ShowDialog() != DialogResult.OK) return null;
                 rom = InstalledRom(picker.SelectedPath);
             }
             if (rom == null && MessageBox.Show(T("Installation précédente complète introuvable. Choisir un autre dossier ?",
-                                                  "A complete installation (0.15 through 0.18) was not found. Choose another folder?"),
+                                                  "A complete installation (0.15 through 0.18.1) was not found. Choose another folder?"),
                     Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return null;
         }
         string question = T("Mettre à jour cette installation vers la ", "Update this installation to ") + Version +

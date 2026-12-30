@@ -87,6 +87,7 @@ def main():
     ap.add_argument("--set", default="daytona93", choices=["daytona93", "daytona"])
     ap.add_argument("--build-dir", default="build")
     ap.add_argument("--config", default="Release")
+    ap.add_argument("--course-disc", type=Path, help="Use a selected local disc without changing the installed ROM choice")
     ap.add_argument("--fast_inaccuracy", action="store_true",
                     help="recompiler speed options (i960 block bookkeeping and direct chunk chaining, TGP block counting): faster (PS Vita), "
                          "not interrupt-exact against MAME")
@@ -101,8 +102,13 @@ def main():
     if args.game_only:
         use_all_cores()
     build_cmd = ["cmake", "--build", build, "--config", args.config]
+    if args.course_disc and os.name == "nt":
+        # Use the same VS instance and toolset as the first install.
+        from setup import configure_and_build
+        configure_and_build(build, args.set, compile_all=False)
     # the build directory is for one ROM set (CMake's M2_ROMSET)
-    run(["cmake", "-S", ".", "-B", build, "-DM2_ROMSET=" + args.set, "-DM2_EXTRA_COURSES="])
+    run(["cmake", "-S", ".", "-B", build, "-DM2_ROMSET=" + args.set, "-DM2_EXTRA_COURSES="] +
+        (["-DPython3_EXECUTABLE=" + Path(sys.executable).as_posix()] if os.name == "nt" else []))
     if not all(os.path.exists(os.path.join(cache, f)) for f in ("tgp_program.bin", "sound_program.bin", "pcm1.bin")):
         if not roms:
             sys.exit(f"recompile: put your ROM set at roms/{args.set}.zip (or .7z) first")
@@ -120,10 +126,10 @@ def main():
     courses = None
     program = os.path.join(cache, "program.bin")
     choice = Path(ROOT) / "roms/dreamcast-source.txt"
-    if args.set == "daytona" and choice.is_file():
+    if args.set == "daytona" and (args.course_disc or choice.is_file()):
         import setup_courses
         try:
-            disc = Path(choice.read_text(encoding="utf-8-sig").strip())
+            disc = args.course_disc or Path(choice.read_text(encoding="utf-8-sig").strip())
             # Reading the disc, one step per course, then the game code.
             setup_progress.report("convert", 0, 7)
             courses = setup_courses.prepare(Path(build), disc, jobs=max(1, free_memory() >> 30) if os.name == "nt" else 1,

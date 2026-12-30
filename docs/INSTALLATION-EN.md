@@ -1,6 +1,6 @@
-# Daytona Reborn 0.18.1 beta for Windows
+# Daytona Reborn 0.18.3 beta for Windows
 
-Close the game and back up your profile before updating. On the [0.18.1 release page](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.18.1-beta), choose **Setup** for a first installation or **Update** for versions 0.15 through 0.18. Update looks for your existing ROM and asks for the install folder if needed. The new version uses the same player profile and keeps your added music. Your Dreamcast disc is reused too if it is still in the same place. Keep the previous installation until you have checked your saves and controls.
+Close the game and back up your profile before updating. On the [0.18.3 release page](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.18.3-beta), choose **Setup** for a first installation or **Update** for versions 0.15 through 0.18.1. Update looks for your existing ROM and asks for the install folder if needed. The new version uses the same player profile and keeps your added music. Your Dreamcast disc is reused too if it is still in the same place. Keep the previous installation until you have checked your saves and controls.
 
 Use the same version on all PCs for online play. Glass reflections are optional in Enhancements on Direct3D 12 and off by default.
 
@@ -15,7 +15,14 @@ Choose **No** for the three original tracks. Choose **Yes** for five more tracks
 - **CUE**. Keep its raw MODE1/2352 Track 3 beside the sheet.
 - **CHD**. Select the disc image directly.
 
-After installation, open **Daytona Reborn 0.18.1** and use the track selector below **Play**. See the [local playlist guide](race-music.md) for music controls.
+## Add tracks after setup
+
+1. In **Settings → Game**, check your arcade ROM. Under **Dreamcast tracks**, click **Choose a Dreamcast disc…** and select your US disc image in one of the formats above.
+2. Click **Add all 5 Dreamcast tracks**. Keep the disc available. The first import downloads missing tools and builds the eight-track game in a temporary folder. Allow several minutes, an internet connection and spare disk space. Follow progress in `dreamcast-import.log` next to the game.
+3. When prompted, exit Daytona and wait for confirmation before opening it again. The game backs up the original executable as `daytona-arcade-backup.exe`. Your arcade ROM and profile stay in place.
+4. On relaunch, look for **5/5** and use **Verify tracks** to check the files. Choose a daytime solo race. If import fails, keep your files and check the log before trying again.
+
+After installation, open **Daytona Reborn 0.18.3** and use the track selector below **Play**. See the [local playlist guide](race-music.md) for music controls.
 
 [New features and local multiplayer](PROCHAINE-MISE-A-JOUR-WINDOWS.md)
 
@@ -36,7 +43,7 @@ Have your own *Daytona USA* Revision A ROM archive and an internet connection re
 
 Setup checks for **Git, CMake, Ninja and Python 3**, then for the **Visual Studio 2022 C++ Build Tools**, including **Clang and the Windows SDK**. The Build Tools provide the compiler without requiring the full Visual Studio IDE. On a clean PC, the SDK installs its components one at a time, which can take a while. Keep the setup window open. Setup reuses tools it already detects.
 
-Setup is faster since 0.18: on our test PC (Core i5-14500, tools already installed) it went from 11 min 23 s to 3 min 49 s, or 5 min 37 s with the Dreamcast tracks. The window shows the current step. A clean Windows system also has to install the tools, which can take hours: our test, made with an earlier version, took about four hours. Once setup creates the shortcut, open **Daytona Reborn 0.18.1** from the desktop.
+Setup is faster since 0.18: on our test PC (Core i5-14500, tools already installed) it went from 11 min 23 s to 3 min 49 s, or 5 min 37 s with the Dreamcast tracks. The window shows the current step. A clean Windows system also has to install the tools, which can take hours: our test, made with an earlier version, took about four hours. Once setup creates the shortcut, open **Daytona Reborn 0.18.3** from the desktop.
 
 Since 0.16.4, the setup window prints a line every minute while the Build Tools install, so you can see it is still working. Do not close it. If the install was cut short (window closed, PC shut down, internet lost), run Setup again: it resumes the unfinished Build Tools install. If Windows Installer is still busy from the interrupted install, Setup asks you to restart Windows and then resumes by itself after the restart.
 

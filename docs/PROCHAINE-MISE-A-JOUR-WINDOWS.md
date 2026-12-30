@@ -1,6 +1,12 @@
-# Daytona Reborn 0.18.1 bêta pour Windows
+# Daytona Reborn 0.18.3 bêta pour Windows
 
 [English](#english)
+
+## Nouveautés de la 0.18.3
+
+- Ajoutez les cinq circuits de jour en solo après l’installation depuis **Réglages → Jeu → Circuits Dreamcast**. Le sélecteur de disque reste indépendant de celui de la ROM arcade. [Étapes et formats](INSTALLATION-FR.md#ajouter-les-circuits-après-installation)
+- Sur Dinosaur Canyon, le reflet de la lunette arrière suit désormais la vitre dans l’ombre comme en plein jour. Cela corrige le saut des renforts à la transition dans le tunnel avec le lissage.
+- Si NVIDIA App reconnaît le jeu, **Réglages → Améliorations** permet de demander l’activation d’**Éclat dynamique RTX** pour Daytona. Les deux curseurs restent dans le filtre NVIDIA, accessible avec **Alt + F3**.
 
 ## Nouveautés de la 0.18.1
 
@@ -57,11 +63,17 @@
 
 - La fenêtre montre les étapes, une barre de progression et le temps passé. Un bouton permet d’arrêter, puis l’installation reprend avec la même ROM.
 - Les dossiers avec des accents ou des espaces sont acceptés.
-- **Update** accepte les versions 0.15 à 0.18. Il garde votre ROM, vos réglages, vos sauvegardes, vos musiques ajoutées et votre disque Dreamcast s’il est toujours au même endroit.
+- **Update** accepte les versions 0.15 à 0.18.1. Il garde votre ROM, vos réglages, vos sauvegardes, vos musiques ajoutées et votre disque Dreamcast s’il est toujours au même endroit.
 
 [Guide d’installation](INSTALLATION-FR.md)
 
 ## English
+
+### Changes in 0.18.3
+
+- Add the five daytime solo tracks after setup under **Settings → Game → Dreamcast tracks**. The disc picker and arcade ROM picker are independent. [Steps and formats](INSTALLATION-EN.md#add-tracks-after-setup)
+- On Dinosaur Canyon, the reflection now follows the rear glass in shade as well as sunlight. This fixes a jump in the window braces when entering shadows with motion smoothing enabled.
+- When NVIDIA App recognizes the game, use **Settings → Enhancements** to request **RTX Dynamic Vibrance** for Daytona. Adjust intensity and saturation in the NVIDIA filter with **Alt + F3**.
 
 ### Changes in 0.18.1
 
@@ -118,7 +130,7 @@
 
 - The window shows the steps, a progress bar and the elapsed time. A button lets you stop, and setup then resumes with the same ROM.
 - Folders with accents or spaces are accepted.
-- **Update** accepts versions 0.15 through 0.18. It keeps your ROM, settings, saves and added music, and your Dreamcast disc if it is still in the same place.
+- **Update** accepts versions 0.15 through 0.18.1. It keeps your ROM, settings, saves and added music, and your Dreamcast disc if it is still in the same place.
 
 [Installation guide](INSTALLATION-EN.md)
 

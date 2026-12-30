@@ -9,6 +9,12 @@
 #include "app/i18n.h"
 #include "app/rom_file.h"
 #include "app/update_button.h"
+#ifdef M2_NVAPP_SCRIPT
+#include "app/nvidia_vibrance.h"
+#endif
+#ifdef M2_DISC_SCRIPT
+#include "app/course_import.h"
+#endif
 #ifdef SDL_PLATFORM_IOS
 #include "rom_picker.h"
 #endif
@@ -601,7 +607,11 @@ void Launcher::page_game(bool game_running, bool from_home, float u) {
         ImGui::EndDisabled();
     }
 #endif
+#ifdef M2_DISC_SCRIPT
+    heading(TX("Jeu de ROM arcade · Révision A (1994)"));
+#else
     heading(TX("Jeu de ROM"));
+#endif
 #ifdef SDL_PLATFORM_ANDROID
             ImGui::TextWrapped(TX("Parcourir donne accès à votre ZIP/7z. Une copie vérifiée est gardée dans l'application."));
 #endif
@@ -637,8 +647,11 @@ void Launcher::page_game(bool game_running, bool from_home, float u) {
                 }
                 ImGui::TreePop();
             }
+#ifdef M2_DISC_SCRIPT
+    heading(TX("Circuits Dreamcast"));
+    course_import::draw(window_, rom_ok_, cfg_.rom_path);
+#endif
     {
-
             using rua::Pattern;
             constexpr Pattern patterns[] = {Pattern::Original, Pattern::Rua, Pattern::Chart};
             const char *names[] = {TX("Yeux d'origine"), TX("Logo RUA animé"), TX("Mire de couleurs")};
@@ -799,6 +812,9 @@ void Launcher::page_display(float) {
 
 void Launcher::page_enhancements(float u) {
     heading(TX("Améliorations"));
+#ifdef M2_NVAPP_SCRIPT
+    nvfilter::draw(window_);
+#endif
             ImGui::BeginDisabled(cfg_.arcade_43());
             if (arcade::Checkbox(TX("Compteurs au bord de l'écran (expérimental)"), &cfg_.hud_edges)) { cfg_.hud_layout = {}; cfg_.save(); }
             arcade::explain("%s", TX("Sur un écran large, le temps, la position et la minicarte vont vers les bords au lieu de rester au centre."));
@@ -876,6 +892,7 @@ void Launcher::page_enhancements(float u) {
             }
             arcade::explain(TX("Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\n"
                                 "S'applique tout de suite ; le menu du jeu indique en bas à droite si l'image sort en HDR10 ou en SDR."));
+#ifndef M2_NVAPP_SCRIPT
             ImGui::BeginDisabled(!vibrance::available);
             if (arcade::Checkbox("RTX Dynamic Vibrance", &vibrance::enabled)) cfg_.save();
             ImGui::BeginDisabled(!vibrance::enabled);
@@ -883,6 +900,7 @@ void Launcher::page_enhancements(float u) {
             ImGui::EndDisabled();
             ImGui::EndDisabled();
             if (!vibrance::available) arcade::explain("%s", TX(vibrance::reason));
+#endif
             ImGui::BeginDisabled(hdr_status_ != "HDR10");
             if (arcade::SliderInt(TX("Profondeur des noirs HDR10"), &hdr_shadow::depth, 0, 50,
                                  "%d %%", ImGuiSliderFlags_AlwaysClamp)) cfg_.save();

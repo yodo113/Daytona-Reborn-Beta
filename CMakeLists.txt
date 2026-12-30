@@ -436,6 +436,13 @@ if(EXISTS ${GEN_DIR}/gen_table.cpp AND EXISTS ${TGP_GEN} AND EXISTS ${SND_GEN})
         endif()
         if(WIN32)
             find_package(Python3 REQUIRED COMPONENTS Interpreter)
+            if(M2_ROMSET STREQUAL "daytona")
+                target_compile_definitions(daytona_app PRIVATE
+                    M2_NVAPP_PYTHON="${Python3_EXECUTABLE}"
+                    M2_NVAPP_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/scripts/nvidia_vibrance.py"
+                    M2_DISC_PYTHON="${Python3_EXECUTABLE}"
+                    M2_DISC_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/scripts/add_courses.py")
+            endif()
             set(billboard_asset "${CMAKE_SOURCE_DIR}/assets/billboard/rua-96.rgba.zlib")
             set(billboard_unpack "${CMAKE_SOURCE_DIR}/scripts/unpack_billboard.py")
             add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/assets/rua-96.bin"

@@ -916,7 +916,9 @@ int main(int argc, char **argv) {
     const char *gpu_driver = SDL_GetGPUDeviceDriver(dev);
     // The same curve without HDR10: a last pass into the SDR swapchain.
     app::Hdr10Present sdr_curve(dev, 0.0f, display_gamma, true, display_saturation);
+#ifndef M2_NVAPP_SCRIPT
     vibrance::open(dev,std::filesystem::u8path(app::Config::pref_dir()));
+#endif
     const bool sdr_curve_ready = (display_adjusted || vibrance::available) && gpu_driver && std::strcmp(gpu_driver, "direct3d12") == 0 &&
                                  SDL_GetGPUSwapchainTextureFormat(dev, window) == app::Hdr10Present::scene_format &&
                                  sdr_curve.init();

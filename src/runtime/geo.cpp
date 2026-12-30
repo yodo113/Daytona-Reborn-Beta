@@ -1798,8 +1798,13 @@ void Geo::bind_ram_emissions() {
 void Geo::bind_windshield_reflection() {
     // This polygon RAM emission is the player windshield reflection on Revision A.
     const auto is_reflection = [](const ReferencePrimitive &p) {
+        // The same RAM quad changes its material under the Canyon gallery.
+        // Both variants must inherit the glass pose, never a previous camera tick.
+        // The exact projection and unique command checks below still apply.
+        const auto &tex = p.geometry.texture_header;
         return !p.rom && p.oba == 4 && p.mode == 1 && p.direct == 0 &&
-               p.geometry.texture_header[0] == 0x4409 && p.geometry.texture_header[2] == 7064;
+               ((tex[0] == 0x4409 && tex[2] == 0x1b98) ||
+                (tex[0] == 0x47c9 && tex[2] == 0x0c0c && tex[3] == 0x4680));
     };
     const auto same_projection = [](const ReferencePrimitive &a, const ReferencePrimitive &b) {
         return a.matrix == b.matrix && a.window == b.window && a.focus_x == b.focus_x &&

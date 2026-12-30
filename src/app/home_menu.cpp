@@ -1,5 +1,8 @@
 #include "app/dvc.h"
 #include "app/home_menu.h"
+#ifdef M2_DISC_SCRIPT
+#include "app/course_presence.h"
+#endif
 #include "app/home_stage.h"
 #include "app/players_picture.h"
 #include "app/arcade_fonts.h"
@@ -424,7 +427,14 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         ImGui::SetItemDefaultFocus();
         ImGui::BeginDisabled(local);
         caption(TX("Circuit"), left, 476 * s, panel_width);
-        const int course = pick("##solo-course", track.title, int(shown), int(courses::count), left, 514 * s, panel_width, 118 * s, true, true);
+        unsigned choices = courses::count;
+#if defined(M2_DISC_SCRIPT) && defined(M2_EXTRA_COURSES)
+        // A private/portable install can have the catalogue but no local disc data.
+        // The maps are loaded at startup. Keep that same set until restart.
+        static const bool complete = course_import::present();
+        if (!complete) choices = 3;
+#endif
+        const int course = pick("##solo-course", track.title, int(shown), int(choices), left, 514 * s, panel_width, 118 * s, true, true);
         aim(Scene::Course);
         if (course != int(shown)) selected_ = unsigned(course), want(Scene::Course, 6);
         ImGui::EndDisabled();
