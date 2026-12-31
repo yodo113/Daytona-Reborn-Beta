@@ -1838,3 +1838,75 @@ msgstr "车窗反射"
 
 msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
 msgstr "后窗反射天空和附近的景物。仅限 Direct3D 12，下次启动时生效。"
+
+msgid "NVIDIA limite les demandes. Relisez l’état du filtre."
+msgstr "NVIDIA 暂时限制请求。请刷新滤镜状态。"
+
+msgid "NVIDIA limite les demandes. Vérification dans %d s."
+msgstr "NVIDIA 暂时限制请求。将在 %d 秒后重新检查。"
+
+msgid "NVIDIA limite les demandes. Réessayez dans %d s."
+msgstr "NVIDIA 暂时限制请求。请在 %d 秒后重试。"
+
+msgid "Cage derrière la lunette"
+msgstr "后窗内的防滚架"
+
+msgid "Ce bouton et Alt + F3 règlent le même filtre NVIDIA. Évitez un second effet de vibrance."
+msgstr "此开关和 Alt + F3 控制同一个 NVIDIA 滤镜。请勿叠加其他鲜艳度增强效果。"
+
+msgid "Avec le HDR10 du jeu, gardez le HDR de Windows actif. Désactivez HDR automatique et RTX HDR pour ce jeu."
+msgstr "使用游戏内 HDR10 时，请保持 Windows HDR 开启。为本游戏关闭自动 HDR 和 RTX HDR。"
+
+msgid "Préparation des outils"
+msgstr "正在准备工具"
+
+msgid "Conversion des circuits"
+msgstr "正在转换赛道"
+
+msgid "Compilation du jeu"
+msgstr "正在编译游戏"
+
+msgid "Vérification des circuits"
+msgstr "正在验证赛道"
+
+msgid "Ne fermez ni le jeu ni la fenêtre noire pendant la préparation. Gardez le disque accessible."
+msgstr "准备期间请勿关闭游戏或黑色窗口。请保持光盘可用。"
+
+msgid "Quittez uniquement Daytona. Attendez la confirmation, puis relancez le jeu."
+msgstr "仅退出 Daytona。收到确认后再重启游戏。"
+
+msgid "Opacité de la lunette arrière"
+msgstr "后窗不透明度"
+
+msgid "Voitures"
+msgstr "车辆"
+
+msgid "Sélection actuelle"
+msgstr "已选"
+
+msgid "Choisir cette voiture"
+msgstr "选择此车"
+
+msgid "Données de voiture absentes"
+msgstr "缺少车辆数据"
+
+msgid "Aperçu après la première course"
+msgstr "首场比赛后可预览"
+
+msgid "La boîte de vitesses détermine la livrée arcade."
+msgstr "街机版涂装由变速方式决定。"
+
+msgid "Choisir le disque"
+msgstr "选择光盘"
+
+msgid "Import des voitures en cours…"
+msgstr "正在导入车辆…"
+
+msgid "Sélectionnez votre disque pour importer les voitures de cette édition."
+msgstr "选择光盘以导入此版本的车辆。"
+
+msgid "Import impossible. Vérifiez le disque et consultez garage-import.log."
+msgstr "导入失败。请检查光盘并查看 garage-import.log。"
+
+msgid "Les outils de conversion peuvent être téléchargés au premier import."
+msgstr "首次导入可能会下载转换工具。"

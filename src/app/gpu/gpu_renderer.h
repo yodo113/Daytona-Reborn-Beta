@@ -18,6 +18,8 @@
 #pragma once
 
 #include "app/gpu/opponent_bodies.h"
+#include "app/gpu/garage_body.h"
+#include "app/gpu/nightona.h"
 #include "app/gpu/cherry_grove.h"
 #include "app/gpu/dxr_scene.h"
 #include "runtime/video.h"
@@ -50,7 +52,8 @@ public:
     // The scene by day or by night from the next frame on; false where the
     // night does not exist (it needs Direct3D 12). The first change creates
     // the pipelines, the next ones only swap them.
-    void request_glass(bool on) { glass_ = on; }
+    void set_glass_levels(int cabin, int opacity) { cabin_amount_ = cabin; glass_opacity_ = opacity; }
+    void request_glass(bool on, int amount=80) { glass_ = on; cabin_amount_ = amount; }
     bool set_night(bool on);
     bool night() const { return night_; }
     bool ok() const { return poly_pipe_ != nullptr; }
@@ -161,6 +164,7 @@ private:
     ScenePipes other_pipes_; // the light not in use, once it has been
     bool night_ = false;
     bool glass_ = false;
+    int cabin_amount_ = 80, glass_opacity_ = 50;
     bool make_scene_pipes(bool night);
     void release(ScenePipes &pipes);
     SDL_GPUDevice *dev_ = nullptr;
@@ -174,6 +178,7 @@ private:
     // storage buffers: texture RAM (both sheets), luma RAM, colour translation with gamma
     SDL_GPUBuffer *texram_ = nullptr, *luma_ = nullptr, *xlat_ = nullptr;
     OpponentBodies opponent_bodies_;
+    garage::Shell garage_shell_;
     SDL_GPUBuffer *opponent_atlas_ = nullptr;
     bool opponent_atlas_uploaded_ = false;
     uint64_t texram_generation_ = ~0ull; // the texture RAM generation texram_ holds
@@ -194,6 +199,7 @@ private:
     std::vector<size_t> order_;
     std::vector<uint64_t> packed_order_;
     std::vector<rt::GeoPoly> night_fixtures_;
+    nightona::ServiceLight service_light_{};
     uint8_t gamma_[256];
     std::string error_;
 

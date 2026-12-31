@@ -258,17 +258,26 @@ void M2Board::load_canyon_fixed_scenery() {
 
     // Revision A. The routine at 0x17a80 indexes this table with the 16x16
     // cells. Decode the complete table once, before the visible selection.
-    const uint32_t table = read_byte(0x501460) == 2 ? read_dword(0x501420) : 0;
+    const int course = Geo::scenery_course();
+    const bool imported = course >= 3 && course <= 7;
+    const bool active = imported ? Geo::imported_shadow_mesh : read_byte(0x501460) == 2;
+    const uint32_t table = active ? read_dword(0x501420) : 0;
     if (table == fixed_scenery_table_) return;
     fixed_scenery_table_ = table;
     std::vector<Geo::SceneryObject> objects;
-    constexpr uint32_t first = 0x0283fbb4, end = 0x0284f4ec;
+    // The converter puts the slot-zero cell lists at the end of DATA_FREE.
+    // Never interpret an arcade cell, a transient pointer or a HUD list as
+    // a converted caster. Use the same object triples as the native parser.
+    const uint32_t first = imported ? 0x0265d120u : 0x0283fbb4u;
+    const uint32_t end   = imported ? 0x02700000u : 0x0284f4ecu;
     if (table >= 0x02000000 && table <= 0x04000000 - 256 * 4 && !(table & 3)) {
         for (uint32_t cell = 0; cell < 256; ++cell) {
             uint32_t list = read_dword(table + 4 * cell);
             for (; list >= first && list <= end - 16 && !(list & 3); list += 16) {
                 const uint32_t oba = read_dword(list);
                 if (!oba) break;
+                if (imported && (oba <= Geo::course_outline || oba >= 0xc00000u ||
+                                 read_dword(list + 12) > 30000 || objects.size() >= 1024)) break;
                 if ((oba & 0x01800000) == 0x00800000)
                     objects.push_back({oba, read_dword(list + 4), read_dword(list + 8)});
             }

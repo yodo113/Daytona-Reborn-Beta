@@ -116,7 +116,7 @@ public:
                     s.c[k] = {v, f.uv[k][0], f.uv[k][1]};
                     least = std::min(least, v.z), most = std::max(most, v.z);
                 }
-                kept = f.sorted == 1 ? least : f.sorted == 2 ? most : f.sorted == 3 ? 1e10f : kept;
+                kept = f.sorted == 1 ? least : f.sorted == 2 ? most : f.sorted == 3 ? 1e10f : f.sorted == 4 ? (least + most)*.5f : kept;
                 s.depth = (std::bit_cast<uint32_t>(std::max(kept, 0.f)) + 0x400) >> 11; // as fine as the game sorts
                 const Vec n = turned(placed(f.n));
                 const float facing = dot(n, s.c[2].at), lit = dot(n, light);

@@ -1,5 +1,6 @@
 """Prepare local solo layouts and their C++ catalogue. No menu code or disc executable is imported."""
 import argparse
+import math
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from pathlib import Path
@@ -26,6 +27,89 @@ TRACKS = {
     7: ("Mermaid Lake", 6, 3, (499, 596)),
 }
 BASE = 0x02000000
+
+
+# Extra layouts run in independent images of arcade slot zero. Its eight
+# waypoint lists live together in the data half of the program ROM, behind
+# the three original pointer tables. Do not change the pointers or any code.
+PIT_OFFSET = 0x30EC0
+PIT_SIZE = 8 * 7 * 16
+
+
+def with_pit_stalls(raw, stalls, shift):
+    check(len(raw) >= PIT_OFFSET + PIT_SIZE and
+          struct.unpack_from("<I", raw, 0xE758)[0] == 0x230E50 and
+          struct.unpack_from("<I", raw, 0x30E50)[0] == 0x230E60 and
+          struct.unpack_from("<8I", raw, 0x30E60) ==
+          tuple(0x200000 + PIT_OFFSET + k * 7 * 16 for k in range(8)),
+          "Unexpected slot zero pit layout")
+    check(len(stalls) == 8 and all(len(row) == 7 for row in stalls), "Incomplete pit routes")
+    data = bytearray(raw)
+    pos = PIT_OFFSET
+    for row in stalls:
+        for x, z, speed in row:
+            check(-10000 < x + shift < 10000 and -10000 < z < 10000 and 0 <= speed <= 500,
+                  "Invalid pit waypoint")
+            struct.pack_into("<3fI", data, pos, x + shift, z, speed, 0)
+            pos += 16
+    return bytes(data)
+
+
+# The crew is spawned from a separate set of data, even in a solo race.
+# Keep the six original animation and tool bindings. Move each base, turn
+# each worker towards the car and put their feet on the converted surface.
+CREW_BASE = 0x36F68
+CREW_POSE = 0x370F8
+
+
+def with_pit_crew(raw, height):
+    check(len(raw) >= CREW_POSE + 6 * 32 and
+          struct.unpack_from("<I", raw, 0x36F58)[0] == 0x200000 + CREW_BASE and
+          struct.unpack_from("<I", raw, 0x370E8)[0] == 0x200000 + CREW_POSE,
+          "Unexpected slot zero crew layout")
+    data = bytearray(raw)
+    for k in range(8):
+        start = PIT_OFFSET + k * 7 * 16
+        lane_x, lane_z = struct.unpack_from("<2f", raw, start + 2 * 16)
+        x, z = struct.unpack_from("<2f", raw, start + 4 * 16)
+        end_x, end_z = struct.unpack_from("<2f", raw, start + 5 * 16)
+        dx, dz = end_x - x, end_z - z
+        length = math.hypot(dx, dz)
+        check(length > 1, "Missing pit exit direction")
+        dx, dz = dx / length, dz / length
+        side = dx * (z - lane_z) - dz * (x - lane_x)
+        # The game coasts about 70 cm past the final braking marker.
+        x, z = x + .70 * dx, z + .70 * dz
+        y = height(x, z)
+        struct.pack_into("<3f", data, CREW_BASE + 16 * k, x, y, z)
+        # Solo uses stall zero. All eight stalls share the six poses.
+        if k:
+            continue
+        yaw = round(math.atan2(dz, dx) * 32768 / math.pi)
+        for j in range(6):
+            entry = CREW_POSE + 32 * j
+            forward, up, across, facing = struct.unpack_from("<3fh", raw, entry + 12)
+            if side < 0:
+                across = -across
+                # Actor yaw is measured from the forward axis. Mirroring
+                # across it swaps the left and right quarter turns.
+                facing = -facing
+            ox, oz = dx * forward - dz * across, dz * forward + dx * across
+            lift = height(x + ox, z + oz) - y
+            check(abs(lift) < .5, "Crew outside the pit surface")
+            struct.pack_into("<3fH", data, entry + 12, ox, up + lift, oz, (facing + yaw) & 0xffff)
+    return bytes(data)
+
+
+def place_crew(b, layout, raw):
+    ground = b.tgp.decode_ground(layout, 0)
+
+    def height(x, z):
+        hit = b.tgp.query(ground, x, 0, z)
+        check(hit is not None, "No ground under pit stall")
+        return hit[0]
+
+    return with_pit_crew(raw, height)
 
 
 def time_tables(b, raw, ident, lengths, passes):
@@ -236,6 +320,8 @@ def convert_course(args, cue, pack, ident):
             old_eps = b.REMESH.pop(4, None)
             try:
                 os.environ["DAYTONA_OUT"] = cache
+                from dtools.dc.exe import pit_stalls
+                stalls = pit_stalls(dc.read(b.EXE_NAME), ident)
                 layout = b.converted_set(stock, dc, ident, slot=0, scenery="model", road_copy=True)
             finally:
                 if old_eps is not None:
@@ -261,6 +347,14 @@ def convert_course(args, cue, pack, ident):
             check(len(raw) == len(original), f"Wrong size for cached {name}")
         if name == "program":
             verify_program(original, raw)
+            if layout is not None:
+                raw = with_pit_stalls(raw, stalls, b.SHIFT.get(ident, 0.0))
+                raw = place_crew(b, layout, raw)
+            else:
+                area = slice(PIT_OFFSET, PIT_OFFSET + PIT_SIZE)
+                crew = slice(CREW_BASE, CREW_BASE + 8 * 16)
+                check(raw[area] != original[area] and raw[crew] != original[crew],
+                      "Cache lacks Dreamcast pit routes or crew. Rebuild from disc.")
         if name == "main_data":
             raw = time_tables(b, raw, ident, lengths, passes)
         (dest / filename).write_bytes(raw)

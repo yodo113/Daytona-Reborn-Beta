@@ -1871,3 +1871,75 @@ msgstr "Scheibenreflexionen"
 
 msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
 msgstr "Himmel und nahe Umgebung auf der Heckscheibe. Direct3D 12, ab dem nächsten Start."
+
+msgid "NVIDIA limite les demandes. Relisez l’état du filtre."
+msgstr "Anfragelimit bei NVIDIA. Filterstatus erneut abrufen."
+
+msgid "NVIDIA limite les demandes. Vérification dans %d s."
+msgstr "Anfragelimit bei NVIDIA. Erneute Prüfung in %d s."
+
+msgid "NVIDIA limite les demandes. Réessayez dans %d s."
+msgstr "Anfragelimit bei NVIDIA. In %d s erneut versuchen."
+
+msgid "Cage derrière la lunette"
+msgstr "Überrollkäfig hinter der Heckscheibe"
+
+msgid "Ce bouton et Alt + F3 règlent le même filtre NVIDIA. Évitez un second effet de vibrance."
+msgstr "Dieser Schalter und Alt + F3 steuern denselben NVIDIA-Filter. Verwende keinen zweiten Farbverstärker."
+
+msgid "Avec le HDR10 du jeu, gardez le HDR de Windows actif. Désactivez HDR automatique et RTX HDR pour ce jeu."
+msgstr "Lass Windows HDR für HDR10 im Spiel aktiviert. Schalte Auto HDR und RTX HDR für dieses Spiel aus."
+
+msgid "Préparation des outils"
+msgstr "Werkzeuge vorbereiten"
+
+msgid "Conversion des circuits"
+msgstr "Strecken konvertieren"
+
+msgid "Compilation du jeu"
+msgstr "Spiel kompilieren"
+
+msgid "Vérification des circuits"
+msgstr "Strecken prüfen"
+
+msgid "Ne fermez ni le jeu ni la fenêtre noire pendant la préparation. Gardez le disque accessible."
+msgstr "Spiel und schwarzes Fenster während der Vorbereitung geöffnet lassen. Der Datenträger muss verfügbar bleiben."
+
+msgid "Quittez uniquement Daytona. Attendez la confirmation, puis relancez le jeu."
+msgstr "Nur Daytona schließen. Bestätigung abwarten und das Spiel neu starten."
+
+msgid "Opacité de la lunette arrière"
+msgstr "Deckkraft der Heckscheibe"
+
+msgid "Voitures"
+msgstr "Fahrzeuge"
+
+msgid "Sélection actuelle"
+msgstr "Ausgewählt"
+
+msgid "Choisir cette voiture"
+msgstr "Fahrzeug wählen"
+
+msgid "Données de voiture absentes"
+msgstr "Fahrzeugdaten fehlen"
+
+msgid "Aperçu après la première course"
+msgstr "Vorschau nach dem ersten Rennen"
+
+msgid "La boîte de vitesses détermine la livrée arcade."
+msgstr "Das Getriebe bestimmt die Arcade-Lackierung."
+
+msgid "Choisir le disque"
+msgstr "Disc auswählen"
+
+msgid "Import des voitures en cours…"
+msgstr "Autos werden importiert…"
+
+msgid "Sélectionnez votre disque pour importer les voitures de cette édition."
+msgstr "Wähle deine Disc, um die Autos dieser Ausgabe zu importieren."
+
+msgid "Import impossible. Vérifiez le disque et consultez garage-import.log."
+msgstr "Import fehlgeschlagen. Disc und garage-import.log prüfen."
+
+msgid "Les outils de conversion peuvent être téléchargés au premier import."
+msgstr "Beim ersten Import können Konvertierungstools heruntergeladen werden."

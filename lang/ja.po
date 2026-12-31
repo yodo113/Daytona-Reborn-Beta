@@ -1838,3 +1838,75 @@ msgstr "窓ガラスの映り込み"
 
 msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
 msgstr "リアガラスに空と周囲の景色を反映します。Direct3D 12 専用。次回起動時に反映。"
+
+msgid "NVIDIA limite les demandes. Relisez l’état du filtre."
+msgstr "NVIDIA の要求制限中です。フィルターの状態を再確認してください。"
+
+msgid "NVIDIA limite les demandes. Vérification dans %d s."
+msgstr "NVIDIA の要求制限中です。%d 秒後に再確認します。"
+
+msgid "NVIDIA limite les demandes. Réessayez dans %d s."
+msgstr "NVIDIA の要求制限中です。%d 秒後に再試行してください。"
+
+msgid "Cage derrière la lunette"
+msgstr "リアガラス越しのロールケージ"
+
+msgid "Ce bouton et Alt + F3 règlent le même filtre NVIDIA. Évitez un second effet de vibrance."
+msgstr "このボタンと Alt + F3 は同じ NVIDIA フィルターを操作します。別の鮮やかさ補正を重ねないでください。"
+
+msgid "Avec le HDR10 du jeu, gardez le HDR de Windows actif. Désactivez HDR automatique et RTX HDR pour ce jeu."
+msgstr "ゲームで HDR10 を使う場合は Windows の HDR をオンにし、このゲームの自動 HDR と RTX HDR をオフにしてください。"
+
+msgid "Préparation des outils"
+msgstr "ツールを準備中"
+
+msgid "Conversion des circuits"
+msgstr "コースを変換中"
+
+msgid "Compilation du jeu"
+msgstr "ゲームをビルド中"
+
+msgid "Vérification des circuits"
+msgstr "コースを確認中"
+
+msgid "Ne fermez ni le jeu ni la fenêtre noire pendant la préparation. Gardez le disque accessible."
+msgstr "準備中はゲームと黒いウィンドウを閉じず、ディスクを利用できる状態にしてください。"
+
+msgid "Quittez uniquement Daytona. Attendez la confirmation, puis relancez le jeu."
+msgstr "Daytona だけを終了し、完了の確認後にゲームを再起動してください。"
+
+msgid "Opacité de la lunette arrière"
+msgstr "リアガラスの不透明度"
+
+msgid "Voitures"
+msgstr "マシン"
+
+msgid "Sélection actuelle"
+msgstr "選択中"
+
+msgid "Choisir cette voiture"
+msgstr "この車を選択"
+
+msgid "Données de voiture absentes"
+msgstr "車両データがありません"
+
+msgid "Aperçu après la première course"
+msgstr "初回レース後にプレビュー"
+
+msgid "La boîte de vitesses détermine la livrée arcade."
+msgstr "アーケードのカラーは変速方式で決まります。"
+
+msgid "Choisir le disque"
+msgstr "ディスクを選択"
+
+msgid "Import des voitures en cours…"
+msgstr "車をインポート中…"
+
+msgid "Sélectionnez votre disque pour importer les voitures de cette édition."
+msgstr "このエディションの車を取り込むディスクを選んでください。"
+
+msgid "Import impossible. Vérifiez le disque et consultez garage-import.log."
+msgstr "取り込み失敗。ディスクと garage-import.log を確認してください。"
+
+msgid "Les outils de conversion peuvent être téléchargés au premier import."
+msgstr "初回の取り込み時に変換ツールをダウンロードする場合があります。"

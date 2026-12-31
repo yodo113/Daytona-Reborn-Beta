@@ -45,6 +45,13 @@ constexpr int grid_w=20, grid_h=12;
 constexpr float cell_size=40.f, radius=44.f;
 constexpr size_t max_sites=48;
 static_assert(std::size(sites)<=max_sites);
+struct ServiceLight {
+    float bay[4]{};        // garage centre, exposure
+    float forward[4]{};    // longitudinal axis (xz), front lamp count, reserved
+    float helmets[6][4]{}, beams[6][4]{};
+    float path[9][4]{};    // surveyed road centre xyz and cumulative distance
+    float lane[4]{};       // point count, intensity, half-width, lamp spacing
+};
 struct Uniforms {
     float axis[3][4]{};
     float projection[4]{};
@@ -55,6 +62,7 @@ struct Uniforms {
     uint32_t decor_grid[24*24]{};
     uint32_t decor_refs[224]{}; // Four byte indices per word, at most four cells per fixture.
     float ground_spots[max_sites][4]{};
+    ServiceLight service{};
 };
 inline const Uniforms &fixed_lighting() {
     static const Uniforms layout = [] {
@@ -133,6 +141,157 @@ inline void quad(std::vector<rt::GeoPoly> &out, const rt::GeoPoly &camera,
     p.z = rt::Geo::z_sort_value(distance*.25f,camera.object_z_adjust);
 }
 constexpr uint16_t lamp_bulb = 0x77ff;
+constexpr uint16_t pit_lens=0x7667, helmet_lens=0x7668;
+struct ServiceBay {
+    Point centre;
+    float fx,fz,exposure;
+    Point at(float along,float height,float across) const {
+        return {centre.x+fx*along-fz*across,centre.y+height,centre.z+fz*along+fx*across};
+    }
+};
+// Surveyed at the single player's stationary jack, not the pit entry cell.
+// Index follows scenery_course (Speedway, Canyon, Seaside).
+constexpr ServiceBay service_bays[]={
+    {{213.10f,0,-59.0f},1,0,1.f},
+    {{-333.f,0,-148.40f},0,1,.44f},
+    {{-601.95f,30.50f,193.45f},-.965926f,.258819f,.88f}
+};
+// Only the service meshes share the selected shell's reserved depth range.
+// The spare tyres and pit tools are not part of the scenery camera basis.
+inline bool pit_equipment(uint32_t ob){
+    return ob==0xa14154 || ob==0xa14353 || ob==0xa1458e;
+}
+inline bool mechanic(uint32_t ob) {
+    switch(ob){
+        case 0x9518f1:case 0x951960:case 0x9519bb:case 0x9531cc:
+        case 0x953213:case 0x9532aa:case 0x953341:case 0x953626:
+        case 0x95390b:case 0x953bf0:case 0x953ed5:case 0x953f94:
+        case 0x954053:case 0x9558be:case 0x955b53:case 0x955c26:
+        case 0x955cf9:case 0x95bcae:case 0x95bd31:case 0x95bf62:
+        case 0x95c220:case 0x95c2a3:case 0x95c76a:case 0x95c83d:return true;
+        default:return false;
+    }
+}
+// Lane centrelines from the native pit polygons up to the service approach.
+// Keep the pools and posts in one coordinate system even on the descending bend.
+inline constexpr Point speedway_lane[]={
+    {-244,0,6},{-215,0,-2},{-194,0,-13},{-119,0,-56},{-104,0,-62},
+    {182,0,-62},{202,0,-59},{213.10f,0,-59}
+};
+inline constexpr Point canyon_lane[]={
+    {-328,0,-400},{-328,0,-215},{-327,0,-179},{-333,0,-149},{-333,0,-148.40f}
+};
+inline constexpr Point seaside_lane[]={
+    {-343,42.8f,213},{-373,39.5f,195},{-400,35.4f,177},{-419,32.3f,162},
+    {-440,30.7f,152.6f},{-462,30.5f,155},{-490,30.5f,163},{-565,30.5f,184},
+    {-601.95f,30.50f,193.45f}
+};
+template<size_t N>
+inline void pit_approach(std::vector<rt::GeoPoly>& out,const rt::GeoPoly& cam,
+                         ServiceLight& u,const Point (&path)[N],float exposure) {
+    static_assert(N>=2 && N<=9);
+    constexpr float spacing=20.f;
+    float distance=0,next=8;
+    float nearest=1.e9f;
+    const auto m=cam.object_matrix;
+    const float eyeX=-m[0]*m[9]-m[1]*m[10]-m[2]*m[11];
+    const float eyeZ=-m[6]*m[9]-m[7]*m[10]-m[8]*m[11];
+    for(size_t i=0;i<N;i++){
+        auto a=path[i];
+        auto q=u.path[i];
+        q[0]=a.x;q[1]=a.y;q[2]=a.z;q[3]=distance;
+        if(i+1==N)break;
+        auto b=path[i+1];
+        float dx=b.x-a.x,dz=b.z-a.z,len=std::sqrt(dx*dx+dz*dz);
+        if(len<.01f)continue;
+        dx/=len;dz/=len;
+        float along=std::clamp((eyeX-a.x)*dx+(eyeZ-a.z)*dz,0.f,len);
+        float ex=eyeX-a.x-along*dx,ez=eyeZ-a.z-along*dz;
+        nearest=std::min(nearest,ex*ex+ez*ez);
+        for(;next<distance+len;next+=spacing){
+            float t=next-distance;
+            Point base{a.x+t*dx,a.y+(b.y-a.y)*t/len,a.z+t*dz};
+            auto end=path[N-1];
+            float endX=base.x-end.x,endZ=base.z-end.z;
+            if(endX*endX+endZ*endZ<11.f*11.f)continue;
+            ServiceBay post{base,dx,dz,exposure};
+            auto at=[&](float z,float y,float x){return post.at(z,y,x);};
+            Point root=at(0,0,10.25f);
+            if((root.x-eyeX)*(root.x-eyeX)+(root.z-eyeZ)*(root.z-eyeZ)>180.f*180.f)continue;
+            // Set posts behind the outer edge, with a short cantilever inward.
+            quad(out,cam,{at(-.08f,-.24f,10.25f),at(.08f,-.24f,10.25f),at(.08f,6.42f,10.25f),at(-.08f,6.42f,10.25f)},0x318b);
+            quad(out,cam,{at(0,-.24f,10.17f),at(0,-.24f,10.33f),at(0,6.42f,10.33f),at(0,6.42f,10.17f)},0x2108);
+            quad(out,cam,{at(0,6.27f,10.3f),at(0,6.27f,8.22f),at(0,6.42f,8.22f),at(0,6.42f,10.3f)},0x318b);
+            quad(out,cam,{at(-.52f,5.91f,8.67f),at(.52f,5.91f,8.67f),at(.52f,6.38f,8.24f),at(-.52f,6.38f,8.24f)},pit_lens);
+        }
+        distance+=len;
+    }
+    if(nearest<190.f*190.f){
+        u.lane[0]=float(N);u.lane[1]=exposure;u.lane[2]=9.9f;u.lane[3]=spacing;
+    }
+}
+inline bool near_bay(const rt::GeoPoly& camera,const ServiceBay& bay){
+    auto m=camera.object_matrix;
+    auto c=bay.centre;
+    float dx=m[9]+c.x*m[0]+c.y*m[3]+c.z*m[6];
+    float dy=m[10]+c.x*m[1]+c.y*m[4]+c.z*m[7];
+    float dz=m[11]+c.x*m[2]+c.y*m[5]+c.z*m[8];
+    return dz>-10.f && dx*dx+dy*dy+dz*dz<80.f*80.f;
+}
+inline void pit_fixtures(std::vector<rt::GeoPoly>& out,const rt::GeoPoly& cam,
+                         const ServiceBay& bay,const std::vector<rt::GeoPoly>& scene,
+                         ServiceLight& u) {
+    if(!near_bay(cam,bay))return;
+    u.bay[0]=bay.centre.x;u.bay[1]=bay.centre.y;u.bay[2]=bay.centre.z;u.bay[3]=bay.exposure;
+    u.forward[0]=bay.fx;u.forward[1]=bay.fz;
+    for(float z:{-1.70f,1.70f}){
+        auto at=[&](float s,float y,float x){return bay.at(z+s,y,x);};
+        // Service lamps on square uprights, tilted inwards, 4.2 m above the bay.
+        quad(out,cam,{at(-.045f,0,4.1f),at(.045f,0,4.1f),at(.045f,4.4f,4.1f),at(-.045f,4.4f,4.1f)},0x294a);
+        quad(out,cam,{at(0,0,4.15f),at(0,0,4.05f),at(0,4.4f,4.05f),at(0,4.4f,4.15f)},0x2108);
+        quad(out,cam,{at(0,4.29f,4.12f),at(0,4.29f,3.45f),at(0,4.39f,3.45f),at(0,4.39f,4.12f)},0x294a);
+        quad(out,cam,{at(-.32f,4.08f,3.64f),at(.32f,4.08f,3.64f),at(.32f,4.32f,3.36f),at(-.32f,4.32f,3.36f)},pit_lens);
+    }
+    // Animated crew heads. A single helmet contributes many triangles.
+    // Recover the lamp position and optical axis in the track coordinate frame.
+    const auto c=cam.object_matrix;
+    unsigned used=0;
+    for(const auto& p:scene){
+        if(p.window!=1 || p.mobile_key.part)continue;
+        switch(p.object_oba){
+            case 0x953341:case 0x953626:case 0x95390b:case 0x953bf0:case 0x9558be:break;
+            default:continue;
+        }
+        const auto m=p.object_matrix;
+        const float size=p.object_oba==0x9558be?1.22f:1.f;
+        auto point=[&](float x,float y,float z){
+            float v[3];
+            for(int j=0;j<3;j++)
+                v[j]=m[9+j]-c[9+j]+size*(x*m[j]+y*m[3+j]+z*m[6+j]);
+            auto dot=[&](int j){return v[0]*c[j]+v[1]*c[j+1]+v[2]*c[j+2];};
+            return Point{dot(0),dot(3),dot(6)};
+        };
+        Point lamp=point(.124f,0,-.15f);
+        auto sq=[](float x){return x*x;};
+        if(sq(lamp.x-u.bay[0])+sq(lamp.y-u.bay[1])+sq(lamp.z-u.bay[2])>36.f)continue;
+        bool duplicate=false;
+        for(unsigned j=0;j<used;j++){
+            const auto h=u.helmets[j];
+            if(sq(lamp.x-h[0])+sq(lamp.y-h[1])+sq(lamp.z-h[2])<.01f)duplicate=true;
+        }
+        if(duplicate)continue;
+        auto h=u.helmets[used];h[0]=lamp.x;h[1]=lamp.y;h[2]=lamp.z;
+        Point target=point(1.124f,0,-.42f);
+        auto b=u.beams[used];b[0]=target.x-lamp.x;b[1]=target.y-lamp.y;b[2]=target.z-lamp.z;
+        float len=std::sqrt(sq(b[0])+sq(b[1])+sq(b[2]));
+        if(len<.1f)continue;
+        for(int j=0;j<3;j++)b[j]/=len;
+        quad(out,cam,{point(.124f,-.036f,-.125f),point(.124f,.036f,-.125f),
+                      point(.124f,.036f,-.175f),point(.124f,-.036f,-.175f)},helmet_lens);
+        if(++used==6)break;
+    }
+    u.forward[2]=float(used);
+}
 // Only the real scenery meshes get accent lighting. The same texture pages
 // also appear on unrelated objects and on the cars.
 inline int accent(const rt::GeoPoly &p) {

@@ -1838,3 +1838,75 @@ msgstr "انعكاسات النوافذ"
 
 msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
 msgstr "تظهر السماء والمشاهد القريبة على الزجاج الخلفي عند التشغيل التالي باستخدام Direct3D 12."
+
+msgid "NVIDIA limite les demandes. Relisez l’état du filtre."
+msgstr "حدّت NVIDIA من الطلبات. حدّث حالة الفلتر."
+
+msgid "NVIDIA limite les demandes. Vérification dans %d s."
+msgstr "حدّت NVIDIA من الطلبات. إعادة التحقّق بعد %d ث."
+
+msgid "NVIDIA limite les demandes. Réessayez dans %d s."
+msgstr "حدّت NVIDIA من الطلبات. حاول مجددًا بعد %d ث."
+
+msgid "Cage derrière la lunette"
+msgstr "قفص الحماية خلف الزجاج الخلفي"
+
+msgid "Ce bouton et Alt + F3 règlent le même filtre NVIDIA. Évitez un second effet de vibrance."
+msgstr "يتحكم هذا الزر وAlt + F3 في فلتر NVIDIA نفسه. تجنب إضافة تأثير آخر لتعزيز حيوية الألوان."
+
+msgid "Avec le HDR10 du jeu, gardez le HDR de Windows actif. Désactivez HDR automatique et RTX HDR pour ce jeu."
+msgstr "عند استخدام HDR10 داخل اللعبة، أبقِ HDR مفعّلًا في Windows. عطّل HDR التلقائي وRTX HDR لهذه اللعبة."
+
+msgid "Préparation des outils"
+msgstr "جارٍ تجهيز الأدوات"
+
+msgid "Conversion des circuits"
+msgstr "جارٍ تحويل الحلبات"
+
+msgid "Compilation du jeu"
+msgstr "جارٍ بناء اللعبة"
+
+msgid "Vérification des circuits"
+msgstr "جارٍ التحقق من الحلبات"
+
+msgid "Ne fermez ni le jeu ni la fenêtre noire pendant la préparation. Gardez le disque accessible."
+msgstr "أبقِ اللعبة والنافذة السوداء مفتوحتين أثناء التحضير واترك القرص متاحًا."
+
+msgid "Quittez uniquement Daytona. Attendez la confirmation, puis relancez le jeu."
+msgstr "أغلق Daytona فقط. انتظر التأكيد ثم أعد تشغيل اللعبة."
+
+msgid "Opacité de la lunette arrière"
+msgstr "عتامة الزجاج الخلفي"
+
+msgid "Voitures"
+msgstr "السيارات"
+
+msgid "Sélection actuelle"
+msgstr "المحددة حاليًا"
+
+msgid "Choisir cette voiture"
+msgstr "اختيار هذه السيارة"
+
+msgid "Données de voiture absentes"
+msgstr "بيانات السيارة غير موجودة"
+
+msgid "Aperçu après la première course"
+msgstr "المعاينة بعد السباق الأول"
+
+msgid "La boîte de vitesses détermine la livrée arcade."
+msgstr "يحدد نوع ناقل الحركة طلاء سيارة الأركيد."
+
+msgid "Choisir le disque"
+msgstr "اختيار القرص"
+
+msgid "Import des voitures en cours…"
+msgstr "جارٍ استيراد السيارات…"
+
+msgid "Sélectionnez votre disque pour importer les voitures de cette édition."
+msgstr "اختر القرص لاستيراد سيارات هذا الإصدار."
+
+msgid "Import impossible. Vérifiez le disque et consultez garage-import.log."
+msgstr "تعذر الاستيراد. تحقق من القرص وراجع garage-import.log."
+
+msgid "Les outils de conversion peuvent être téléchargés au premier import."
+msgstr "قد يتم تنزيل أدوات التحويل عند الاستيراد لأول مرة."

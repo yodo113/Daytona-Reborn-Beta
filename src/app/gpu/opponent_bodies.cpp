@@ -1,3 +1,4 @@
+#include "car_clip.h"
 #include "app/gpu/opponent_bodies.h"
 
 #include <algorithm>
@@ -50,34 +51,6 @@ bool OpponentBodies::load(const std::string &directory) {
     return true;
 }
 
-namespace {
-
-constexpr float near_z = .1f;
-
-// Sutherland-Hodgman against z = near_z; a quad gives at most five corners.
-unsigned clip_near(rt::GeoVertex (&v)[8], unsigned count) {
-    if (std::all_of(v, v + count, [](const auto &p) { return p.p[0] > near_z; })) return count;
-    rt::GeoVertex out[8];
-    unsigned n = 0;
-    for (unsigned i = 0; i < count; ++i) {
-        const auto &a = v[i], &b = v[(i + 1) % count];
-        const bool ain = a.p[0] > near_z, bin = b.p[0] > near_z;
-        if (ain) out[n++] = a;
-        if (ain != bin) {
-            const float t = (near_z - a.p[0]) / (b.p[0] - a.p[0]);
-            auto &c = out[n++];
-            c.x = a.x + (b.x - a.x) * t;
-            c.y = a.y + (b.y - a.y) * t;
-            c.p[0] = near_z;
-            c.p[1] = a.p[1] + (b.p[1] - a.p[1]) * t;
-            c.p[2] = a.p[2] + (b.p[2] - a.p[2]) * t;
-        }
-    }
-    std::copy_n(out, n, v);
-    return n;
-}
-
-} // namespace
 
 const std::vector<rt::GeoPoly> *OpponentBodies::replace(const std::vector<rt::GeoPoly> &scene) {
     if (atlas_.empty()) return nullptr;
@@ -115,7 +88,7 @@ const std::vector<rt::GeoPoly> *OpponentBodies::replace(const std::vector<rt::Ge
                 out.p[2] = v[4] * 8;
                 depth += out.p[0];
             }
-            if (std::all_of(vertices, vertices + face.count, [](const auto &v) { return v.p[0] <= near_z; }))
+            if (std::all_of(vertices, vertices + face.count, [](const auto &v) { return v.p[0] <= car_clip::near_z; }))
                 continue;
             const auto &a = vertices[0], &b = vertices[1], &c = vertices[2];
             const float ux = b.x - a.x, uy = b.y - a.y, uz = b.p[0] - a.p[0];
@@ -125,7 +98,7 @@ const std::vector<rt::GeoPoly> *OpponentBodies::replace(const std::vector<rt::Ge
             if (facing >= 0) continue;
             // A face crossing the near plane (an opponent against the player's
             // car) is cut there rather than dropped, so the body has no holes.
-            const unsigned count = clip_near(vertices, face.count);
+            const unsigned count = car_clip::clip_near(vertices, face.count);
             if (count < 3) continue;
             auto &poly = scene_.emplace_back();
             poly.z = rt::Geo::z_sort_value(depth / face.count, source->object_z_adjust);

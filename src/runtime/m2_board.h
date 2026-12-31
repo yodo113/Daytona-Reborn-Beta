@@ -170,7 +170,7 @@ public:
         if (last_drawn_tick() != stamp.tick) return geo_->discard_pose_history();
         // Only Canyon provides a verified world-to-view matrix. Revision A
         // positions are sampled here, never during a presentation.
-        if (mobile_identity_ && geo_->fixed_scenery().camera_valid && read_byte(0x5010a0) == 22) {
+        if (mobile_identity_ && Geo::scenery_course() < 3 && geo_->fixed_scenery().camera_valid && read_byte(0x5010a0) == 22) {
             const unsigned cars = read_dword(0x501080);
             if (cars > 1) geo_->record_opponents(stamp, cars - 1, [this](unsigned i) {
                 const uint32_t p = 0x505480 + i * 0x300 + 0x1c;

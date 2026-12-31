@@ -836,6 +836,10 @@ void Launcher::page_enhancements(float u) {
                                 "Pris en compte au prochain lancement du jeu."));
 #if defined(_WIN32)
             if (arcade::Checkbox(TX("Reflets sur les vitres"), &cfg_.glass_reflections)) cfg_.save();
+            ImGui::BeginDisabled(!cfg_.glass_reflections);
+            if (arcade::SliderInt(TX("Opacité de la lunette arrière"), &cfg_.glass_opacity, 0, 100, "%d %%", ImGuiSliderFlags_AlwaysClamp)) cfg_.save();
+            if (arcade::SliderInt(TX("Cage derrière la lunette"), &cfg_.glass_cabin, 0, 100, "%d %%", ImGuiSliderFlags_AlwaysClamp)) cfg_.save();
+            ImGui::EndDisabled();
             arcade::explain(TX("Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."));
 #endif
             if (arcade::Checkbox(TX("Voitures adverses toujours détaillées"), &cfg_.cars_near_model)) cfg_.save();
@@ -885,6 +889,7 @@ void Launcher::page_enhancements(float u) {
             ImGui::BeginDisabled(cfg_.renderer != "hardware");
             if (arcade::Checkbox(TX("Affichage HDR10"), &cfg_.hdr10)) cfg_.save();
             ImGui::EndDisabled();
+            arcade::explain("%s", TX("Avec le HDR10 du jeu, gardez le HDR de Windows actif. Désactivez HDR automatique et RTX HDR pour ce jeu."));
             if (!hdr_status_.empty()) {
                 std::string output = TXF("Sortie actuelle : %s", hdr_status_.c_str());
                 if (vibrance::active()) output += " / RTX Dynamic Vibrance " + std::to_string(vibrance::applied_intensity) + " %";

@@ -10,6 +10,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import add_courses as dc
+import support_manifest
 
 
 class DiscImportTests(unittest.TestCase):
@@ -19,6 +20,10 @@ class DiscImportTests(unittest.TestCase):
         self.root = root = Path(work.name)
         self.game = root / "build-daytona/Release"
         self.game.mkdir(parents=True)
+        # Never consult or write the developer's real assistant manifest.
+        manifest = patch.object(support_manifest, "MANIFEST", root / "installed.sha256")
+        manifest.start()
+        self.addCleanup(manifest.stop)
         self.rom = root / "roms/daytona.zip"
         self.rom.parent.mkdir()
         with zipfile.ZipFile(self.rom, "w") as archive:

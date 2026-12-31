@@ -30,6 +30,7 @@
 // toggles fullscreen. Controls are set in the launcher and saved.
 
 #include "app/config.h"
+#include "app/garage.h"
 #include "app/windows_sandbox.h"
 #include "app/i18n_mark.h"
 #include "app/gpu_device.h"
@@ -65,6 +66,9 @@
 #include "app/gpu/vehicle_window_light.h"
 #endif
 #include "app/launcher.h"
+#ifdef M2_DISC_SCRIPT
+#include "app/course_import.h"
+#endif
 #include "app/update_button.h"
 #include "app/i18n.h"
 #include "app/native_audio.h"
@@ -514,6 +518,7 @@ int main(int argc, char **argv) {
     open_log();
     app::Config cfg;
     cfg.load();
+    app::garage::chosen=cfg.garage_car;
 #ifdef _WIN32
     // Sandbox advertises the host GPU, then Direct3D 12 hangs (0x887A0006)
     // before the menu. The software path reaches it. Chosen before the device
@@ -1045,6 +1050,7 @@ int main(int argc, char **argv) {
     if (pc_home || pair.seat) {
         ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         home_menu.init();
+        if(capture_home && std::getenv("RUA_GARAGE_PREVIEW")) home_menu.open_garage(cfg.garage_car);
         home_menu.set_cars(app::load_car_model(app::Config::pref_dir() + "voitures.bin"));
         if (const char *base = SDL_GetBasePath()) // the added layouts, from their installed files
             for (unsigned i = 3; i < app::courses::count; ++i)
@@ -1078,7 +1084,7 @@ int main(int argc, char **argv) {
     // Hardware renderer (launcher > Renderer): the 3D on the GPU. If it cannot
     // start here, the software renderer is used and the launcher says why.
     app::GpuRenderer gpu;
-    gpu.request_glass(cfg.glass_reflections);
+    gpu.request_glass(cfg.glass_reflections, cfg.glass_cabin);
     if (!gpu.init(dev, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM))
         std::fprintf(stderr, "daytona: hardware renderer unavailable: %s\n", gpu.error().c_str());
 #ifndef M2_MOBILE
@@ -1134,6 +1140,7 @@ int main(int argc, char **argv) {
         if (dxr_scene.init(dev)) {
             gpu.collect_triangles(&dxr_triangles);
             dxr_shadows = dxr_shadows_wanted && gpu.enable_shadows();
+            rt::Geo::imported_shadow_mesh = dxr_shadows && !std::getenv("RUA_DC_OLD_SHADOWS");
             if (const char *v = std::getenv("M2_DXR_SUN_SIZE")) dxr_sun_size = std::clamp(float(std::atof(v)), 0.0f, 10.0f);
             if (const char *v = std::getenv("M2_DXR_SKY")) dxr_sky = std::clamp(float(std::atof(v)), 0.0f, 1.0f);
             if (const char *v = std::getenv("M2_DXR_SKY_RADIUS")) dxr_sky_radius = std::max(float(std::atof(v)), 0.1f);
@@ -1718,6 +1725,10 @@ int main(int argc, char **argv) {
     unsigned long long counted_frame = 0;
 #endif
     while (running) {
+        gpu.set_glass_levels(cfg.glass_cabin, cfg.glass_opacity);
+#ifdef M2_DISC_SCRIPT
+        app::course_import::poll(window);
+#endif
 #ifndef M2_MOBILE
         if (net_test) {
             const double s = double(SDL_GetTicksNS() - net_test_start) / 1e9;
@@ -2773,6 +2784,7 @@ int main(int argc, char **argv) {
                 SDL_GPUCommandBuffer *frame_cmd = dxr_shadows ? SDL_AcquireGPUCommandBuffer(dev) : nullptr;
                 gpu.set_shadow_casters(&game->board().shadow_casters(pose_polys != nullptr)); // behind the camera
                 const auto &fixed_scenery = game->board().fixed_scenery();
+                const bool imported_track = rt::Geo::scenery_course() >= 3;
                 const bool use_fixed = dxr_shadows && fixed_scenery.camera_valid &&
                                       !fixed_scenery.faces.empty() && (!pose_polys || fixed_scenery.presented_valid);
                 gpu.set_fixed_scenery(use_fixed ? &fixed_scenery : nullptr, pose_polys != nullptr);
@@ -2790,7 +2802,22 @@ int main(int argc, char **argv) {
                         for (int row = 0; row < 3; ++row) light[row] += render_view[i+row] * world;
                     }
                 }
-                if (dxr_sun_height > 0) {
+                if (dxr_sun_height > 0 && imported_track && use_fixed && !dxr_sun_fixed) {
+                    // The user sets an elevation above the course, not above
+                    // the banking of the chase camera. Keep the world azimuth.
+                    const auto &m = render_view;
+                    const auto project = [&](int j) {
+                        return m[j]*light[0] + m[j+1]*light[1] + m[j+2]*light[2];
+                    };
+                    const float x = project(0), z = project(6);
+                    const float h = std::hypot(x,z);
+                    if (h > 1e-6f) {
+                        const float e = float(dxr_sun_height) * 3.14159265f / 180.0f;
+                        const float scale = std::cos(e) / h;
+                        for (int i = 0; i < 3; ++i)
+                            light[i] = (x*m[i] + z*m[i+6])*scale - std::sin(e)*m[i+3];
+                    }
+                } else if (dxr_sun_height > 0) {
                     // the game's direction, another height: keep the horizontal
                     // part, set the angle above it. Up is taken as the camera's y
                     // (a level camera; banked turns tilt it a little).
@@ -2798,6 +2825,19 @@ int main(int argc, char **argv) {
                     if (h > 1e-6f) {
                         const float e = float(dxr_sun_height) * 3.14159265f / 180.0f;
                         light = {light[0] / h * std::cos(e), -std::sin(e), light[2] / h * std::cos(e)};
+                    }
+                }
+                if (imported_track) {
+                    static const auto report = []() -> std::FILE* {
+                        const char *file = std::getenv("RUA_DC_REPORT");
+                        return file && *file ? std::fopen(file, "w") : nullptr;
+                    }();
+                    if (report) {
+                        const auto &m = render_view;
+                        auto w = [&](int i) { return m[i]*light[0] + m[i+1]*light[1] + m[i+2]*light[2]; };
+                        std::fprintf(report,"%llu,%d,%d,%zu,%zu,%.6f,%.6f,%.6f,%.3f,%.3f,%.3f\n",
+                            (unsigned long long)game->board().frame(), int(pose_polys!=nullptr), int(use_fixed),
+                            fixed_scenery.objects.size(),fixed_scenery.faces.size(), w(0),w(3),w(6),m[9],m[10],m[11]);
                     }
                 }
                 gpu.set_surface_sun(light, dxr_sun_size);
@@ -2811,7 +2851,7 @@ int main(int argc, char **argv) {
                 if (pending_field.valid() &&
                     pending_field.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
                     field = pending_field.get();
-                if (use_fixed && field.objects != fixed_scenery.objects && !pending_field.valid()) {
+                if (use_fixed && !imported_track && field.objects != fixed_scenery.objects && !pending_field.valid()) {
                     const auto directory = std::filesystem::u8path(app::Config::pref_dir());
                     pending_field = std::async(std::launch::async, [scenery = fixed_scenery, directory]() {
                         local_sky::Field result;
@@ -2819,7 +2859,7 @@ int main(int argc, char **argv) {
                         return result;
                     });
                 }
-                if (use_fixed && field.objects == fixed_scenery.objects) {
+                if (use_fixed && !imported_track && field.objects == fixed_scenery.objects) {
                     window_lit = pose_polys ? *pose_polys : game->board().video().gpu_polys();
                     local_sky::illuminate(window_lit, render_view, field, true);
                     lit_polys = &window_lit;
@@ -2931,7 +2971,7 @@ int main(int argc, char **argv) {
                             shade.sun_radius = dxr_sun_size * 0.5f * 3.14159265f / 180.0f;
                             shade.shaft = dxr_shafts;
                             shade.shaft_dist = dxr_shaft_dist;
-                            shade.physical_air = use_fixed && shelter_air ? 2u : 0u;
+                            shade.physical_air = use_fixed && !imported_track && shelter_air ? 2u : 0u;
                             shade.fixed_opaque_begin = gpu.fixed_opaque_begin();
                             if (fixed_scenery.camera_valid)
                                 std::copy_n(render_view.begin() + 3, 3, shade.up);

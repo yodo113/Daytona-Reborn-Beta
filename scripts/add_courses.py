@@ -17,6 +17,7 @@ ROOT = SCRIPTS.parent
 BUILD = ROOT / "build-daytona"
 sys.path.insert(0, str(SCRIPTS))
 import setup_courses as courses
+import setup_progress
 
 
 def check_disc(disc):
@@ -114,6 +115,7 @@ def add_to_arcade(game, disc, log):
         candidate = output / "daytona.exe"
         if not candidate.is_file() or not candidate.stat().st_size:
             return 16
+        setup_progress.report("verify")
         courses.verify(output / "courses")
         courses.install(output / "courses", game)
         wait_for_game(game)
@@ -138,7 +140,10 @@ def add_to_catalogue(game, disc, rom):
             subprocess.run([str(importer), str(rom), str(new)], cwd=ROOT, check=True,
                            creationflags=subprocess.CREATE_NO_WINDOW)
             new.rename(cache)
-    pack = courses.prepare(BUILD, disc, jobs=1)
+    setup_progress.report("convert")
+    pack = courses.prepare(BUILD, disc, jobs=1,
+                           progress=lambda done: setup_progress.report("convert", done, 5))
+    setup_progress.report("verify")
     courses.install(pack, game)
     return 0
 
@@ -154,6 +159,7 @@ def run(args, log):
             return 14
         if args.verify:
             return 15
+    setup_progress.report("prepare")
     disc = args.disc.resolve()
     try:
         check_disc(disc)
@@ -167,12 +173,33 @@ def run(args, log):
     if result:
         return result
     courses.verify(dest)
+    import support_manifest
+    status = 0
+    try:
+        support_manifest.write(game, importing=True)
+    except (OSError, KeyError, ValueError):
+        traceback.print_exc(file=log)
+        status = 18
     try:
         remember(disc)
     except OSError:
         traceback.print_exc(file=log)
         return 17
-    return 0
+    return status
+
+
+@contextlib.contextmanager
+def import_progress():
+    # The subprocess compiling the eight-track version inherits the same channel.
+    os.environ["DAYTONA_PROGRESS"] = "1"
+    os.environ["DAYTONA_IMPORT_PID"] = str(os.getpid())
+    try:
+        setup_progress.report("verify")
+        yield
+    finally:
+        for suffix in ("", ".new"):
+            with contextlib.suppress(OSError):
+                Path(setup_progress.progress_path() + suffix).unlink()
 
 
 def main():
@@ -197,7 +224,7 @@ def main():
         except OSError:
             return 12
         (game / ".dreamcast-ready").unlink(missing_ok=True)
-        with (game / "dreamcast-import.log").open("w", encoding="utf8", buffering=1) as log:
+        with import_progress(), (game / "dreamcast-import.log").open("w", encoding="utf8", buffering=1) as log:
             with contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
                 try:
                     result = run(args, log)
@@ -207,7 +234,7 @@ def main():
                 except Exception:
                     traceback.print_exc()
                     return 16
-    if not args.catalogue and not args.verify and result in (0, 17):
+    if not args.catalogue and not args.verify and result in (0, 17, 18):
         ctypes.windll.user32.MessageBoxW(None, "Les cinq circuits sont prêts. Relancez Daytona Reborn.",
                                         "Daytona Reborn", 0x40)
     return result

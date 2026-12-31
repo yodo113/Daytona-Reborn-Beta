@@ -9,6 +9,7 @@
 #include "app/choix.h"
 #include "colour_chart.h"
 #include "app/gpu/gpu_renderer.h"
+#include "runtime/course_surface.h"
 
 #include "app/gpu/m2_polygon_material.h"
 #include "app/gpu/shaders_gen.h"
@@ -58,6 +59,12 @@ static bool chase_contact(std::span<const rt::GeoPoly> polys) {
     if (driver == polys.end()) return false;
     const float *m = driver->object_matrix;
     if (std::abs(m[9]) > .1f || m[11] < 3.f || m[11] > 9.f || m[8] < .8f) return false;
+    // In chase view the player has a dedicated projection. Terrain in the
+    // other projection must not clip its tyres on an imported downhill.
+    // Reuse the contact layer for the whole shell, leaving the shadow on
+    // the terrain. Keep geometry, view Z and the HUD independent.
+    static const bool shield = !std::getenv("RUA_DC_OLD_DEPTH");
+    if (shield) return true;
     return std::any_of(polys.begin(), polys.end(), [m](const auto &p) {
         if (!rt::is_opponent_body_part(p.mobile_key.part)) return false;
         const float *other = p.object_matrix;
@@ -248,7 +255,7 @@ bool GpuRenderer::make_scene_pipes(bool night) {
     const SDL_GPUTextureFormat format = frame_format_;
     const auto formats = SDL_GetGPUShaderFormats(dev_);
     const bool use_dxil = (formats & SDL_GPU_SHADERFORMAT_DXIL) && !(formats & SDL_GPU_SHADERFORMAT_SPIRV);
-    SDL_GPUShader *vs_poly = shader(k_vs_poly_spv, sizeof k_vs_poly_spv, night ? k_vs_poly_dxil : paint_vs, night ? sizeof k_vs_poly_dxil : sizeof paint_vs,
+    SDL_GPUShader *vs_poly = shader(k_vs_poly_spv, sizeof k_vs_poly_spv, (night && !glass_) ? k_vs_poly_dxil : paint_vs, (night && !glass_) ? sizeof k_vs_poly_dxil : sizeof paint_vs,
                                     k_vs_poly_msl, "vs_poly", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
     auto polygon_shader = [&](const unsigned char *code, size_t bytes) {
         return shader(k_ps_poly_spv, sizeof k_ps_poly_spv, code, bytes, k_ps_poly_msl, "ps_poly",
@@ -444,7 +451,7 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
         release(incomplete);
         poly_pipe_=quad_pipe_=back_pipe_=front_pipe_=cherry_pipe_=nullptr;
         glass_=false;
-        SDL_Log("Glass reflections unavailable. Retrying original surfaces.");
+        std::printf("Glass reflections unavailable. Retrying original surfaces. %s\n",error_.c_str());
         return make_scene_pipes(night);
     };
     if (!make_scene_pipes(night) && !glass_fallback()) {
@@ -452,6 +459,7 @@ bool GpuRenderer::init(SDL_GPUDevice *dev, SDL_GPUTextureFormat format) {
         return false;
     }
     night_ = night;
+    if (glass_) std::printf("Rear glass pipeline ready (%s)\n", night ? "night" : "day");
 
     SDL_GPUSamplerCreateInfo smp{}; // layers are drawn 1:1: nearest
     smp.min_filter = smp.mag_filter = SDL_GPU_FILTER_NEAREST;
@@ -519,6 +527,7 @@ void GpuRenderer::shutdown() {
         if (*b) SDL_ReleaseGPUBuffer(dev_, *b), *b = nullptr;
     texram_generation_ = ~0ull;
     opponent_atlas_uploaded_ = false;
+    garage_shell_ = {};
     tile_instance_ = 0;
     if (upload_) SDL_ReleaseGPUTransferBuffer(dev_, upload_), upload_ = nullptr;
     vbuf_size_ = upload_size_ = 0;
@@ -561,7 +570,7 @@ bool GpuRenderer::ensure(int w, int h, int pixel_w, int pixel_h, uint32_t vert_b
         if (!vbuf_) return false;
     }
     const uint32_t need = uint32_t(w) * uint32_t(h) * 4 + uint32_t(sizeof(QuadVertex) * 6) + vert_bytes +
-                          kTexramBytes + kLumaBytes + kXlatEntries * 4 + kTilePixBytes + kSkyBytes + kTileDataWords * 4 + wall_mips::bytes + (opponent_atlas_ && !opponent_atlas_uploaded_ ? OpponentBodies::atlas_bytes : 0);
+                          kTexramBytes + kLumaBytes + kXlatEntries * 4 + kTilePixBytes + kSkyBytes + kTileDataWords * 4 + wall_mips::bytes + (opponent_atlas_ && !opponent_atlas_uploaded_ ? garage_shell_.bytes() : 0);
     if (need > upload_size_) {
         if (upload_) SDL_ReleaseGPUTransferBuffer(dev_, upload_);
         upload_size_ = need * 2;
@@ -618,7 +627,7 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     static const bool packed = mode && std::strcmp(mode, "1") == 0;
     static const bool validate = mode && std::strcmp(mode, "check") == 0;
     std::vector<rt::GeoPoly> temp;
-    auto &fixtures = pool ? night_fixtures_ : temp;
+    auto &fixtures = (pool || (glass_ && nightona::requested())) ? night_fixtures_ : temp;
     fixtures.clear();
     const bool lit_course = nightona::requested() && rua::beginner;
     const bool lit_canyon = nightona::requested() && rt::Geo::scenery_course()==1;
@@ -629,6 +638,16 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     if (lit_course)
         if (const auto *cam = nightona::course_camera(polys)) nightona::fixtures(fixtures, *cam);
     if (expert_camera) nightona::expert::pad_fixtures(fixtures,*expert_camera,polys);
+    service_light_={};
+    if(lit_course || lit_canyon || lit_expert) {
+        const auto *cam=lit_expert?expert_camera:lit_canyon?nightona::canyon::camera(polys):nightona::course_camera(polys);
+        if(cam){
+            if(lit_expert)nightona::pit_approach(fixtures,*cam,service_light_,nightona::seaside_lane,.84f);
+            else if(lit_canyon)nightona::pit_approach(fixtures,*cam,service_light_,nightona::canyon_lane,.38f);
+            else nightona::pit_approach(fixtures,*cam,service_light_,nightona::speedway_lane,1.f);
+            nightona::pit_fixtures(fixtures,*cam,nightona::service_bays[lit_expert?2:lit_canyon?1:0],polys,service_light_);
+        }
+    }
     const auto &blossoms = cherry_grove_.drawn();
     const size_t first_blossom=polys.size()+fixtures.size();
     // M2_EXPERT_PROFONDEUR_REELLE=1 : les faces des cerisiers (bois, bouquets,
@@ -690,6 +709,17 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     const bool imported = course_id >= 3;
     const bool paint_grid = imported && wall_mips::buffer && !nightona::requested();
     const bool protect_driver = imported && chase_contact(polys);
+    // On the arcade tracks the painter ranks span the entire depth buffer.
+    // A near garage car needs a reserved interval between the HUD and world.
+    // Otherwise the road and even the car's own flat shadow can win the depth
+    // test as the number of polygons in front of the camera changes.
+    const bool arcade_close = !imported && garage_shell_.close_view;
+    static auto *depth_report = []() -> std::FILE * {
+        const auto path = std::getenv("RUA_DC_DEPTH_REPORT");
+        return path && *path ? std::fopen(path, "w") : nullptr;
+    }();
+    if (depth_report && imported)
+        std::fprintf(depth_report, "%d,%d,%d\n", course_id, int(protect_driver), int(fixed_scenery_ != nullptr));
     // Expert day, 21:9 / 32:9 / 48:9. A bridge face can sort ahead of the relocated HUD.
     // Reserve consecutive ranks for these widgets, preserving painter order
     // within both groups, also on D16. No extra draw or per-frame allocation.
@@ -838,11 +868,27 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
         // Test their depth at the pixel instead of sorting a whole cliff by
         // its nearest corner. Preserve the arcade order in the HUD layer.
         const bool overlay = imported && (dx || dy || rt::Geo::hud_overlay_address(oba));
-        const bool actor = imported && !overlay && (poly.mobile_key.part || painted_vehicle_shadow(poly));
+        const bool rival_glass = imported && rt::course_glint_body(poly);
+        const bool actor = imported && !overlay && (poly.mobile_key.part || rival_glass || painted_vehicle_shadow(poly));
         const bool windshield_glint = poly.texheader[0] == 0x4409 && poly.texheader[2] == 0x1b98;
-        const bool reflection = oba == 4 && windshield_glint;
+        const bool reflection = (oba == 4 && windshield_glint) || (glass_ && rear_material(poly));
         const bool foreground = protect_driver && (reflection || (player_car(poly) && !painted_vehicle_shadow(poly)));
-        const float layer_depth = actor ? actor_depth(poly) : depth;
+        const bool arcade_hud = arcade_close &&
+            (poly.window > 1 || dx || dy || rt::Geo::hud_overlay_address(oba));
+        const float layer_depth = arcade_close
+            ? (arcade_hud ? .04f * depth : .08f + .92f * depth)
+            : (actor ? actor_depth(poly) : depth);
+        // A crew member between the camera and the car must still occlude
+        // the door. Do not lift the track or unrelated scenery with them.
+        const bool pit_actor=garage_shell_.close_view && !poly.mobile_key.part &&
+            (nightona::mechanic(oba) || nightona::pit_equipment(oba) ||
+             (i>=polys.size() && i<first_blossom && poly.local_solid_palette==nightona::helmet_lens));
+        const bool garage_surface = garage_shell_.close_view && poly.window == 1 &&
+            (pit_actor || (player_car(poly) && !painted_vehicle_shadow(poly)));
+        const bool paint = poly.local_texture >= 31 && poly.local_texture <= 94;
+        const float paint_bias = reflection ? .003f :
+            paint && poly.local_solid_palette == 1 + garage::Detail ? .0014f :
+            paint && poly.local_solid_palette == 1 + garage::Inner ? -.004f : 0.f;
         const auto tex = poly.texheader[2];
         const bool poster = rua::beginner && poster_buffer && !poly.mobile_key.part &&
             poly.texheader[0]==0x4412 && poly.texheader[1]==0 && poly.texheader[3]==0x0b00 &&
@@ -862,13 +908,25 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
                 : std::clamp(1.f - 0.25f * ooz, 0.05f, 0.99998f);
             // Below the nearest actor (1 - .25/.27), above the HUD. Preserve
             // relative depths, including the unkeyed glass reflection.
-            const float screen_depth = foreground ? .041f + .03f * scene_depth : scene_depth;
+            float screen_depth = foreground ? .041f + .03f * scene_depth : scene_depth;
+            // Keep the spinning arcade wheels and the selected body in the same
+            // depth range. Sorting a whole face lets tyres pierce the roof and
+            // slices decals as the camera travels along the doors.
+            if (garage_surface) {
+                const float factor = std::clamp(1.f - (.1f + paint_bias) * ooz, 0.f, 1.f);
+                // Imported courses use a separate layer when the chase camera
+                // protects the car. The crew must follow it into that layer.
+                if (foreground || !imported || (pit_actor && protect_driver))
+                    screen_depth = .041f + .03f * factor;
+                else
+                    screen_depth = std::clamp(1.f - (.3125f + paint_bias * 3.125f) * ooz, .05f, .99998f);
+            }
             v[k] = {float(crtc_x + dx + poly.center[0]) + g0.x / z, float((384 - poly.center[1]) + crtc_y + dy) - g0.y / z, screen_depth,
                     ooz, g0.p[1] * ooz * (1.0f / 8.0f), g0.p[2] * ooz * (1.0f / 8.0f),
                     r, g, b, texture_slot, {material.info[0], material.info[1], material.info[2], material.info[3]},
                     {material.more[0], material.more[1]}};
         }
-        if (glass_ && reflection && poly.window==1 && !imported)
+        if (glass_ && rear_material(poly))
             for (int k=0; k<poly.num_vertices; ++k) v[k].info[0] |= 1u<<31;
         if (paint_grid && !actor && !overlay && renderer>=2)
             grid_paint::bind(poly,v,course_id);
@@ -917,6 +975,10 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
                 for (int k=0;k<poly.num_vertices;++k) v[k].a=-marker;
             }
         }
+        if(i>=polys.size() && i<first_blossom &&
+           (poly.local_solid_palette==nightona::pit_lens || poly.local_solid_palette==nightona::helmet_lens)){
+            for(int k=0;k<poly.num_vertices;k++)v[k].a=poly.local_solid_palette==nightona::pit_lens?-54.f:-55.f;
+        }
         if (wall_mips::buffer && external_tank_face(poly)) {
             const float first = std::atan2(poly.v[0].oz - tank_z, poly.v[0].ox - tank_x);
             constexpr float turns = 1.0f / 6.28318530718f;
@@ -961,7 +1023,7 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             std::vector<float> &xyz = cutout ? cutout_xyz_ : *triangles_;
             const uint32_t tri_first = uint32_t(xyz.size() / 9);
             const bool decal = cutout && road_decal(poly);
-            for (int k = 1; i < polys.size() && camera_index != ~0u && !reflection && !decal && k + 1 < poly.num_vertices; k++) {
+            for (int k = 1; i < polys.size() && camera_index != ~0u && !reflection && !rival_glass && !decal && k + 1 < poly.num_vertices; k++) {
                 if (cutout) {
                     cutout_records_.insert(cutout_records_.end(), {material.info[0] | (geometric_light() && poly.mobile_key.part ? 0x80000000u : 0u), material.info[1]});
                     for (int corner : {0, k, k + 1}) // u, v as m2.hlsl ps_poly reads them: p[1..2] / 8 * 256
@@ -1097,6 +1159,12 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             if (s.overlay || other_window) add_run(overlay_draws_, s); // le reste vient de la z de vue
         }
         if (role == 0 || (role == 2 && s.cutout)) continue;
+        if (imported && role == 1 && s.fixed) {
+            // Only the visible surface writes view Z. Its uncut world-space
+            // copy below supplies its shadow, even after leaving the screen.
+            if (!s.decal) add_run(z_draws_, s);
+            continue;
+        }
         if (s.cutout) {
             keep(cutout_xyz_, kept_cut, s.tri_first, s.tri_count, rescale[s.camera]);
             if (kept_cut != s.tri_first)
@@ -1271,9 +1339,48 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
     const int lod_scale = std::clamp(int(std::lround(double(output_h) / h)), 1, 4);
     wall_mips::needed_this_frame=false;
     const auto &original = pose_polys ? *pose_polys : video.gpu_polys();
-    const auto *replacement = opponent_atlas_ ? opponent_bodies_.replace(original) : nullptr;
+    if(garage_shell_.current!=garage::chosen) {
+        garage::Shell candidate;
+        candidate.select(garage::chosen);
+        if(candidate.car) {
+            SDL_GPUBufferCreateInfo info{};
+            info.usage=SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;
+            info.size=candidate.bytes();
+            auto *storage=SDL_CreateGPUBuffer(dev_,&info);
+            if(storage){
+                if(opponent_atlas_)SDL_ReleaseGPUBuffer(dev_,opponent_atlas_);
+                opponent_atlas_=storage;
+                opponent_atlas_uploaded_=false;
+            }else candidate.select(0);
+        }
+        if(garage::chosen && !candidate.car) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_RENDER,"Garage: local pack unavailable. Using original car.");
+            candidate.current=garage::chosen;
+        }
+        garage_shell_=std::move(candidate);
+    }
+    const auto *replacement = opponent_atlas_ && !opponent_bodies_.atlas().empty() ? opponent_bodies_.replace(original) : nullptr;
+    const auto &shown=garage_shell_.draw(replacement?*replacement:original,glass_,rear_material);
+    static auto *garage_trace=[]() -> std::FILE* {
+        auto *name=std::getenv("M2_GARAGE_TRACE");
+        return name && *name ? std::fopen(name,"w") : nullptr;
+    }();
+    if(garage_trace) {
+        unsigned stock=0,local=0,clipped=0,pane=0,body=0; float z=0;
+        for(auto &p:original)if(player_car(p) && p.mobile_key.part==0x7d68 && p.window==1){
+            body++;z=p.object_matrix[11];
+        }
+        for(auto &p:shown)if(player_car(p) && p.window==1){
+            if(p.mobile_key.part==0x7d68){
+                if(p.local_texture)++local;else ++stock;
+                for(int i=0;i<p.num_vertices;i++)if(p.v[i].p[0]==car_clip::near_z)++clipped;
+            }
+            if(rear_material(p))++pane;
+        }
+        std::fprintf(garage_trace,"%d,%.6f,%u,%u,%u,%u,%u\n",garage_shell_.current,z,body,stock,local,clipped,pane);
+    }
     if(flower_buffer)cherry_grove_.prepare(original,casters_,cherry_interpolated_,{sun_direction_[0],sun_direction_[1],sun_direction_[2]},avenue_atlas_ready);
-    build(video, w, h, lod_scale, sharp_textures, replacement ? *replacement : original);
+    build(video, w, h, lod_scale, sharp_textures, shown);
     static std::FILE *trace = [] {
         const char *file = std::getenv("M2_OPPONENT_PRESENT_TRACE");
         if (!file || !*file) return static_cast<std::FILE *>(nullptr);
@@ -1396,9 +1503,14 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
     std::memcpy(p + tiledata_at, tiledata_words_.data(), kTileDataWords * 4);
     const bool upload_opponents = opponent_atlas_ && !opponent_atlas_uploaded_;
     const uint32_t opponent_at = tiledata_at + kTileDataWords * 4;
-    if (upload_opponents)
-        std::memcpy(p + opponent_at, opponent_bodies_.atlas().data(), OpponentBodies::atlas_bytes);
-    const uint32_t panel_at=opponent_at+(upload_opponents?OpponentBodies::atlas_bytes:0);
+    if (upload_opponents) {
+        if(!opponent_bodies_.atlas().empty())
+            std::memcpy(p + opponent_at, opponent_bodies_.atlas().data(), OpponentBodies::atlas_bytes);
+        else std::memset(p+opponent_at,0,OpponentBodies::atlas_bytes);
+        if(!garage_shell_.pixels.empty())
+            std::memcpy(p+opponent_at+OpponentBodies::atlas_bytes,garage_shell_.pixels.data(),garage_shell_.pixels.size()*4);
+    }
+    const uint32_t panel_at=opponent_at+(upload_opponents?garage_shell_.bytes():0);
     const bool update_panel=have_mem && rua::beginner && wall_mips::prepare(video,xlat_table_,p+panel_at);
     SDL_UnmapGPUTransferBuffer(dev_, upload_);
 
@@ -1435,7 +1547,7 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
     if (sky_upload) upload_buffer(sky_at, tilepix_, kTilePixBytes, kSkyBytes, false);
     upload_buffer(tiledata_at, tiledata_, 0, kTileDataWords * 4);
     if (upload_opponents) {
-        upload_buffer(opponent_at, opponent_atlas_, 0, OpponentBodies::atlas_bytes);
+        upload_buffer(opponent_at, opponent_atlas_, 0, garage_shell_.bytes());
         opponent_atlas_uploaded_ = true;
     }
     SDL_EndGPUCopyPass(copy);
@@ -1499,6 +1611,7 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
                 const float oy = float(384-cam->center[1]+video.crtc_y());
                 nightona::prepare_lights(lighting,*cam,ox,oy,float(w)/pixel_w,float(h)/pixel_h);
                 lighting.active = expert ? 4.f : (canyon ? 3.f : 2.f);
+                lighting.service=service_light_;
             }
         }
         SDL_PushGPUFragmentUniformData(cmd,0,&lighting,sizeof lighting);
@@ -1506,7 +1619,9 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
     draw_quad(back_pipe_);
     if (glass_) {
         GlassScene scene{};
-        gather_glass(scene,original,video, w,h,pixel_w,pixel_h);
+        gather_glass(scene,garage_shell_.car?shown:original,video,w,h,pixel_w,pixel_h,cabin_amount_,night_fixtures_,garage_shell_.windows);
+        // Zero means no valid pane. Encode 0..100 as 1..101 to preserve that sentinel.
+        if (scene.region[3] > 0.f) scene.region[3] = 1.f + float(glass_opacity_);
         SDL_PushGPUFragmentUniformData(cmd, night_ ? 1 : 0, &scene, sizeof scene);
     }
     if (!verts_.empty()) {

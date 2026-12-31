@@ -113,6 +113,43 @@ int main(int argc, char **argv) try {
     require(id, SDL_GetError());
     auto *pad = SDL_OpenGamepad(id);
     require(pad, SDL_GetError());
+#ifdef _WIN32
+    if (argc==2 && std::string_view(argv[1])=="--garage") {
+        Screen g(window,nullptr);
+        g.config.renderer="hardware";
+        for(int i=0;i<4;++i)g.frame();
+        const auto layout=g.menu.layout();
+        auto click=[&](float x,float y){
+            auto &io=ImGui::GetIO();
+            io.AddMousePosEvent(x,y);
+            for(int i=0;i<2;i++)g.frame();
+            for(bool b : {true,false}){
+                io.AddMousePosEvent(x,y);
+                io.AddMouseButtonEvent(0,b);
+                require(g.frame()==app::HomeMenu::Stay,"unexpected action");
+            }
+            g.frame();
+        };
+        click(381,565);
+        require(g.menu.garage_open(),"missing entry on home");
+        click(535,165);click(598,568);
+        require(g.config.garage_car==0,"saved on hover");
+        click(850,650);
+        require(g.config.garage_car==5 && !g.menu.garage_open() && g.menu.quick_changed(),"green choice not saved");
+        click(381,565);click(907,165);click(466,570);click(370,650);
+        require(g.config.garage_car==5 && !g.menu.garage_open(),"cancel changed choice");
+        click(381,565);click(907,165);click(466,570);click(850,650);
+        require(g.config.garage_car==12 && g.menu.quick_changed(),"Dreamcast choice not saved");
+        click(381,565);click(743,165);click(725,570);click(850,650);
+        require(g.config.garage_car==21 && g.menu.quick_changed(),"Championship Magic not saved");
+        click(381,565);click(1000,570);click(850,650);
+        require(g.config.garage_car==24 && g.menu.quick_changed(),"Championship Super Car not saved");
+        click(381,565);click(366,165);click(850,650);
+        require(g.config.garage_car==0 && g.menu.quick_changed(),"original not restored");
+        require(g.menu.layout()==layout,"garage changed track");
+        std::puts("garage: home, Saturn green, cancel, Dreamcast, Magic, Super Car, Arcade and same track passed");
+    }
+#endif
     for (SDL_Gamepad *input : {static_cast<SDL_Gamepad *>(nullptr), pad}) {
         Screen screen(window, input);
         for (int i = 0; i < 3; ++i) screen.frame();

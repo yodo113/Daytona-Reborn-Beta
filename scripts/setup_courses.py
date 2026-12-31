@@ -16,7 +16,7 @@ REPOSITORY = "https://github.com/ppeltriaux/daytona-usa-extended.git"
 NUMPY = "2.5.5"
 # SHA-256 of the titles, lap counts and region checksums with LF endings.
 # Verify before including the generated file in a C++ build.
-CATALOG = "64385c1ebdf91cfd3c9354ec335274b757d4208e13c4c0405006b9f486e38312"
+CATALOG = "1d270079c51f888389aa97dd4a2e1999ce6308016c206e07a6145df10aceda51"
 REGIONS = ("program", "main_data", "copro_data", "polygons", "textures")
 SIZES = (2, 32, 8, 16, 16)  # MiB after m2import
 DISC_ERROR = 13
@@ -75,7 +75,8 @@ def prepare(build, disc, jobs=1, progress=None):
     for source in sources:
         with source.open("rb") as stream:
             digest.update(hashlib.file_digest(stream, "sha256").digest())
-    folder = build / ("dc-" + digest.hexdigest()[:20])
+    # The same disc can produce a different pack when the converter changes.
+    folder = build / ("dc-" + digest.hexdigest()[:20] + "-" + CATALOG[:8])
     if not folder.exists():
         with tempfile.TemporaryDirectory(dir=build) as scratch:
             stage = Path(scratch) / "pack"

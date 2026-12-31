@@ -179,6 +179,41 @@ bool course_contact() {
         for (auto v : {a,b})
             if (std::abs(v.y/300 - .1f*v.x/200 - .003f) > .0001f) return false;
     }
+    // A reflection must inherit the exact bank and height of a unique
+    // chassis. No nearest-car fallback, no new temporal identifier.
+    for (int track=3; track<8; ++track) for (bool mid : {false,true})
+    for (bool dark : {false,true}) for (bool first : {false,true}) {
+        auto shell = body;
+        shell.mobile_key.part = mid ? 0x8c00u : 0x8808u;
+        auto glint = shell;
+        glint.object_oba = mid ? 0x10au : 0x91u;
+        glint.mobile_key = {};
+        glint.texheader[0] = dark ? 0x47c9 : 0x4409;
+        glint.texheader[2] = dark ? 0x0c0c : 0x1b98;
+        glint.texheader[3] = dark ? 0x4680 : 0;
+        auto second = shell;
+        second.mobile_key.slot += 0x300;
+        std::array cars{shell,glint,road,glint,glint,glint,glint,glint};
+        cars[3].window = 2;
+        cars[4].object_oba = 4;
+        cars[5].object_matrix[9] += .01f;
+        cars[6].texheader[2] = 0;
+        cars[7].object_focus_y += 1.f;
+        if (first) std::swap(cars[0],cars[1]);
+        std::array ambiguous{shell,second,road,glint};
+        rt::Geo::set_scenery_course(track);
+        rt::finish_course_scene(cars, {});
+        rt::finish_course_scene(ambiguous, {});
+        rt::Geo::set_scenery_course(-1);
+        const auto &glass = cars[first ? 0 : 1];
+        if (glass.mobile_key.part || std::abs(glass.object_matrix[10]-.103f) > .0001f ||
+            !std::equal(cars[0].object_matrix,cars[0].object_matrix+12,cars[1].object_matrix)) return false;
+        for(int k=0;k<3;++k)
+            if (cars[0].v[k].y != cars[1].v[k].y || cars[0].v[k].x != cars[1].v[k].x ||
+                cars[0].v[k].p[0] != cars[1].v[k].p[0]) return false;
+        for (int i : {3,4,5,6,7}) if (cars[i].object_matrix[10] != .3f) return false;
+        if (ambiguous[3].object_matrix[10] != .3f) return false;
+    }
     // A narrow elevated strip crosses the middle of the car. Only the
     // lower road covers the full footprint. Reordering faces must not pop
     // the chassis up onto the strip. A car above both layers stays airborne.

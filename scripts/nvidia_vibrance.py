@@ -5,19 +5,46 @@ interface to SDL. Never persist a preference or replay a previous request.
 """
 import ctypes
 import json
+import math
 import os
 from pathlib import Path
 import queue
+import re
 import subprocess
 import sys
 import threading
 import time
 
 ON, OFF, ABSENT, FOCUS, UNSUPPORTED, REFUSED, UNCERTAIN, UNTRUSTED = range(40, 48)
+# Windows SDL returns the full process exit code. Keep it separate from
+# normal exit statuses and pass only the wait time, never server messages.
+WAIT_BASE = 10000
 
 
 class Declined(Exception):
     pass
+
+
+class Throttled(Exception):
+    def __init__(self, seconds):
+        self.seconds = seconds
+        super().__init__(seconds)
+
+
+def response_error(code, message):
+    text = str(message).casefold()
+    if code in (-32029, 429) or re.search(r"rate[ -]limit|too many (?:tool calls|requests)", text):
+        hint = re.search(r"(?:try again in|retry after|retry-after:?)\s*(\d{1,8}(?:\.\d+)?)\s*(ms|s|min|m)\w*\b", text)
+        seconds = 30
+        if hint:
+            unit = {"ms": .001, "s": 1, "min": 60, "m": 60}[hint[2]]
+            seconds = max(1, math.ceil(float(hint[1]) * unit))
+        if seconds > 86400:
+            raise ValueError("Unexpected retry interval")
+        raise Throttled(seconds)
+    if code in (401, 403) or re.search(r"\b(?:denied|declined|forbidden|unauthorized|not authorized|permission required)\b", text):
+        raise Declined()
+    raise ValueError("Unconfirmed NVIDIA response")
 
 
 def installed_server():
@@ -102,13 +129,14 @@ class Overlay:
             if answer.get("id") != self.seq:
                 continue
             if "error" in answer:
-                raise Declined()
+                error = answer["error"]
+                response_error(error.get("code"), error.get("message", ""))
             return answer["result"]
         raise TimeoutError()
 
     def ready(self):
         self.rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
-                                "clientInfo": {"name": "DaytonaReborn", "version": "0.18.3"}})
+                                "clientInfo": {"name": "DaytonaReborn", "version": "0.18.4"}})
         self.rpc("notifications/initialized", {}, True)
         tools = {t["name"]: t for t in self.rpc("tools/list", {})["tools"]}
         config = tools.get("nvapp_overlay_configure_filters", {}).get("inputSchema", {})
@@ -122,7 +150,7 @@ class Overlay:
     def call(self, tool, **args):
         result = self.rpc("tools/call", {"name": "nvapp_overlay_" + tool, "arguments": args})
         if result.get("isError"):
-            raise Declined()
+            response_error(None, " ".join(p.get("text", "") for p in result.get("content", [])))
         if tool == "configure_filters":
             return  # Acknowledgement is never evidence of the new state.
         if "structuredContent" in result:
@@ -148,7 +176,7 @@ def request(api, pid, action, focused=foreground, wait=time.sleep):
         if changing:
             return FOCUS
         # The overlay may still be recognizing a newly opened window.
-        for delay in (0.25, 0.5, 1.0, 1.0):
+        for delay in (0.75, 2.0):
             wait(delay)
             if target():
                 break
@@ -190,6 +218,8 @@ def main(argv):
             return FOCUS
         with Overlay(path) as api:
             return request(api, pid, argv[0])
+    except Throttled as limit:
+        return WAIT_BASE + limit.seconds
     except Declined:
         return REFUSED
     except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError,

@@ -4,6 +4,8 @@
 #include "app/i18n.h"
 #include "imgui.h"
 #include <mutex>
+#include <fstream>
+#include <sstream>
 
 namespace app::course_import {
 struct State {
@@ -13,6 +15,10 @@ struct State {
     SDL_Process *worker = nullptr;
     unsigned tracks = installed();
     int result = -1;
+    Uint64 poll_at = 0;
+    std::string phase;
+    unsigned done = 0, total = 0;
+    bool ready = false;
 };
 
 inline void SDLCALL picked(void *data, const char *const *files, int) {
@@ -40,6 +46,9 @@ inline void start(State &ui, bool verify, const std::string &arcade) {
 #endif
                           "--rom", arcade.c_str(), verify ? "--verify" : "--disc",
                           verify ? nullptr : ui.disc.c_str(), nullptr};
+    ui.phase.clear();
+    ui.ready = false;
+    ui.poll_at = ui.done = ui.total = 0;
     ui.worker = SDL_CreateProcess(args, false);
     ui.result = ui.worker ? -1 : 11;
 }
@@ -54,23 +63,61 @@ inline const char *message(int code) {
     case 14: return TX("Installation incomplète. Les fichiers existants ont été conservés.");
     case 15: return TX("Les 5 circuits Dreamcast sont vérifiés.");
     case 16: return TX("Préparation impossible. Vérifiez les outils et la connexion. Voir dreamcast-import.log.");
+    case 18: return TX("Les 5 circuits Dreamcast sont vérifiés.");
     case 17: return TX("Les circuits sont prêts. Le chemin du disque n’a pas été mémorisé.");
     case -1: return "";
     default: return TX("Import interrompu. Consultez le journal Dreamcast dans le dossier du jeu.");
     }
 }
 
-inline void draw(SDL_Window *window, bool rom_ok, const std::string &arcade) {
-    static State ui;
-    std::unique_lock<std::mutex> guard(ui.mutex);
+inline State &state() { static State ui; return ui; }
+
+// Read the worker's own progress only. Never infer elapsed time or completion.
+inline void poll(SDL_Window *window) {
+    State &ui = state();
+    std::lock_guard<std::mutex> guard(ui.mutex);
+    if (!ui.worker || SDL_GetTicks() < ui.poll_at) return;
+    ui.poll_at = SDL_GetTicks() + 250;
     int code = 0;
-    if (ui.worker && SDL_WaitProcess(ui.worker, false, &code)) {
+    if (SDL_WaitProcess(ui.worker, false, &code)) {
         ui.result = code;
         SDL_DestroyProcess(ui.worker);
         ui.worker = nullptr;
         ui.tracks = installed();
-        if (ui.result == 0 || ui.result == 17) ui.disc.clear();
+        SDL_SetWindowProgressState(window, SDL_PROGRESS_STATE_NONE);
+        if (code == 0 || code == 17 || code == 18) ui.disc.clear();
+        return;
     }
+    const char *base = SDL_GetBasePath();
+    if (!base) return;
+    const auto game = std::filesystem::u8path(base).lexically_normal();
+    std::error_code ec;
+    ui.ready = std::filesystem::exists(game / ".dreamcast-ready", ec);
+    auto build = game.filename().empty() ? game.parent_path() : game;
+    if (build.filename() == "Release") build = build.parent_path();
+    const auto pid = SDL_GetNumberProperty(SDL_GetProcessProperties(ui.worker), SDL_PROP_PROCESS_PID_NUMBER, 0);
+    std::ifstream input(build / (".dreamcast-progress-" + std::to_string(pid)));
+    std::string phase;
+    unsigned done, total;
+    char sep;
+    if (std::getline(input, phase, ';') && input >> done >> sep >> total &&
+        sep == ';' && done <= total && total < 1000000) {
+        ui.phase = phase;
+        ui.done = done;
+        ui.total = total;
+    }
+    if (ui.ready) {
+        SDL_SetWindowProgressState(window, SDL_PROGRESS_STATE_PAUSED);
+        SDL_SetWindowProgressValue(window, 1.0f);
+    } else if (ui.total && ui.phase != "verify") {
+        SDL_SetWindowProgressState(window, SDL_PROGRESS_STATE_NORMAL);
+        SDL_SetWindowProgressValue(window, float(ui.done) / ui.total);
+    } else SDL_SetWindowProgressState(window, SDL_PROGRESS_STATE_INDETERMINATE);
+}
+
+inline void draw(SDL_Window *window, bool rom_ok, const std::string &arcade) {
+    State &ui = state();
+    std::unique_lock<std::mutex> guard(ui.mutex);
     ImGui::TextWrapped("%s", TXF("%u/5 installés · Solo de jour · Édition USA MK-51037 V1.004", ui.tracks).c_str());
     ImGui::TextWrapped("%s", TX("Image personnelle ZIP, 7z, CHD ou CUE avec la piste 3."));
 #ifndef M2_EXTRA_COURSES
@@ -78,11 +125,21 @@ inline void draw(SDL_Window *window, bool rom_ok, const std::string &arcade) {
 #endif
     if (!ui.disc.empty()) ImGui::TextWrapped("%s", ui.disc.c_str());
     if (ui.worker) {
-        std::error_code ec;
-        const char *base = SDL_GetBasePath();
-        bool ready = base && std::filesystem::exists(std::filesystem::u8path(base) / ".dreamcast-ready", ec);
-        ImGui::TextWrapped("%s", ready ? TX("Quittez Daytona et attendez la confirmation avant de le relancer.")
-                                        : TX("Préparation et contrôle en cours… Gardez le disque accessible."));
+        if (ui.ready) {
+            ImGui::TextWrapped("%s", TX("Quittez uniquement Daytona. Attendez la confirmation, puis relancez le jeu."));
+            return;
+        }
+        const char *label = ui.phase == "build" ? TX("Compilation du jeu") :
+                            ui.phase == "convert" ? TX("Conversion des circuits") :
+                            ui.phase == "verify" ? TX("Vérification des circuits") : TX("Préparation des outils");
+        ImGui::TextUnformatted(label);
+        const bool measured = ui.total && ui.phase != "verify";
+        const std::string text = measured ? std::to_string(100 * ui.done / ui.total) + " %" : "";
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.0f, 0.37f, 0.92f, 1.0f));
+        ImGui::ProgressBar(measured ? float(ui.done) / ui.total : -float(ImGui::GetTime()) - 1.f,
+                           {-1.f, 0.f}, text.c_str());
+        ImGui::PopStyleColor();
+        ImGui::TextWrapped("%s", TX("Ne fermez ni le jeu ni la fenêtre noire pendant la préparation. Gardez le disque accessible."));
         return;
     }
     ImGui::BeginDisabled(ui.choosing);

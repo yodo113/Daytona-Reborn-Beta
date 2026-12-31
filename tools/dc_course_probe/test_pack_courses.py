@@ -9,7 +9,58 @@ import unittest
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from chd import SYNC
+from pack_courses import CREW_BASE, CREW_POSE, PIT_OFFSET, PIT_SIZE, with_pit_crew, with_pit_stalls
 from pack_courses import TRACKS, check_cue, disc_kind, staged_output, unpack_chd, unpack_zip
+
+
+class PitRoutes(unittest.TestCase):
+    def setUp(self):
+        self.source = bytearray(CREW_POSE + 6 * 32)
+        struct.pack_into("<I", self.source, 0xE758, 0x230E50)
+        struct.pack_into("<I", self.source, 0x30E50, 0x230E60)
+        struct.pack_into("<8I", self.source, 0x30E60, *(0x230EC0 + 112*k for k in range(8)))
+        struct.pack_into("<I", self.source, 0x36F58, 0x200000 + CREW_BASE)
+        struct.pack_into("<I", self.source, 0x370E8, 0x200000 + CREW_POSE)
+        struct.pack_into("<3fh", self.source, CREW_POSE + 12, 1, 0, 2, -16384)
+        self.paths = [[(k + (j == 2), j*10, 20 if j < 5 else 0) for j in range(7)] for k in range(8)]
+
+    def test_all_stalls_and_slot_zero_bounds(self):
+        raw = with_pit_stalls(self.source, self.paths, -64)
+        self.assertEqual(raw[:PIT_OFFSET], self.source[:PIT_OFFSET])
+        self.assertEqual(raw[PIT_OFFSET + PIT_SIZE:], self.source[PIT_OFFSET + PIT_SIZE:])
+        for k, path in enumerate(self.paths):
+            for j, (x, z, speed) in enumerate(path):
+                self.assertEqual(struct.unpack_from("<3fI", raw, PIT_OFFSET + 16*(7*k+j)),
+                                 (x-64, z, speed, 0))
+
+    def test_crew_on_slope_and_opposite_side(self):
+        for side in (1, -1):
+            self.paths[0][2] = (side, 20, 20)
+            raw = with_pit_stalls(self.source, self.paths, 0)
+            result = with_pit_crew(raw, lambda x, z: 3 + .1*x)
+            x, y, z = struct.unpack_from("<3f", result, CREW_BASE)
+            self.assertEqual((x, y), (0, 3))
+            self.assertAlmostEqual(z, 40.7, places=4)
+            ox, lift, oz, yaw = struct.unpack_from("<3fh", result, CREW_POSE + 12)
+            self.assertEqual((ox, oz, yaw), (-2*side, 1, 0 if side > 0 else -32768))
+            self.assertAlmostEqual(lift, -.2*side)
+            for j in range(6):
+                p = CREW_POSE + 32*j
+                self.assertEqual(result[p:p+12], raw[p:p+12])
+                self.assertEqual(result[p+26:p+32], raw[p+26:p+32])
+
+    def test_reject_bad_data(self):
+        with self.assertRaises(ValueError):
+            with_pit_stalls(self.source, self.paths[:-1], 0)
+        raw = with_pit_stalls(self.source, self.paths, 0)
+        with self.assertRaises(ValueError):
+            with_pit_crew(raw, lambda x, z: x)
+        self.paths[0][4] = (float("nan"), 40, 0)
+        with self.assertRaises(ValueError):
+            with_pit_stalls(self.source, self.paths, 0)
+        self.source[0x30E60] = 0
+        with self.assertRaises(ValueError):
+            with_pit_stalls(self.source, self.paths, 0)
 
 
 class LocalImport(unittest.TestCase):

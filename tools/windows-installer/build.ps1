@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$OutputFile, [switch]$Update, [string]$SourceTree = 'HEAD')
+﻿param([Parameter(Mandatory=$true)][string]$OutputFile, [switch]$Update, [string]$SourceTree = 'HEAD', [string]$AssistanceTools)
 $ErrorActionPreference='Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $output = [IO.Path]::GetFullPath($OutputFile)
@@ -9,6 +9,31 @@ try {
     if ($LASTEXITCODE) {throw 'git archive failed'}
     $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
+    Add-Type -AssemblyName System.IO.Compression
+    # Optional support tools. Read the exact allow-list from the selected
+    # source archive. Never collect an entire developer directory.
+    if ($AssistanceTools) {
+        $zip = [IO.Compression.ZipFile]::Open($source, [IO.Compression.ZipArchiveMode]::Update)
+        try {
+            $reader = New-Object IO.StreamReader($zip.GetEntry('tools/windows-assistance/tools.sha256').Open())
+            try { $entries = $reader.ReadToEnd() -split '\r?\n' } finally { $reader.Dispose() }
+            foreach ($line in $entries) {
+                if (!$line) { continue }
+                $file, $expected = $line.Split('|')
+                if ($file -notmatch '^(Daytona-DV\.exe|(Probe|D3d12info)\\(D3D12\\)?[\w.-]+\.(exe|dll|config|txt))$' -or $expected -notmatch '^[0-9A-F]{64}$') { throw 'Invalid support manifest' }
+                # The vendor's complete D3d12info bundle is opt-in after setup.
+                if ($file.StartsWith('D3d12info\')) { continue }
+                $path = Join-Path $AssistanceTools $file
+                $bytes = [IO.File]::ReadAllBytes($path)
+                $sha = [Security.Cryptography.SHA256]::Create()
+                try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','') } finally { $sha.Dispose() }
+                if ($hash -ne $expected) { throw "Support tool mismatch: $file" }
+                $entry = $zip.CreateEntry('tools/windows-assistance/' + $file.Replace('\','/'))
+                $outStream = $entry.Open()
+                try { $outStream.Write($bytes,0,$bytes.Length) } finally { $outStream.Dispose() }
+            }
+        } finally { $zip.Dispose() }
+    }
     $zip = [IO.Compression.ZipFile]::OpenRead($source)
     try {
         [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('tools/windows-installer/Installer.cs'), (Join-Path $stage 'Installer.cs'))

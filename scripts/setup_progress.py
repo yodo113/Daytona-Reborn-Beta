@@ -15,13 +15,22 @@ FILE = os.path.join(ROOT, "setup-progress.txt")
 NS = "{http://schemas.microsoft.com/developer/msbuild/2003}"
 
 
+def progress_path():
+    # The game may be importing while another install is in progress.
+    pid = os.environ.get("DAYTONA_IMPORT_PID", "")
+    if pid.isascii() and pid.isdecimal() and len(pid) <= 10:
+        return os.path.join(ROOT, "build-daytona", ".dreamcast-progress-" + pid)
+    return FILE
+
+
 def report(step, done=0, total=0):
     if os.environ.get("DAYTONA_PROGRESS") != "1":
         return
     try:
-        with open(FILE + ".new", "w", encoding="ascii") as f:
+        path = progress_path()
+        with open(path + ".new", "w", encoding="ascii") as f:
             f.write(f"{step};{done};{total}\n")
-        os.replace(FILE + ".new", FILE)
+        os.replace(path + ".new", path)
     except OSError:
         pass  # being read right now: the next report replaces it
 

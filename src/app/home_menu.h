@@ -54,6 +54,8 @@ public:
     // The game's own two cars, from the player's own data: at the right while
     // nothing runs there, and for a moment when the gearbox changes.
     void set_cars(CarModel model);
+    void open_garage(int index) { garage_open_=true; garage_index_=index; garage_first_=true; }
+    bool garage_open() const { return garage_open_; }
     bool has_cars() const;
     // What the scene at the right shows in front of the live races.
     enum class Scene { None, Cars, Course, Players };
@@ -86,6 +88,9 @@ public:
     bool language_changed() { const bool c = language_changed_; language_changed_ = false; return c; } // save i18n::current()
 
 private:
+    bool garage_open_=false,garage_first_=false;
+    int garage_index_=0,preview_index_=-1;
+    std::unique_ptr<stage::Cars> garage_preview_;
     bool language_changed_ = false;
     int song_count_ = -1;
     int game_length_ = 0;

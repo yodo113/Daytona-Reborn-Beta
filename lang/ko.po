@@ -1697,3 +1697,75 @@ msgstr "유리 반사"
 
 msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
 msgstr "뒷유리에 하늘과 주변 풍경을 비춥니다. Direct3D 12에서 다음 실행 시 적용됩니다."
+
+msgid "NVIDIA limite les demandes. Relisez l’état du filtre."
+msgstr "NVIDIA 요청 제한 중입니다. 필터 상태를 새로 고치세요."
+
+msgid "NVIDIA limite les demandes. Vérification dans %d s."
+msgstr "NVIDIA 요청 제한 중입니다. %d초 후에 다시 확인합니다."
+
+msgid "NVIDIA limite les demandes. Réessayez dans %d s."
+msgstr "NVIDIA 요청 제한 중입니다. %d초 후에 다시 시도하세요."
+
+msgid "Cage derrière la lunette"
+msgstr "뒷유리 너머의 롤 케이지"
+
+msgid "Ce bouton et Alt + F3 règlent le même filtre NVIDIA. Évitez un second effet de vibrance."
+msgstr "이 버튼과 Alt + F3은 같은 NVIDIA 필터를 제어합니다. 색상 강조 효과를 중복 적용하지 마세요."
+
+msgid "Avec le HDR10 du jeu, gardez le HDR de Windows actif. Désactivez HDR automatique et RTX HDR pour ce jeu."
+msgstr "게임에서 HDR10을 사용하려면 Windows HDR을 켜 두세요. 이 게임의 자동 HDR과 RTX HDR은 끄세요."
+
+msgid "Préparation des outils"
+msgstr "도구 준비 중"
+
+msgid "Conversion des circuits"
+msgstr "트랙 변환 중"
+
+msgid "Compilation du jeu"
+msgstr "게임 빌드 중"
+
+msgid "Vérification des circuits"
+msgstr "트랙 확인 중"
+
+msgid "Ne fermez ni le jeu ni la fenêtre noire pendant la préparation. Gardez le disque accessible."
+msgstr "준비 중에는 게임과 검은 창을 닫지 말고 디스크를 연결해 두세요."
+
+msgid "Quittez uniquement Daytona. Attendez la confirmation, puis relancez le jeu."
+msgstr "Daytona만 종료하세요. 완료 확인 후 게임을 다시 시작하세요."
+
+msgid "Opacité de la lunette arrière"
+msgstr "뒷유리 불투명도"
+
+msgid "Voitures"
+msgstr "차량"
+
+msgid "Sélection actuelle"
+msgstr "선택됨"
+
+msgid "Choisir cette voiture"
+msgstr "이 차량 선택"
+
+msgid "Données de voiture absentes"
+msgstr "차량 데이터 없음"
+
+msgid "Aperçu après la première course"
+msgstr "첫 레이스 후 미리보기"
+
+msgid "La boîte de vitesses détermine la livrée arcade."
+msgstr "아케이드 차량의 색상은 변속기에 따라 달라집니다."
+
+msgid "Choisir le disque"
+msgstr "디스크 선택"
+
+msgid "Import des voitures en cours…"
+msgstr "차량 가져오는 중…"
+
+msgid "Sélectionnez votre disque pour importer les voitures de cette édition."
+msgstr "이 버전의 차량을 가져올 디스크를 선택하세요."
+
+msgid "Import impossible. Vérifiez le disque et consultez garage-import.log."
+msgstr "가져오기 실패. 디스크와 garage-import.log를 확인하세요."
+
+msgid "Les outils de conversion peuvent être téléchargés au premier import."
+msgstr "처음 가져올 때 변환 도구가 다운로드될 수 있습니다."

@@ -21,7 +21,7 @@ Set-Location -LiteralPath $PSScriptRoot
 $logFile = Join-Path $PSScriptRoot 'setup.log'
 try { Start-Transcript -LiteralPath $logFile -Append | Out-Null } catch { $logFile = $null }
 
-$daytonaVersion = if ($env:DAYTONA_VERSION) { $env:DAYTONA_VERSION } else { '0.18.3' }
+$daytonaVersion = if ($env:DAYTONA_VERSION) { $env:DAYTONA_VERSION } else { '0.18.4' }
 try { $Host.UI.RawUI.WindowTitle = "Daytona Reborn $daytonaVersion" } catch { }
 $french = (Get-UICulture).TwoLetterISOLanguageName -eq 'fr'
 function T([string]$Fr, [string]$En) { if ($french) { $Fr } else { $En } }
@@ -469,7 +469,7 @@ $rom = @('roms\daytona.zip', 'roms\daytona.7z') | ForEach-Object { Join-Path $PS
        Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if ($rom) {
     $ErrorActionPreference = 'Stop'
-    Write-Host (T '== Installation : vérification du jeu et création du raccourci' '== Installation: checking the game and creating the shortcut')
+    Write-Host (T '== Installation : vérification du jeu et création des deux raccourcis' '== Installation: checking the game and creating both shortcuts')
     $game = @('build-daytona\Release\daytona.exe', 'build-daytona\daytona.exe') | ForEach-Object { Join-Path $PSScriptRoot $_ } |
             Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $game) { Stop-Setup (T 'Jeu introuvable après la compilation.' 'Game missing after build.') }
@@ -487,11 +487,12 @@ if ($rom) {
         }
     }
     $shortcutPath = Join-Path ([Environment]::GetFolderPath('Desktop')) "Daytona Reborn $daytonaVersion.lnk"
-    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
-    $shortcut.TargetPath = $game
-    $shortcut.Arguments = "--direct-solo --rom `"$rom`""
-    $shortcut.WorkingDirectory = $PSScriptRoot
-    $shortcut.Save()
+    try {
+        & (Join-Path $PSScriptRoot 'tools\windows-assistance\Install.ps1') -Game $game -Rom $rom -Version $daytonaVersion -Python $python.Source
+    } catch {
+        $reason = T "Impossible de préparer l’assistance et ses raccourcis." "Could not prepare Support and the desktop shortcuts."
+        Stop-Setup ($reason + ' ' + $_.Exception.Message)
+    }
     # Register the browser invitation for the current Windows user.
     & (Join-Path $PSScriptRoot 'scripts\register-race-invitations.ps1') -Game $game -Rom $rom
     Set-Content -LiteralPath (Join-Path $PSScriptRoot 'install-complete.txt') -Value "$daytonaVersion $game" -Encoding UTF8

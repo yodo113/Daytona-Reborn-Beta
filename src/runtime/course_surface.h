@@ -4,9 +4,20 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
+#include <cstdio>
 #include <span>
 
 namespace rt {
+
+// RAM reflections are independent emissions, not additional chassis.
+// Keep their original identities for interpolation and the shadow pass.
+inline uint32_t course_glint_body(const GeoPoly &p) {
+    if (p.mobile_key.part || (p.object_oba != 0x91 && p.object_oba != 0x10a)) return 0;
+    if (!((p.texheader[0] == 0x4409 && p.texheader[2] == 0x1b98) ||
+          (p.texheader[0] == 0x47c9 && p.texheader[2] == 0x0c0c && p.texheader[3] == 0x4680))) return 0;
+    return p.object_oba == 0x91 ? 0x8808u : 0x8c00u;
+}
 
 // The converted AI lanes and the drawn banked road use different samples.
 // Revision A places an opponent's model origin at tyre level. Fit a rigid
@@ -35,7 +46,8 @@ inline void finish_course_scene(std::span<GeoPoly> scene, std::span<GeoPoly> cas
         }
     };
     struct Foot {
-        const float *pose = nullptr;
+        const GeoPoly *body = nullptr;
+        float pose[12]{};
         uint32_t generation = 0;
         Point origin{}, right{}, up{}, forward{};
         Point samples[5]{};
@@ -59,11 +71,12 @@ inline void finish_course_scene(std::span<GeoPoly> scene, std::span<GeoPoly> cas
         const auto key = p.mobile_key;
         if (!is_opponent_body_part(key.part)) continue;
         const auto i = MobileIdentity::slot_index(key.slot);
-        if (!i || feet[*i].pose) continue;
+        if (!i || feet[*i].body) continue;
         const auto m = p.object_matrix;
         if (!(m[4] > .70f && m[11] > 1.f && m[11] < 135.f)) continue;
         auto &f = feet[*i];
-        f.pose = m;
+        f.body = &p;
+        std::copy_n(m, 12, f.pose);
         f.generation = key.generation;
         f.right = {m[0],m[1],m[2]};
         f.up = {m[3],m[4],m[5]};
@@ -161,13 +174,43 @@ inline void finish_course_scene(std::span<GeoPoly> scene, std::span<GeoPoly> cas
         foot.spin = foot.up.cross(foot.right*bank + foot.forward*pitch)*(weight*cosine);
         foot.inv = 1.f/(1.f+cosine);
     }
+    // Compare the pose saved before any adjustment. The body can come
+    // before or after its reflection in the draw list. Never borrow another
+    // car's pose at an overlap or from a different view.
+    unsigned seen = 0, bound = 0, shifted = 0;
+    auto owner = [&](const GeoPoly &p) -> const Foot * {
+        if (p.mobile_key.part) {
+            const auto i = MobileIdentity::slot_index(p.mobile_key.slot);
+            if (!i || !feet[*i].body || feet[*i].generation != p.mobile_key.generation) return nullptr;
+            return &feet[*i];
+        }
+        const auto part = course_glint_body(p);
+        if (!part) return nullptr;
+        ++seen;
+        const Foot *match = nullptr;
+        for (unsigned j = 0; j < count; ++j) {
+            const auto &f = *active[j];
+            const auto &b = *f.body;
+            if (part != b.mobile_key.part || b.window != p.window ||
+                b.object_focus_x != p.object_focus_x || b.object_focus_y != p.object_focus_y ||
+                !std::equal(b.center, b.center + 2, p.center) ||
+                !std::equal(b.viewport, b.viewport + 4, p.viewport) ||
+                !std::equal(f.pose, f.pose + 12, p.object_matrix,
+                            [](float a, float v) { return std::abs(a-v) <= 1.e-4f; })) continue;
+            if (match) return nullptr;
+            match = &f;
+        }
+        if (match) {
+            ++bound;
+            if (match->inv || match->drop != 0.f) ++shifted;
+        }
+        return match;
+    };
     auto shift = [&](std::span<GeoPoly> polys) {
         for (auto &p : polys) {
-            const auto key = p.mobile_key;
-            if (!key.part) continue;
-            const auto i = MobileIdentity::slot_index(key.slot);
-            if (!i || !feet[*i].pose || feet[*i].generation != key.generation) continue;
-            const auto &f = feet[*i];
+            const Foot *fit = owner(p);
+            if (!fit) continue;
+            const auto &f = *fit;
             if (!f.inv) {
                 if (f.drop == 0.f) continue;
                 p.object_matrix[10] -= f.drop;
@@ -193,6 +236,11 @@ inline void finish_course_scene(std::span<GeoPoly> scene, std::span<GeoPoly> cas
     };
     shift(scene);
     shift(casters);
+    static std::FILE *trace = []() -> std::FILE * {
+        const auto path = std::getenv("RUA_DC_CONTACT_REPORT");
+        return path && *path ? std::fopen(path, "w") : nullptr;
+    }();
+    if (trace) std::fprintf(trace, "%u,%u,%u,%u\n", count, seen, bound, shifted);
 }
 
 } // namespace rt

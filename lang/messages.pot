@@ -1739,3 +1739,75 @@ msgstr ""
 
 msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
 msgstr ""
+
+msgid "NVIDIA limite les demandes. Relisez l’état du filtre."
+msgstr ""
+
+msgid "NVIDIA limite les demandes. Vérification dans %d s."
+msgstr ""
+
+msgid "NVIDIA limite les demandes. Réessayez dans %d s."
+msgstr ""
+
+msgid "Cage derrière la lunette"
+msgstr ""
+
+msgid "Ce bouton et Alt + F3 règlent le même filtre NVIDIA. Évitez un second effet de vibrance."
+msgstr ""
+
+msgid "Avec le HDR10 du jeu, gardez le HDR de Windows actif. Désactivez HDR automatique et RTX HDR pour ce jeu."
+msgstr ""
+
+msgid "Préparation des outils"
+msgstr ""
+
+msgid "Conversion des circuits"
+msgstr ""
+
+msgid "Compilation du jeu"
+msgstr ""
+
+msgid "Vérification des circuits"
+msgstr ""
+
+msgid "Ne fermez ni le jeu ni la fenêtre noire pendant la préparation. Gardez le disque accessible."
+msgstr ""
+
+msgid "Quittez uniquement Daytona. Attendez la confirmation, puis relancez le jeu."
+msgstr ""
+
+msgid "Opacité de la lunette arrière"
+msgstr ""
+
+msgid "Voitures"
+msgstr ""
+
+msgid "Sélection actuelle"
+msgstr ""
+
+msgid "Choisir cette voiture"
+msgstr ""
+
+msgid "Données de voiture absentes"
+msgstr ""
+
+msgid "Aperçu après la première course"
+msgstr ""
+
+msgid "La boîte de vitesses détermine la livrée arcade."
+msgstr ""
+
+msgid "Choisir le disque"
+msgstr ""
+
+msgid "Import des voitures en cours…"
+msgstr ""
+
+msgid "Sélectionnez votre disque pour importer les voitures de cette édition."
+msgstr ""
+
+msgid "Import impossible. Vérifiez le disque et consultez garage-import.log."
+msgstr ""
+
+msgid "Les outils de conversion peuvent être téléchargés au premier import."
+msgstr ""

@@ -43,7 +43,10 @@ int main() {
     // Test every installed language after switching in the same session.
     // Check the file itself: English fallback can otherwise mask missing keys.
     CHECK(languages().size() == 11);
-    const char *keys[] = {"Ma liste de lecture", "Lire", "Lecture / Pause", "Rétablir les touches",
+    const char *keys[] = {
+        "Avec le HDR10 du jeu, gardez le HDR de Windows actif. Désactivez HDR automatique et RTX HDR pour ce jeu.",
+        "Ce bouton et Alt + F3 règlent le même filtre NVIDIA. Évitez un second effet de vibrance.",
+        "Ma liste de lecture", "Lire", "Lecture / Pause", "Rétablir les touches",
         "Liste vide - voir Son", "Morceaux disponibles : %d", "Lecteur en course", "Mode de lecture",
         "Toute la liste", "Un seul morceau", "Au hasard", "Lecteur visible en course",
         "Cassette audio", "Cassette or", "Cassette argent", "Cassette aléatoire", "Masquer après 5 s",

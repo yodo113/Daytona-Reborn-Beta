@@ -64,6 +64,9 @@ struct Config {
     int draw_distance = 0;     // scenery: 0 = the game's own, -2..+2 (rt::Enhance)
     bool scenery_3d = false;   // fir trees in volume, filled stands, Dinosaur Canyon piers (next start)
     bool night_mode = false;
+    int glass_cabin = 80;
+    int glass_opacity = 50;
+    int garage_car = 0;
     bool glass_reflections = false; // Optional local reflections, D3D12 only.
     // Course de nuit : halo autour des feux et eclat en etoile, 0..100 % (0 = coupe).
     // Effet de l'image (gpu/night_glow.h), pris en compte image par image.

@@ -363,6 +363,8 @@ public:
     // before any race), for scenery replacements bound to one course.
     static void set_scenery_course(int course);
     static int scenery_course();
+    // Only the DXR path needs the complete static mesh of the five imports.
+    inline static bool imported_shadow_mesh = false;
     enum class HudObject { Other, Map, Condition, RevNeedle };
     static constexpr uint32_t course_outline = 0xb8f0d9u; // HUD_MAP_LISTS[0] of the five extra packs
     static HudObject hud_object(uint32_t address) {

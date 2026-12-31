@@ -1,0 +1,9 @@
+# Windows Support and Safe Mode
+
+The final stage of setup compiles a standalone x64 WPF executable with the Windows .NET Framework compiler. The assistant's software renderer does not need the game's graphics pipeline. The two shortcuts are created only after both executables exist. The local manifest detects accidental changes relative to this installation. It is not a publisher signature or a list of user-supplied ROMs.
+
+Both installers use the same source tree. A source-only build can perform safe starts, local checks and updates without optional tools. The Windows release includes the dependency probe and the optional driver profile helper via build.ps1 -AssistanceTools. See THIRD-PARTY-NOTICES.txt for their notices. The hash list in tools.sha256 also covers the four files used by the optional D3d12info diagnostic. Its archive is requested directly from its upstream release only after confirmation in Compatibility. The assistant checks the archive and each file before installation and rechecks the files before use.
+
+* Support-Probe uses PeNet and Octokit. Build Probe.csproj with locked NuGet dependencies, then verify the installed file set before updating the manifest.
+* D3d12info 3.22.0 is used for optional hardware capabilities. See its included license. PresentMon and VulkanInfo are optional local tools.
+* The optional per-game Dynamic Vibrance helper uses NVAPI headers at revision 51e5aae4bc40c3ccd3fb7d4dfd94256e7bfc496e. The setting references were checked against Open NVIDIA App revision 62d2da9ace3546d7f1b03d84f1926765039e751c. Build driver.cpp with MSVC x64, C++17, Unicode and static CRT. Keep the binary hash in DriverDv.cs and tools.sha256 in sync. Setup never writes an NVIDIA profile. The user chooses to create one separately. Do not overwrite a mismatched game alias.

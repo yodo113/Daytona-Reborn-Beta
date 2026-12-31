@@ -2,6 +2,9 @@
 #include "app/home_menu.h"
 #ifdef M2_DISC_SCRIPT
 #include "app/course_presence.h"
+#ifdef _WIN32
+#include "app/garage_import.h"
+#endif
 #endif
 #include "app/home_stage.h"
 #include "app/players_picture.h"
@@ -18,6 +21,7 @@
 #include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_process.h>
 #include "app/config.h"
+#include "app/garage.h"
 #include "app/music_display.h"
 #include "app/music_labels.h"
 #include <filesystem>
@@ -213,6 +217,117 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         if (focused()) focus_ring(draw, a, b, 20 * s, s);
         return step ? (index + step + count) % count : index;
     };
+
+#ifdef _WIN32
+    if (garage_open_ && config && !loading && !local_seat) {
+        constexpr const char *titles[]={"Arcade","Saturn","Dreamcast","Saturn CCE"};
+        constexpr int tabs[]={0,1,3,2}; // keep existing saved IDs stable
+        const int old_family=garage::family(garage_index_);
+        const float ox=.5f*(w-1250*s),oy=.5f*(h-1020*s);
+        const auto pos=[&](float x,float y){return px(ox+s*x,oy+s*y);};
+        const auto text=[&](const char* str,float x,float y,float width,float pt,ImU32 ink, bool bold=true){
+            auto center=pos(x,y);
+            label(draw,bold?display_:body_,pt*s,center.x,center.y,tint(ink),str,width*s,true);
+        };
+        const auto action=[&](const char* str,float x,float y,float width,float height,const Paint &paint,float size){
+            return button(str,ox+x*s,oy+y*s,width*s,height*s,paint,size);
+        };
+        draw->AddRectFilledMultiColor(px(0,0),px(w,h),tint(IM_COL32(6,109,252,255)),tint(IM_COL32(0,64,200,255)),tint(IM_COL32(2,19,75,255)),tint(IM_COL32(7,38,128,255)));
+        for(int i=0;i<34;++i) for(int j=0;j<2;++j) if((i+j)%2==0)
+            draw->AddRectFilled(pos(410+i*13.f,32+j*13.f),pos(423+i*13.f,45+j*13.f),tint(kWhite));
+        text(TX("Voitures"),625,114,1150,68,kWhite);
+        if(garage_first_) ImGui::SetKeyboardFocusHere(tabs[old_family]);
+        garage_first_=false;
+        for(int tab=0;tab<4;tab++) {
+            const int j=tabs[tab];
+            if(action(titles[j],15+tab*309.f,179,293,82,j==old_family?kYellowPaint:kWhitePaint,34) && j!=old_family)
+                garage_index_=garage::family(config->garage_car)==j?config->garage_car:garage::starts[j];
+        }
+        const int f=garage::family(garage_index_);
+        const int first=garage::starts[f],n=garage::starts[f+1]-first;
+        draw->AddRectFilled(pos(15,297),pos(1235,765),tint(IM_COL32(1,19,74,200)),30*s);
+        draw->AddRect(pos(15,297),pos(1235,765),tint(IM_COL32(76,175,255,220)),30*s,0,3*s);
+        draw->AddRectFilled(pos(48,330),pos(56,381),tint(kYellow),3*s);
+        const auto active=garage_index_==config->garage_car;
+        char line[32]; std::snprintf(line,sizeof line,"%02d  /  %02d",garage_index_-first+1,n);
+        text(line,154,357,177,31,kWhite);
+        if(active) text(TX("Sélection actuelle"),1036,357,354,28,kYellow,false);
+        text(garage::names[garage_index_],625,357,588,44,kWhite);
+#ifdef M2_DISC_SCRIPT
+        auto &importer=garage::importer();
+        const auto status=importer.poll();
+        if(status.refresh)preview_index_=-1;
+#endif
+        if(garage_index_!=preview_index_) {
+            if(!garage_preview_)garage_preview_=std::make_unique<stage::Cars>();
+            auto m=garage::load(garage_index_);
+            garage_preview_->set(m ? garage::preview(*m) : CarModel{});
+            preview_index_=garage_index_;
+        }
+        auto& model=garage_index_?*garage_preview_:*cars_;
+        bool ready=!garage_index_ || bool(model);
+        if(model){
+            auto foot=pos(625,674);
+            draw->AddEllipseFilled(foot,{346*s,53*s},tint(IM_COL32(0,8,42,215)));
+            auto eye=pos(625,382);
+            model.draw(draw,eye,1140*s,garage_index_==0 && transmission_==rt::RaceTransmission::Manual,0,
+                    -1.02f+.42f*float(ImGui::GetTime()),{-.5f,-.8f,.9f});
+        } else {
+#ifdef M2_DISC_SCRIPT
+            if(!ready) {
+                const char* message=status.busy ? TX("Import des voitures en cours…") :
+                    status.group==f && status.result==12 ? TX("Un autre import est en cours.") :
+                    status.group==f && status.result>0 ? TX("Import impossible. Vérifiez le disque et consultez garage-import.log.") :
+                    f==2 ? TX("Les outils de conversion peuvent être téléchargés au premier import.") :
+                    TX("Sélectionnez votre disque pour importer les voitures de cette édition.");
+                text(message,625,457,1150,30,kWhite,false);
+                text(f==2 ? "USA MK-51037 V1.004   ·   ZIP / 7Z / CHD / CUE" :
+                            "ZIP / 7Z / RAR / CHD / CUE + BIN / ISO / IMG / CCD / MDF / MDS",
+                     625,523,1130,26,kYellow,false);
+                ImGui::BeginDisabled(status.busy);
+                if(action(TX("Choisir le disque"),250,581,750,90,kYellowPaint,35))
+                    importer.choose(f,SDL_GetKeyboardFocus());
+                ImGui::EndDisabled();
+            } else
+#endif
+            text(ready?TX("Aperçu après la première course"):TX("Données de voiture absentes"),625,521,1100,36,kWhite,false);
+        }
+        if(f==3 && config->uses_hardware_renderer())text("Championship Circuit Edition",625,740,1000,26,kWhite,false);
+        if(n>1) {
+            static constexpr ImU32 color[]={0xfff44838,0xff18b0ea,0xffe02e16,0xff1a13e1,0xff209411,
+                0xffb47dfa,0xff363332,0xff056cef,0xffe89866,0xff12dfdf};
+            const float span=1236.f/n;
+            for(int j=0;j<n;++j) {
+                const int id=first+j;
+                const float x=15+j*span;
+                ImGui::PushID(id);
+                char num[10];std::snprintf(num,sizeof num,"%02d",j+1);
+                if(action(f==1?num:garage::names[id],x,792,span-16,78,id==garage_index_?kYellowPaint:kWhitePaint,f==1?31:f==3?24:28))
+                    garage_index_=id;
+                if(f==3) {
+                    static constexpr ImU32 colors[]={0xff1513cd,0xff95180c,0xff78750b,0xff312829,0xff1bcbea,
+                        0xff148323,0xff253dc9,0xff4f96d2,0xffd55b31};
+                    draw->AddRectFilled(pos(x+13,850),pos(x+span-29,860),tint(colors[j]),4*s);
+                }
+                if(f==1)draw->AddRectFilled(pos(x+13,850),pos(x+span-29,860),tint(color[j]),4*s);
+                ImGui::PopID();
+            }
+        }else text(TX("La boîte de vitesses détermine la livrée arcade."),625,831,1170,30,kWhite,false);
+        const bool back=action(TX("Retour"),15,909,392,88,kWhitePaint,36);
+        ImGui::BeginDisabled(!ready || preview_index_!=garage_index_ || (garage_index_ && !config->uses_hardware_renderer()));
+        if(action(TX("Choisir cette voiture"),435,909,800,88,kRedPaint,38)) {
+            config->garage_car=garage::chosen=garage_index_;
+            quick_changed_=true;
+            garage_open_=false;
+        }
+        ImGui::EndDisabled();
+        if(garage_index_ && !config->uses_hardware_renderer()) text("Direct3D 12 / Vulkan",625,719,1100,28,kYellow,false);
+        if(back || ImGui::IsKeyPressed(ImGuiKey_Escape,false)||ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight,false))garage_open_=false;
+        ImGui::End();
+        ImGui::PopStyleVar(3);
+        return Stay;
+    }
+#endif
 
     // ---- The scene at the right: the chosen circuit in relief, the game's own
     // races, or the two cars of its gearbox screen: while nothing runs there,
@@ -441,10 +556,19 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         if (has_race) {
             if (button(TX("Nouvelle course"), second, play_y, half, play_h, kYellowPaint, 50)) action = Play;
         } else if (button(TX("Multijoueur"), second, play_y, half, play_h, kYellowPaint, 54)) action = Multiplayer;
-        const float third = (panel_width - 40 * s) / 3, row = third + 20 * s, screens_y = 812 * s;
+        bool garage_button=false;
+#ifdef _WIN32
+        garage_button=config!=nullptr && !local;
+#endif
+        const float third = garage_button ? (panel_width-48*s)/4 : (panel_width-40*s)/3;
+        const float row=third+(garage_button?16:20)*s, screens_y=812*s;
+#ifdef _WIN32
+        if(garage_button && button(TX("Voitures"),left+2*row,screens_y,third,80*s,kYellowPaint,35))
+            open_garage(config->garage_car);
+#endif
         if (button(TX("Réglages"), left, screens_y, third, 80 * s, kWhitePaint, 36)) action = Settings;
         if (button(TX("Volants"), left + row, screens_y, third, 80 * s, kWhitePaint, 36)) action = Wheels;
-        if (button(TX("Quitter"), left + 2 * row, screens_y, third, 80 * s, kWhitePaint, 36)) action = Quit;
+        if (button(TX("Quitter"), left + (garage_button?3:2) * row, screens_y, third, 80 * s, kWhitePaint, 36)) action = Quit;
 #ifdef _WIN32
         // Optional, so last: the circuit's music, the player's list or a track of the studio.
         if (config) {

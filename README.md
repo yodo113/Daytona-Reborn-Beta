@@ -1,12 +1,12 @@
 # Daytona USA static recompilation
 
-**Daytona Reborn 0.18.3 beta for Windows x64**
+**Daytona Reborn 0.18.4 beta for Windows x64**
 
-[Setup and Update / Installation et mise à jour](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.18.3-beta)
+[Download Windows 0.18.4 / Télécharger la bêta](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.18.4-beta) · [Beta guide / Guide des essais](docs/BETA-0.18.4.md)
 
-Choose **Setup** for a first installation or **Update** for versions 0.15 through 0.18.1. Use your own **Daytona USA arcade Revision A (1994)**, daytona.zip or daytona.7z. The optional US Dreamcast release MK-51037 V1.004 adds five daytime tracks for solo play. You can also add them later in **Settings → Game → Dreamcast tracks**. [Windows guide](docs/INSTALLATION-EN.md) · [Music player](docs/race-music.md)
+Choose **Setup** for a first installation or **Update** for versions 0.15 through 0.18.3. Use your own **Daytona USA arcade Revision A (1994)**, daytona.zip or daytona.7z. The optional US Dreamcast release MK-51037 V1.004 adds five daytime tracks for solo play. You can also add them later in **Settings → Game → Dreamcast tracks**. [Windows guide](docs/INSTALLATION-EN.md) · [Music player](docs/race-music.md)
 
-Choisissez **Setup** pour une première installation ou **Update** pour les versions 0.15 à 0.18.1. Utilisez votre exemplaire de **Daytona USA arcade Révision A (1994)**, daytona.zip ou daytona.7z. Le disque Dreamcast USA MK-51037 V1.004 est facultatif et ajoute cinq circuits de jour en solo. Vous pouvez aussi les ajouter après installation dans **Réglages → Jeu → Circuits Dreamcast**. [Guide Windows](docs/INSTALLATION-FR.md)
+Choisissez **Setup** pour une première installation ou **Update** pour les versions 0.15 à 0.18.3. Utilisez votre exemplaire de **Daytona USA arcade Révision A (1994)**, daytona.zip ou daytona.7z. Le disque Dreamcast USA MK-51037 V1.004 est facultatif et ajoute cinq circuits de jour en solo. Vous pouvez aussi les ajouter après installation dans **Réglages → Jeu → Circuits Dreamcast**. [Guide Windows](docs/INSTALLATION-FR.md)
 
 Daytona USA (Sega Model 2) rebuilt as native code: the game's i960 program
 and the TGP program it uploads are statically recompiled to portable C++,

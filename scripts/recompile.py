@@ -172,6 +172,8 @@ def main():
     else:
         run(build_cmd + ["--parallel"])  # the game (daytona, m2run) and the check tools
     if courses:
+        if os.environ.get("DAYTONA_IMPORT_PID"):
+            setup_progress.report("verify")
         # Run directly: ctest is not on every player's PATH, even when cmake is.
         run([tool(build, args.config, "test_extra_courses")])
         try:

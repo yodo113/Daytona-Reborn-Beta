@@ -2,6 +2,11 @@ import importlib.util
 from pathlib import Path
 from unittest import TestCase, main
 from unittest.mock import patch
+import io
+import json
+import queue
+import time
+from types import SimpleNamespace
 
 spec = importlib.util.spec_from_file_location(
     'nvfilter', Path(__file__).resolve().parents[1] / "scripts/nvidia_vibrance.py")
@@ -40,6 +45,51 @@ def send(app, mode, focused=lambda _: True):
 
 
 class VibranceTests(TestCase):
+    def read_response(self, **response):
+        api = nv.Overlay(None)
+        api.inbox = queue.Queue()
+        api.inbox.put(json.dumps(dict(id=1, **response)))
+        api.proc = SimpleNamespace(stdin=io.BytesIO())
+        api.seq = 0
+        api.deadline = time.monotonic() + 3
+        with patch.object(nv.sys, "platform", "win32"), patch.object(nv.os, "getppid", return_value=24), \
+                patch.object(nv, "installed_server", return_value="app"), patch.object(nv, "signed", return_value=True), \
+                patch.object(nv, "Overlay") as bridge:
+            bridge.return_value.__enter__.return_value = api
+            api.ready = lambda: True
+            out = nv.main(["status", "24"])
+            self.assertEqual(api.seq, 1)
+            self.assertNotIn(b'configure_filters', api.proc.stdin.getvalue())
+            return out
+
+    def test_rate_limit_is_not_denied(self):
+        self.assertEqual(self.read_response(error=dict(code=-32029,
+            message="Rate limited: too many tool calls. Try again in 6s.")), nv.WAIT_BASE + 6)
+        self.assertEqual(self.read_response(error=dict(code=-32029)), nv.WAIT_BASE + 30)
+
+    def test_tool_error_and_fraction(self):
+        result = dict(isError=True, content=[dict(text="Too many requests. Retry after 1200 ms")])
+        self.assertEqual(self.read_response(result=result), nv.WAIT_BASE + 2)
+
+    def test_unknown_and_actual_denial(self):
+        self.assertEqual(self.read_response(error=dict(code=-32603, message="Internal error")), nv.UNCERTAIN)
+        self.assertEqual(self.read_response(error=dict(code=-1, message="Permission denied")), nv.REFUSED)
+        self.assertEqual(self.read_response(result=dict(isError=True, content=[dict(text="Access denied")])), nv.REFUSED)
+
+    def test_rate_limit_after_change_does_not_replay(self):
+        app = App()
+        original = app.call
+        def limited(name, **args):
+            if app.writes:
+                raise nv.Throttled(6)
+            return original(name, **args)
+        app.call = limited
+        with self.assertRaises(nv.Throttled):
+            send(app, "on")
+        app.call = original
+        self.assertEqual(send(app, "status"), nv.ON)
+        self.assertEqual(len(app.writes), 1)
+
     def test_toggle(self):
         app = App()
         for mode, result in [('status', nv.OFF), ('on', nv.ON), ('on', nv.ON),

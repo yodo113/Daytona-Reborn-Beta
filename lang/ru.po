@@ -1697,3 +1697,75 @@ msgstr "Отражения на стёклах"
 
 msgid "Lunette de votre voiture, ciel et décor proche. Direct3D 12, au prochain lancement."
 msgstr "Небо и ближайшие объекты в заднем стекле. Direct3D 12, со следующего запуска."
+
+msgid "NVIDIA limite les demandes. Relisez l’état du filtre."
+msgstr "Лимит запросов NVIDIA. Обновите состояние фильтра."
+
+msgid "NVIDIA limite les demandes. Vérification dans %d s."
+msgstr "Лимит запросов NVIDIA. Повторная проверка через %d с."
+
+msgid "NVIDIA limite les demandes. Réessayez dans %d s."
+msgstr "Лимит запросов NVIDIA. Повторите через %d с."
+
+msgid "Cage derrière la lunette"
+msgstr "Каркас за задним стеклом"
+
+msgid "Ce bouton et Alt + F3 règlent le même filtre NVIDIA. Évitez un second effet de vibrance."
+msgstr "Эта кнопка и Alt + F3 управляют одним фильтром NVIDIA. Не применяйте второй усилитель насыщенности."
+
+msgid "Avec le HDR10 du jeu, gardez le HDR de Windows actif. Désactivez HDR automatique et RTX HDR pour ce jeu."
+msgstr "Для HDR10 в игре оставьте HDR в Windows включённым. Отключите Auto HDR и RTX HDR для этой игры."
+
+msgid "Préparation des outils"
+msgstr "Подготовка инструментов"
+
+msgid "Conversion des circuits"
+msgstr "Преобразование трасс"
+
+msgid "Compilation du jeu"
+msgstr "Сборка игры"
+
+msgid "Vérification des circuits"
+msgstr "Проверка трасс"
+
+msgid "Ne fermez ni le jeu ni la fenêtre noire pendant la préparation. Gardez le disque accessible."
+msgstr "Не закрывайте игру и чёрное окно во время подготовки. Оставьте диск доступным."
+
+msgid "Quittez uniquement Daytona. Attendez la confirmation, puis relancez le jeu."
+msgstr "Закройте только Daytona. Дождитесь подтверждения и перезапустите игру."
+
+msgid "Opacité de la lunette arrière"
+msgstr "Непрозрачность заднего стекла"
+
+msgid "Voitures"
+msgstr "Машины"
+
+msgid "Sélection actuelle"
+msgstr "Выбрано"
+
+msgid "Choisir cette voiture"
+msgstr "Выбрать машину"
+
+msgid "Données de voiture absentes"
+msgstr "Нет данных машины"
+
+msgid "Aperçu après la première course"
+msgstr "Просмотр после первой гонки"
+
+msgid "La boîte de vitesses détermine la livrée arcade."
+msgstr "Окраска аркадной машины зависит от коробки передач."
+
+msgid "Choisir le disque"
+msgstr "Выбрать диск"
+
+msgid "Import des voitures en cours…"
+msgstr "Импорт машин…"
+
+msgid "Sélectionnez votre disque pour importer les voitures de cette édition."
+msgstr "Выберите диск для импорта машин из этого издания."
+
+msgid "Import impossible. Vérifiez le disque et consultez garage-import.log."
+msgstr "Ошибка импорта. Проверьте диск и откройте garage-import.log."
+
+msgid "Les outils de conversion peuvent être téléchargés au premier import."
+msgstr "При первом импорте могут загрузиться средства конвертации."

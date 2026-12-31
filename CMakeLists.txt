@@ -437,8 +437,14 @@ if(EXISTS ${GEN_DIR}/gen_table.cpp AND EXISTS ${TGP_GEN} AND EXISTS ${SND_GEN})
         if(WIN32)
             find_package(Python3 REQUIRED COMPONENTS Interpreter)
             if(M2_ROMSET STREQUAL "daytona")
+                # Keep the filter query windowless and retain its process exit status.
+                get_filename_component(nvapp_python_dir "${Python3_EXECUTABLE}" DIRECTORY)
+                set(nvapp_python "${Python3_EXECUTABLE}")
+                if(EXISTS "${nvapp_python_dir}/pythonw.exe")
+                    set(nvapp_python "${nvapp_python_dir}/pythonw.exe")
+                endif()
                 target_compile_definitions(daytona_app PRIVATE
-                    M2_NVAPP_PYTHON="${Python3_EXECUTABLE}"
+                    M2_NVAPP_PYTHON="${nvapp_python}"
                     M2_NVAPP_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/scripts/nvidia_vibrance.py"
                     M2_DISC_PYTHON="${Python3_EXECUTABLE}"
                     M2_DISC_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/scripts/add_courses.py")
@@ -765,6 +771,10 @@ if(TARGET imgui AND WIN32 AND NOT M2_MOBILE)
     add_executable(test_course_map tests/test_course_map.cpp)
     target_include_directories(test_course_map PRIVATE src)
     add_test(NAME course_map COMMAND test_course_map)
+    add_executable(test_garage_close tests/test_garage_close.cpp)
+    target_include_directories(test_garage_close PRIVATE src)
+    target_link_libraries(test_garage_close PRIVATE runtime SDL3::SDL3-static)
+    add_test(NAME garage_close COMMAND test_garage_close)
     add_executable(test_car_model tests/test_car_model.cpp)
     target_include_directories(test_car_model PRIVATE src)
     add_test(NAME car_model COMMAND test_car_model)
@@ -780,6 +790,14 @@ if(TARGET imgui AND WIN32 AND NOT M2_MOBILE)
         add_test(NAME extra_courses COMMAND test_extra_courses)
     endif()
     add_executable(test_i18n tests/test_i18n.cpp src/app/i18n.cpp)
+    if(WIN32 AND TARGET daytona AND M2_ROMSET STREQUAL "daytona")
+        add_executable(test_nvapp_wait EXCLUDE_FROM_ALL tests/test_nvapp_wait.cpp)
+        target_include_directories(test_nvapp_wait PRIVATE src)
+        target_compile_definitions(test_nvapp_wait PRIVATE
+            M2_NVAPP_PYTHON="${nvapp_python}"
+            M2_NVAPP_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/tests/nvapp_fake.py")
+        target_link_libraries(test_nvapp_wait PRIVATE imgui)
+    endif()
     target_include_directories(test_i18n PRIVATE src)
     target_link_libraries(test_i18n PRIVATE imgui)
     add_test(NAME i18n COMMAND test_i18n)

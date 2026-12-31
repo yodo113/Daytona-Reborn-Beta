@@ -18,6 +18,9 @@ cbuffer TrackLighting : register(b0, space3) {
     uint4 decorGrid[144];
     uint4 decorRefs[56];
     float4 groundSpots[48];
+    float4 pitBay, pitForward;
+    float4 helmets[6], beams[6];
+    float4 pitPath[9], pitLane;
 };
 // Penombre de Beginner (0..1, reglage night_dim) : 0 = l'eclairage d'origine.
 // Cause du depart trop eclaire : quatre lumieres empilees sans budget commun
@@ -431,6 +434,85 @@ float amber_on_paint(float3 p, float3 normal, float railZ, float offset, int fir
 }
 
 #include "nightona_canyon.hlsl"
+// The floodlight lenses stay above the garage. Only the helmet beams move.
+// Cones hit the surfaces at their reconstructed positions, including the crew,
+// paint and tyres. Reflected light does not seed the emissive bloom pass.
+// Shared art colours for the visible lamp, its bloom and its pool on the road.
+static const float3 pitGold=float3(1.,.805,.155);
+static const float3 workLamp=float3(1.,.935,.76);
+float3 approachLight(float3 rgb,float3 p){
+    // Smooth overlapping pools. The longitudinal phase comes from the
+    // exact same distances as the lamp geometry. Keep adjacent track dark.
+    float best=110.,along=0.,dy=0.;
+    [loop] for(int k=1;k<(int)pitLane.x;++k){
+        float4 a=pitPath[k-1],b=pitPath[k];
+        float2 ab=b.xz-a.xz;
+        float t=saturate(dot(p.xz-a.xz,ab)/max(dot(ab,ab),.001));
+        float4 closest=lerp(a,b,t);
+        float2 v=p.xz-closest.xz;
+        float d=dot(v,v);
+        if(d<best){best=d;along=closest.w;dy=p.y-closest.y;}
+    }
+    if(best>=pitLane.z*pitLane.z || dy<-.5 || dy>4.5)return rgb;
+    // Match the post spacing, including the empty stretch before the garage.
+    // Each pool falls off in both directions and reaches zero between lamps.
+    float end=pitPath[(int)pitLane.x-1].w;
+    float last=max(0.,floor((end-11.-8.)/pitLane.w));
+    float post=8.+pitLane.w*clamp(round((along-8.)/pitLane.w),0.,last);
+    float phase=along-post;
+    float radius2=(phase*phase+1.29*best)/max(.30,1.-.145*max(0.,dy));
+    float pool=exp2(-.045*radius2)*(1.-smoothstep(48.,97.,radius2));
+    float fade=1.-smoothstep(110.,180.,distance(p.xz,float2(worldAxis[0].w,worldAxis[2].w)));
+    float lane=fade*(1.-smoothstep(2.,4.5,dy))*smoothstep(-.5,-.15,dy);
+    // Neutral exposure only on the very bright Canyon pavement. No colour
+    // wash between lamps and no reduction in the paint or crew's exposure.
+    float canyon=(enabled>2.5 && enabled<3.5)?1.:0.;
+    float ground=(1.-smoothstep(.08,.58,abs(dy)))*(1.-smoothstep(18.,96.,best));
+    float3 base=rgb*(1.-.30*canyon*ground*lane);
+    float gain=pool*lane*lerp(1.35,1.65,pitLane.y);
+    // Reflect the light off the pavement without lifting blacks on the tyres.
+    float asphalt=1.-smoothstep(.025,.14,abs(dy));
+    float3 diffuse=min(.82,base*1.36+lerp(.015,.215,asphalt));
+    diffuse.r+=asphalt*(.055+.12*canyon);
+    diffuse.b*=1.-.42*canyon*asphalt;
+    base.b*=1.-.30*canyon*asphalt*pool*lane;
+    return base+(1.-saturate(base))*(1.-exp2(-gain*diffuse*pitGold));
+}
+float3 serviceLight(float3 rgb,float3 p) {
+    float3 rel=p-pitBay.xyz;
+    if(dot(rel,rel)>45. || rel.y<-.18 || rel.y>4.15)return rgb;
+    float2 ground=float2(dot(rel.xz,pitForward.xy),dot(rel.xz,float2(-pitForward.y,pitForward.x)));
+    // Two cones from the tilted lenses at +/-1.70 m, 4.2 m high.
+    float height=saturate(rel.y/4.20);
+    float2 d=ground-float2(0,lerp(.16,3.50,height));
+    d.y*=.88;
+    float2 radial=float2(d.x-1.70,d.x+1.70);
+    float2 rr=(radial*radial+d.y*d.y)/max(.12,(1.-height)*(1.-height));
+    float2 spot=(1.-smoothstep(.55,8.1,rr))*(.54+.46*exp2(-.65*rr));
+    float pools=(spot.x+spot.y)*lerp(.84,1.,pitBay.w);
+    float focus=0.;
+    [loop] for(int n=0;n<(int)pitForward.z;++n){
+        float3 ray=p-helmets[n].xyz;
+        float reach=dot(ray,beams[n].xyz);
+        float r=.052+.29*max(reach,0.);
+        float rad2=max(0.,dot(ray,ray)-reach*reach);
+        focus+=smoothstep(.035,.16,reach)*(1.-smoothstep(.62,1.95,reach))*
+               (1.-smoothstep(.06,1.,rad2/(r*r)));
+    }
+    // Soft shoulder keeps white markings and illuminated paint below clipping.
+    float3 light=pitGold*(pools*1.72)+workLamp*min(focus,1.2)*1.48;
+    // A little spill fills the shaded garage-side doors between both cones.
+    light+=workLamp*.22*pitBay.w*(1.-smoothstep(1.75,3.20,length(ground*float2(.81,1.))))*
+           smoothstep(.08,.64,rel.y)*(1.-smoothstep(1.5,2.0,rel.y));
+    // Keep the beam bright on the concrete while preserving the material
+    // contrast of rubber, paint and uniforms as they cross each cone.
+    float floorMask=1.-smoothstep(.025,.13,abs(rel.y));
+    float3 reflectance=min(.85,1.36*rgb+lerp(.012,.197,floorMask));
+    reflectance.r+=.085*floorMask;
+    reflectance.b*=1.-.50*floorMask;
+    if(enabled>2.5 && enabled<3.5)rgb.b*=1.-.32*floorMask*saturate(pools);
+    return rgb+(1.-saturate(rgb))*(1.-exp2(-light*reflectance*1.62));
+}
 float4 night_surface(PolyOut i) {
     float tag=-i.color.a;
     if(enabled>3.5 && tag==46.) {
@@ -446,6 +528,14 @@ float4 night_surface(PolyOut i) {
         float3 lens=tag==21.?float3(.85,.94,1.):(tag==20.?float3(1.,.57,.22):float3(1.,.84,.66));
         night_emit=lens*core*.6; // portiques : halo adouci (07/12)
         return float4(lerp(float3(.12,.13,.14),lens,core),1);
+    }
+    if(tag==54. || tag==55.){
+        float2 d=abs(i.oz.yz/i.oz.x*2.-1.);
+        float r=tag==54.?max(d.x,d.y):length(d);
+        float bulb=1.-smoothstep(.45,.90,r);
+        float3 tint=tag==54.?lerp(pitGold,float3(1.,.96,.63),.45*bulb):workLamp;
+        night_emit=tint*bulb*(tag==54.?.46:.24);
+        return float4(lerp(float3(.105,.118,.135),tint,.99*bulb),1.);
     }
     if (tag==18.) {
         float2 uv=i.oz.yz/i.oz.x;
@@ -619,6 +709,13 @@ float4 ps_poly(PolyOut i) : SV_Target {
     const bool quiet=-i.color.a==16. || (i.info.x&(1u<<26))!=0u;
     night_emit=0;
     float4 c=night_surface(i);
+    [branch] if(pitLane.x>1. && enabled>1.5 && -i.color.a!=16. && -i.color.a<54. &&
+                (i.info.x&(1u<<11))==0u){
+        float3 eye=float3(worldAxis[0].w,worldAxis[1].w,worldAxis[2].w);
+        float3 world=eye+viewRay(i.pos.xy)/max(i.oz.x,.000001);
+        c.rgb=approachLight(c.rgb,world);
+        if(pitBay.w>0.)c.rgb=serviceLight(c.rgb,world);
+    }
     const float3 w=float3(.2126,.7152,.0722);
     c.a=quiet ? 0. : saturate(dot(saturate(night_emit),w)/max(dot(c.rgb,w),.004));
 #ifdef M2_SOFT_LAMPS

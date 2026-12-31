@@ -1973,3 +1973,75 @@ msgstr "RTX Dynamic Vibrance"
 
 msgid "Relire l’état du filtre NVIDIA"
 msgstr "Refresh NVIDIA filter status"
+
+msgid "NVIDIA limite les demandes. Relisez l’état du filtre."
+msgstr "NVIDIA is rate limiting requests. Refresh filter status."
+
+msgid "NVIDIA limite les demandes. Vérification dans %d s."
+msgstr "NVIDIA is rate limiting requests. Checking again in %d s."
+
+msgid "NVIDIA limite les demandes. Réessayez dans %d s."
+msgstr "NVIDIA is rate limiting requests. Try again in %d s."
+
+msgid "Cage derrière la lunette"
+msgstr "Roll cage behind the rear window"
+
+msgid "Ce bouton et Alt + F3 règlent le même filtre NVIDIA. Évitez un second effet de vibrance."
+msgstr "This switch and Alt + F3 control the same NVIDIA filter. Avoid a second vibrance effect."
+
+msgid "Avec le HDR10 du jeu, gardez le HDR de Windows actif. Désactivez HDR automatique et RTX HDR pour ce jeu."
+msgstr "For in-game HDR10, keep Windows HDR on. Turn off Auto HDR and RTX HDR for this game."
+
+msgid "Préparation des outils"
+msgstr "Preparing tools"
+
+msgid "Conversion des circuits"
+msgstr "Converting tracks"
+
+msgid "Compilation du jeu"
+msgstr "Building the game"
+
+msgid "Vérification des circuits"
+msgstr "Verifying tracks"
+
+msgid "Ne fermez ni le jeu ni la fenêtre noire pendant la préparation. Gardez le disque accessible."
+msgstr "Keep the game and the black window open during preparation. Keep the disc accessible."
+
+msgid "Quittez uniquement Daytona. Attendez la confirmation, puis relancez le jeu."
+msgstr "Close only Daytona. Wait for confirmation, then restart the game."
+
+msgid "Opacité de la lunette arrière"
+msgstr "Rear window opacity"
+
+msgid "Voitures"
+msgstr "Cars"
+
+msgid "Sélection actuelle"
+msgstr "Selected"
+
+msgid "Choisir cette voiture"
+msgstr "Select this car"
+
+msgid "Données de voiture absentes"
+msgstr "Car data missing"
+
+msgid "Aperçu après la première course"
+msgstr "Preview after the first race"
+
+msgid "La boîte de vitesses détermine la livrée arcade."
+msgstr "Transmission determines the arcade paint scheme."
+
+msgid "Choisir le disque"
+msgstr "Choose disc"
+
+msgid "Import des voitures en cours…"
+msgstr "Importing cars…"
+
+msgid "Sélectionnez votre disque pour importer les voitures de cette édition."
+msgstr "Choose your disc to import the cars from this edition."
+
+msgid "Import impossible. Vérifiez le disque et consultez garage-import.log."
+msgstr "Import failed. Check the disc and see garage-import.log."
+
+msgid "Les outils de conversion peuvent être téléchargés au premier import."
+msgstr "The first import may download conversion tools."

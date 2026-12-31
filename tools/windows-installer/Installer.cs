@@ -147,7 +147,7 @@ internal static class Installer
         File.WriteAllText(choice, Path.GetFullPath(disc));
     }
 
-    private static readonly string[] UpgradeVersions = { "0.18.1", "0.18", "0.17", "0.16.5", "0.16.4", "0.16.3", "0.16.2", "0.16.1", "0.16", "0.15" };
+    private static readonly string[] UpgradeVersions = { "0.18.3", "0.18.2", "0.18.1", "0.18.0", "0.18", "0.17", "0.16.5", "0.16.4", "0.16.3", "0.16.2", "0.16.1", "0.16", "0.15" };
 
     private static string InstalledRom(string folder)
     {
@@ -205,6 +205,30 @@ internal static class Installer
         }
     }
 
+    // The picker often opens on the version directory. Accept it only if
+    // exactly one complete installation matches. Never guess between copies.
+    private static string FindSelectedRom(string folder, out bool ambiguous)
+    {
+        ambiguous = false;
+        if (!Directory.Exists(folder)) return null;
+        try {
+            var direct = InstalledRom(folder);
+            if (direct != null) return direct;
+            DirectoryInfo dir = new DirectoryInfo(folder);
+            if (dir.Name.Equals("Release", StringComparison.OrdinalIgnoreCase)) dir = dir.Parent;
+            if (dir != null && dir.Parent != null &&
+                dir.Name.Equals("build-daytona", StringComparison.OrdinalIgnoreCase))
+                return InstalledRom(dir.Parent.FullName);
+            var matches = Directory.EnumerateDirectories(folder, "setup-*")
+                .Where(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
+                .Select(InstalledRom).Where(path => path != null).Take(2).ToArray();
+            ambiguous = matches.Length > 1;
+            return matches.Length == 1 ? matches[0] : null;
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
     private static string PickInstalledRom()
     {
         string oldRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Daytona Reborn");
@@ -219,17 +243,22 @@ internal static class Installer
         string rom = matches.Length == 1 ? matches[0] : null;
         while (rom == null)
         {
+            bool ambiguous;
             using (var picker = new FolderBrowserDialog())
             {
-                picker.Description = T("Choisissez le dossier de votre installation 0.15 à 0.18.1 contenant setup.ps1 et roms.",
-                                       "Select your installation folder (0.15 through 0.18.1) containing setup.ps1 and roms.");
+                picker.Description = T("Choisissez la version installée, son dossier setup-… ou le dossier de daytona.exe.",
+                                       "Select the version folder, its setup-… subfolder or the folder containing daytona.exe.");
                 picker.ShowNewFolderButton = false;
                 if (Directory.Exists(oldRoot)) picker.SelectedPath = oldRoot;
                 if (picker.ShowDialog() != DialogResult.OK) return null;
-                rom = InstalledRom(picker.SelectedPath);
+                rom = FindSelectedRom(picker.SelectedPath, out ambiguous);
+                if (ambiguous) oldRoot = picker.SelectedPath;
             }
-            if (rom == null && MessageBox.Show(T("Installation précédente complète introuvable. Choisir un autre dossier ?",
-                                                  "A complete installation (0.15 through 0.18.1) was not found. Choose another folder?"),
+            if (rom == null && MessageBox.Show(ambiguous
+                ? T("Plusieurs installations trouvées. Sélectionner le sous-dossier setup-… voulu ?",
+                    "Multiple installations found. Select a specific setup-… subfolder?")
+                : T("Installation précédente complète introuvable. Choisir un autre dossier ?",
+                                                  "A complete installation (0.15 through 0.18.3) was not found. Choose another folder?"),
                     Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return null;
         }
         string question = T("Mettre à jour cette installation vers la ", "Update this installation to ") + Version +
@@ -260,7 +289,8 @@ internal static class Installer
     // from a corrected installer. Only pre-fix copies need fresh sources.
     private static bool NeedsRefresh(string run)
     {
-        return !File.Exists(Path.Combine(run, "assets", "windows", "utf8.manifest"));
+        return !File.Exists(Path.Combine(run, "assets", "windows", "utf8.manifest")) ||
+               !File.Exists(Path.Combine(run, "tools", "windows-assistance", "Install.ps1"));
     }
 
     private static string Resume(string root, string run)
@@ -342,9 +372,9 @@ internal static class Installer
             if (code == 0 && File.Exists(Path.Combine(run, CompleteMarker)))
             {
                 KeepMusic(run);
-                MessageBox.Show(T("Installation terminée. Pour lancer le jeu, ouvrez le raccourci « " + Title + " » sur votre bureau.",
-                                  "Installation complete. To start the game, open the \"" + Title + "\" shortcut on your desktop.",
-                                  "Installation abgeschlossen. Öffnen Sie zum Spielen die Verknüpfung „" + Title + "“ auf dem Desktop."), Title);
+                MessageBox.Show(T("Deux raccourcis sont prêts sur votre bureau.\n\n" + Title + "\n" + Title + " - Assistance et mode sans échec\n\nLe second reste accessible si le jeu ne démarre pas.",
+                                  "Two desktop shortcuts are ready.\n\n" + Title + "\n" + Title + " - Support and Safe Mode\n\nOpen the second one if the game won't start.",
+                                  "Zwei Verknüpfungen sind auf dem Desktop verfügbar.\n\n" + Title + "\n" + Title + " - Hilfe und abgesicherter Modus\n\nWenn das Spiel nicht startet, öffnen Sie die zweite Verknüpfung."), Title);
                 return true;
             }
             if (code == CodeClosed) return Stopped(run);

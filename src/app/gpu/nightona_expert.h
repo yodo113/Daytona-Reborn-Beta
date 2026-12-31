@@ -121,6 +121,7 @@ inline const rt::GeoPoly *camera(const std::vector<rt::GeoPoly> &polys) {
     const rt::GeoPoly *fallback=nullptr;
     for (const auto &p:polys) {
         if (p.window!=1 || p.object_oba<0xa10000 || p.object_oba>=0xa70000 ||
+            pit_equipment(p.object_oba) ||
             p.object_focus_x<=1 || p.object_focus_y<=1) continue;
         if (p.texheader[2]==0x1c00) return &p;
         if (!fallback) fallback=&p;

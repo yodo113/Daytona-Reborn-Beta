@@ -106,6 +106,12 @@ void Config::read(std::istream &f) {
         else if (k == "scenery_3d") scenery_3d = v == "1";
         else if (k == "night_mode") night_mode = v == "1";
         else if (k == "night_glow") night_glow = std::clamp(std::atoi(v.c_str()), 0, 100);
+        else if (k == "garage_car") {
+            const int n=std::atoi(v.c_str());
+            garage_car=n>=0 && n<25 && std::to_string(n)==v ? n : 0;
+        }
+        else if (k == "glass_opacity") glass_opacity = std::clamp(std::atoi(v.c_str()),0,100);
+        else if (k == "glass_cabin") glass_cabin = std::clamp(std::atoi(v.c_str()),0,100);
         else if (k == "glass_reflections") glass_reflections = v == "1";
         else if (k == "night_star") night_star = std::clamp(std::atoi(v.c_str()), 0, 100);
         else if (k == "night_dim") night_dim = std::clamp(std::atoi(v.c_str()), 0, 100);
@@ -273,6 +279,9 @@ void Config::write(std::ostream &f) const {
     f << "scenery_3d=" << (scenery_3d ? 1 : 0) << "\n";
     f << "night_mode=" << (night_mode ? 1 : 0) << "\n";
     f << "night_glow=" << night_glow << "\n";
+    f << "garage_car=" << garage_car << "\n";
+    f << "glass_opacity=" << glass_opacity << "\n";
+    f << "glass_cabin=" << glass_cabin << "\n";
     f << "glass_reflections=" << (glass_reflections ? 1 : 0) << "\n";
     f << "night_star=" << night_star << "\n";
     f << "night_dim=" << night_dim << "\n";

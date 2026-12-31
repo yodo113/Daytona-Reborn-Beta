@@ -79,3 +79,10 @@ musiques-locales/
 
 # Progress of a running setup
 setup-progress.txt
+# Support runtime. Local manifests and optional helper binaries are not source.
+/tools/windows-assistance/installed.sha256
+/tools/windows-assistance/Probe/
+/tools/windows-assistance/D3d12info/
+/tools/windows-assistance/packages/
+/tools/windows-assistance/obj/
+!/tools/windows-assistance/Support.ico
