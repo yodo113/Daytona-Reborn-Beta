@@ -1929,3 +1929,6 @@ msgstr "Non assegnato"
 
 msgid "Deux commandes impossibles à distinguer. Vérifiez les ports USB."
 msgstr "Due dispositivi indistinguibili. Verifica le porte USB."
+
+msgid "Pédales et levier USB"
+msgstr "Pedali e cambio USB"

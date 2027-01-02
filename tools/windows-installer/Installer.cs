@@ -147,7 +147,7 @@ internal static class Installer
         File.WriteAllText(choice, Path.GetFullPath(disc));
     }
 
-    private static readonly string[] UpgradeVersions = { "0.18.5", "0.18.4", "0.18.3", "0.18.2", "0.18.1", "0.18.0", "0.18", "0.17", "0.16.5", "0.16.4", "0.16.3", "0.16.2", "0.16.1", "0.16", "0.15" };
+    private static readonly string[] UpgradeVersions = { "0.18.6", "0.18.5", "0.18.4", "0.18.3", "0.18.2", "0.18.1", "0.18.0", "0.18", "0.17", "0.16.5", "0.16.4", "0.16.3", "0.16.2", "0.16.1", "0.16", "0.15" };
 
     private static string InstalledRom(string folder)
     {
@@ -258,7 +258,7 @@ internal static class Installer
                 ? T("Plusieurs installations trouvées. Sélectionner le sous-dossier setup-… voulu ?",
                     "Multiple installations found. Select a specific setup-… subfolder?")
                 : T("Installation précédente complète introuvable. Choisir un autre dossier ?",
-                                                  "A complete installation (0.15 through 0.18.5) was not found. Choose another folder?"),
+                                                  "A complete installation (0.15 through 0.18.6) was not found. Choose another folder?"),
                     Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return null;
         }
         string question = T("Mettre à jour cette installation vers la ", "Update this installation to ") + Version +

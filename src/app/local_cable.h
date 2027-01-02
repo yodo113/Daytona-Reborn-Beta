@@ -43,7 +43,13 @@ public:
       throw std::runtime_error("Cannot open the local session");
     }
     if(assigned) identify_=reinterpret_cast<LONG*>(channels_+seats_);
-    store(channels_[mine_].ready, 1);
+    // A second writer would corrupt this cabinet's single-writer queue.
+    // Neither a live nor a closed seat can be reclaimed in this session.
+    if (InterlockedCompareExchange(&channels_[mine_].ready, 1, 0) != 0) {
+      UnmapViewOfFile(channels_);
+      CloseHandle(mapping_);
+      throw std::runtime_error("Local cabinet already claimed");
+    }
     // Both boards must boot together even when one display takes longer to
     // initialise.
     const auto deadline = GetTickCount64() + 120000;
@@ -59,6 +65,8 @@ public:
       throw std::runtime_error("Local player did not start");
     }
   }
+  LocalCable(const LocalCable&) = delete;
+  LocalCable& operator=(const LocalCable&) = delete;
   ~LocalCable() override {
     store(channels_[mine_].ready, 2);
     UnmapViewOfFile(channels_);

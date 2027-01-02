@@ -1929,3 +1929,6 @@ msgstr "Не назначен"
 
 msgid "Deux commandes impossibles à distinguer. Vérifiez les ports USB."
 msgstr "Два устройства неразличимы. Проверьте порты USB."
+
+msgid "Pédales et levier USB"
+msgstr "USB-педали и рычаг КПП"

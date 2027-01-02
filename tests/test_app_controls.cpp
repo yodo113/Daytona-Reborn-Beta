@@ -121,6 +121,9 @@ void check_cabinet_forces() {
     for(int i=0;i<3;++i) drive(i,0x57,false);
     for(auto m:motors)check(!m.low&&!m.high,"another application in foreground stops all stations");
     for(int i=0;i<3;++i) drive(i,0x57);
+    SDL_SetJoystickVirtualAxis(wheel(1),0,32767);
+    SDL_UpdateJoysticks();
+    check(route[1].sample(c,nullptr).steer==224,"second wheel at full lock before unplug");
     ffb[1].device_removed(ids[1]);SDL_UpdateJoysticks();
     check(motors[0].low && !motors[1].low && motors[2].low,"stop only the unplugged steering device");
     SDL_DetachVirtualJoystick(ids[1]);pump(devices);
@@ -131,9 +134,78 @@ void check_cabinet_forces() {
     }
     SDL_UpdateJoysticks();
     for(auto m:motors)check(!m.low&&!m.high,"race shutdown silences all wheels");
+    const auto released=route[1].sample(c,nullptr);
+    check(released.steer==128 && released.accel==32 && released.brake==32,
+          "first disconnected sample is neutral, not a digital steering ramp");
     SDL_DetachVirtualJoystick(ids[0]);SDL_DetachVirtualJoystick(ids[2]);pump(devices);devices.close_all();
 }
 
+void check_shared_accessories() {
+    using namespace app::local;
+    app::Devices source;
+    auto a=attach(SDL_JOYSTICK_TYPE_WHEEL,3,4,"Twin wheel");
+    auto b=attach(SDL_JOYSTICK_TYPE_WHEEL,3,4,"Twin wheel");
+    auto pedals=attach(SDL_JOYSTICK_TYPE_UNKNOWN,2,2,"External pedals");
+    auto shift=attach(SDL_JOYSTICK_TYPE_UNKNOWN,0,5,"External shifter");
+    auto pad=attach(SDL_JOYSTICK_TYPE_GAMEPAD,SDL_GAMEPAD_AXIS_COUNT,SDL_GAMEPAD_BUTTON_COUNT,"Pad");
+    pump(source);
+    auto joy=[](SDL_JoystickID id){return SDL_GetJoystickFromID(id);};
+    if(!joy(a)||!joy(b)||!joy(pedals)||!joy(shift)||!joy(pad)) {
+        check(false,"mixed accessories available");source.close_all();return;
+    }
+    SDL_SetJoystickPlayerIndex(joy(a),4);SDL_SetJoystickPlayerIndex(joy(b),5);
+    Plan p;p.count=3;p.slot={1,2,0};p.input={key(joy(pad)),key(joy(b)),key(joy(a))};
+    const auto devices=inventory(source);
+    const int owner=accessory_seat(p,devices);
+    check(accessory_seat(p,devices,key(joy(a)))==3,"preferred separate pedals assigned to third station");
+    check(accessory_seat(p,devices,key(joy(pad)))==2,"pad cannot claim pedals by saved ID");
+    p.assign(p.input,1,key(joy(a)));
+    check(accessory_seat(p,devices,key(joy(a)))==2,"separate pedals follow the chosen wheel across a swap");
+    p.assign(p.input,1,key(joy(b)));
+    check(owner==2,"first wheel, not first player or leftmost display, gets external devices");
+    app::Controls c;c.set_defaults();
+    for(auto action:{app::SteerLeft,app::SteerRight,app::Accelerate}) {
+        auto& binding=c.bind[action].joy;
+        binding.kind=app::JoyInput::Axis;
+        binding.guid=app::joystick_guid(joy(action==app::Accelerate?pedals:a));
+        binding.index=0;binding.full=action==app::SteerLeft?-32768:32767;
+    }
+    c.bind[app::Gear3].joy=app::JoyInput::button(shift,1);
+    SDL_SetJoystickVirtualAxis(joy(pedals),0,32767);
+    SDL_SetJoystickVirtualButton(joy(shift),1,true);
+    pump(source);
+    std::array<Route,3> route;
+    for(int i=0;i<3;++i) {
+        auto& r=route[i];r.plan=p;r.accessory_owner=owner;
+        for(auto id:{pedals,shift})
+            check(r.accepts(i+1,id,c)==(i==1),"only one seat may open separate accessories");
+        r.refresh(i+1,source,c);
+        check(r.connected,"mixed seat is connected");
+        if(i==0)continue;
+        auto player=c;
+        auto v=r.sample(player,nullptr);
+        check(v.accel==(i==1?224:32) && (player.gear==3)==(i==1),
+              "one pedal and one shift affect only the assigned wheel");
+    }
+    for(int i=1;i<3;++i) {
+        auto& r=route[i];
+        r.accessory_owner=accessory_seat(p,devices,key(joy(a))); r.dirty=true;
+        r.refresh(i+1,source,c);
+        auto player=c;
+        check(r.sample(player,nullptr).accel==(i==2?224:32) && (player.gear==3)==(i==2),
+              "pedal and shifter move together when explicitly reassigned");
+        r.accessory_owner=owner; r.dirty=true;r.refresh(i+1,source,c);
+    }
+    SDL_DetachVirtualJoystick(b);pump(source);
+    for(int i=1;i<3;++i) {
+        auto& r=route[i];r.dirty=true;r.refresh(i+1,source,c);
+        auto player=c;
+        check(r.connected==(i==2) && r.sample(player,nullptr).accel==32 && player.gear!=3,
+              "accessories do not migrate after the assigned wheel leaves");
+    }
+    for(auto id:{a,pedals,shift,pad})SDL_DetachVirtualJoystick(id);
+    pump(source);source.close_all();
+}
 void check_window_assignments() {
     using namespace app::local;
     app::Controls ca,cb;
@@ -169,7 +241,7 @@ void check_window_assignments() {
     SDL_SetJoystickVirtualAxis(joy(a),SDL_GAMEPAD_AXIS_LEFTX,-32768);
     SDL_SetJoystickVirtualAxis(joy(b),SDL_GAMEPAD_AXIS_LEFTX,32767);
     pump(source);
-    check(ca.sample(nullptr,r1.own).steer>128 && cb.sample(nullptr,r2.own).steer<128,"opposite steering reaches the right players");
+    check(r1.sample(ca,nullptr).steer>128 && r2.sample(cb,nullptr).steer<128,"opposite steering reaches the right players");
     for(auto axis:{app::SteerLeft,app::SteerRight,app::Accelerate}) {
         auto& j=ca.bind[axis].joy;
         j.kind=app::JoyInput::Axis;
@@ -183,6 +255,7 @@ void check_window_assignments() {
     check(r2.keyboard && r2.connected && !r2.own.pad && r2.own.joys.empty(),"keyboard assigned to second window");
     SDL_DetachVirtualJoystick(b);pump(source);r1.dirty=true;r1.refresh(1,source,ca);
     check(!r1.connected && !r1.own.pad && r1.own.joys.empty(),"disconnected controller stays unassigned");
+    check(r1.sample(ca,nullptr).steer==128,"unplugged pad goes neutral on its next sample");
     auto replacement=pad();pump(source);r1.dirty=true;r1.refresh(1,source,ca);
     check(!r1.connected || (r1.own.pad&&SDL_GetGamepadID(r1.own.pad)==replacement),"reconnect cannot capture surviving pad");
     for(auto id:{a,replacement,wheel,pedals}) SDL_DetachVirtualJoystick(id);
@@ -920,6 +993,7 @@ int main() {
     SDL_DetachVirtualJoystick(wheel_id);
     check_window_assignments();
     check_cabinet_forces();
+    check_shared_accessories();
     check_duo_pads();
     check_trio_reconnect();
     check_pad_steering();

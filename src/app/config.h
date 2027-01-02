@@ -27,6 +27,7 @@ struct Config {
     }
     bool fullscreen = false;
     bool window_borderless = false; // separate from desktop/exclusive fullscreen
+    std::string local_duo_accessory, local_trio_accessory; // preferred wheel key, no USB path
     std::string local_duo, local_trio; // checked against live inputs before every start
     int window_4k = 0; // 0: ordinary window, 1..3 adjacent UHD widths
     bool hide_cursor = false; // no mouse cursor while the game plays; it shows again in the launcher

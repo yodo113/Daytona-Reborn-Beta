@@ -2073,3 +2073,6 @@ msgstr "機器を区別できません。USBポートを確認してください
 
 msgid "Impossible d’ouvrir la ROM arcade. Vérifiez son emplacement dans les réglages du jeu."
 msgstr "アーケード版の ROM を開けません。ゲーム設定で保存場所を確認してください。"
+
+msgid "Pédales et levier USB"
+msgstr "USB ペダルとシフター"

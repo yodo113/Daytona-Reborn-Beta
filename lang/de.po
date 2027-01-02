@@ -2103,3 +2103,6 @@ msgstr "Nicht zugewiesen"
 
 msgid "Deux commandes impossibles à distinguer. Vérifiez les ports USB."
 msgstr "Zwei Geräte sind nicht unterscheidbar. Prüfe die USB-Anschlüsse."
+
+msgid "Pédales et levier USB"
+msgstr "USB-Pedale und Schalthebel"

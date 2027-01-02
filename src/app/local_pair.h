@@ -71,6 +71,11 @@ struct LocalPair {
     if(seat) if(const char *p=std::getenv("DAYTONA_LOCAL_PLAN")) {
       route.plan=app::local::Plan::read(p,seats);
       if(!route.active()) throw std::runtime_error("Invalid local input plan");
+      if (const char *owner=std::getenv("DAYTONA_LOCAL_ACCESSORY_SEAT")) {
+        if (owner[0]<'0' || owner[0]>'0'+seats || owner[1])
+          throw std::runtime_error("Invalid local accessory seat");
+        route.accessory_owner=owner[0]-'0';
+      }
     }
     if (seat)
       if (auto p = std::getenv("DAYTONA_LOCAL_LOG"))
@@ -94,9 +99,12 @@ struct LocalPair {
     session_tag=std::string("Daytona.View.")+session;
     if(SetPropA(handle,session_tag.c_str(),reinterpret_cast<HANDLE>(handle))) local_hwnd=handle;
   }
-  bool local_foreground() const {
+  bool local_foreground(bool focused) const {
     const auto top=GetForegroundWindow();
-    return local_hwnd && top && !IsIconic(top) && IsWindowVisible(top) &&
+    // During focus loss Windows may still report our old handle. Only
+    // a positively identified sibling can keep output alive in that case.
+    return local_hwnd && top && (top != local_hwnd || focused) &&
+           !IsIconic(top) && IsWindowVisible(top) &&
            GetPropA(top,session_tag.c_str())==reinterpret_cast<HANDLE>(top);
   }
   void unregister_view() {
@@ -237,8 +245,8 @@ struct LocalPair {
     const auto &assigned = route.active() ? route.own : own;
     menu_pad = assigned.pad ? SDL_GetGamepadID(assigned.pad) : 0;
     const bool keyboard = route.active() ? route.keyboard : seat==1;
-    auto result = c.sample(
-        keyboard && !test ? SDL_GetKeyboardState(nullptr) : nullptr, assigned);
+    const bool *keys = keyboard && !test ? SDL_GetKeyboardState(nullptr) : nullptr;
+    auto result = route.active() ? route.sample(c, keys) : c.sample(keys, assigned);
     // Local PC players share the cabinet transport, not its maintenance menu.
     app::filter_pc_controls(result);
     if (!raced) result = {};

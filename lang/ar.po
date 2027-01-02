@@ -2073,3 +2073,6 @@ msgstr "تعذر التمييز بين الجهازين. تحقق من مناف�
 
 msgid "Impossible d’ouvrir la ROM arcade. Vérifiez son emplacement dans les réglages du jeu."
 msgstr "تعذر فتح ملف ROM الخاص بنسخة الأركيد. تحقق من مساره في إعدادات اللعبة."
+
+msgid "Pédales et levier USB"
+msgstr "دواسات وناقل حركة USB"

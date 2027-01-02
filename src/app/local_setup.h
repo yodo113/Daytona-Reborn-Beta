@@ -33,6 +33,16 @@ inline void identify(int seat,const Route& route,ImFont *title,ImFont *body) {
 
 struct Setup {
     Plan plan;
+    std::string accessory_key;
+    int owner() const {return accessory_seat(plan, devices, accessory_key);}
+    bool has_accessory(const Controls& controls) const {
+        for (const auto& dev:devices) {
+            if (!can_own_accessories(&dev) || dev.wheel || plan.uses(dev.id)) continue;
+            if (auto *j=SDL_GetJoystickFromID(dev.instance))
+                if (Route::bound_accessory(joystick_guid(j),controls)) return true;
+        }
+        return false;
+    }
     bool active=false, cancel=false, fresh=false, dirty=false;
     int displays=0;
     std::vector<Device> devices;
@@ -50,6 +60,7 @@ struct Setup {
     void open(int n,const Devices& source,const Config& c) {
         update(source);
         plan=Plan::read(n==2 ? c.local_duo : c.local_trio,n);
+        accessory_key=n==2 ? c.local_duo_accessory : c.local_trio_accessory;
         if(!plan.count) {
             plan.count=n;
             plan.shared=displays<n;
@@ -125,7 +136,21 @@ struct Setup {
             if(ImGui::Selectable(multi,!plan.shared)) plan.shared=false;
             ImGui::EndDisabled();ImGui::EndCombo();
         }
-        text(0,133,28,grey,TX("Appuyez sur un bouton pour repérer votre commande."),1140);
+        const int selected=owner();
+        const bool show_accessory=selected && has_accessory(cfg.controls);
+        text(0,133,28,grey,TX("Appuyez sur un bouton pour repérer votre commande."),show_accessory?600:1140);
+        if (show_accessory) {
+            text(630,133,26,gold,TX("Pédales et levier USB"),320);
+            go(965,118);ImGui::SetNextItemWidth(235*s);
+            if (ImGui::BeginCombo("##accessory",TXF("Joueur %d",selected).c_str())) {
+                for (int i=0;i<plan.count;++i) {
+                    if (!can_own_accessories(lookup(devices,plan.input[i]))) continue;
+                    if (ImGui::Selectable(TXF("Joueur %d",i+1).c_str(),selected==i+1))
+                        accessory_key=plan.input[i];
+                }
+                ImGui::EndCombo();
+            }
+        }
 
         bool ok=displays>0;
         std::string warning;
@@ -184,6 +209,8 @@ struct Setup {
         if(cancel) {active=false;return false;}
         if(launch && ok && Plan::read(plan.encode(),plan.count).count==plan.count) {
             (plan.count==2?cfg.local_duo:cfg.local_trio)=plan.encode();
+            if (show_accessory && owner())
+                (plan.count==2?cfg.local_duo_accessory:cfg.local_trio_accessory)=plan.input[owner()-1];
             active=false;return true;
         }
         return false;

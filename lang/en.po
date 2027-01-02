@@ -2205,3 +2205,6 @@ msgstr "Unassigned"
 
 msgid "Deux commandes impossibles à distinguer. Vérifiez les ports USB."
 msgstr "Two devices cannot be distinguished. Check the USB ports."
+
+msgid "Pédales et levier USB"
+msgstr "USB pedals and shifter"

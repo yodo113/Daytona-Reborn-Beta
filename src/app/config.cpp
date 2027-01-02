@@ -117,6 +117,10 @@ void Config::read(std::istream &f) {
         else if (k == "fullscreen") fullscreen = v == "1";
         else if (k == "window_borderless") window_borderless = v == "1";
         else if (k == "local_duo" && v.size() <= 64) local_duo = v;
+        else if (k == "local_duo_accessory" || k == "local_trio_accessory") {
+            if (v.size()==16 && v.find_first_not_of("0123456789abcdef")==std::string::npos)
+                (k=="local_duo_accessory" ? local_duo_accessory : local_trio_accessory)=v;
+        }
         else if (k == "local_trio" && v.size() <= 64) local_trio = v;
         else if (k == "window_4k") window_4k = v.size() == 1 && v[0] >= '1' && v[0] <= '3' ? v[0] - '0' : 0;
         else if (k == "skip_launcher") skip_launcher = v == "1";
@@ -358,6 +362,7 @@ void Config::write(std::ostream &f) const {
     f << "fullscreen=" << (fullscreen ? 1 : 0) << "\n";
     f << "window_borderless=" << (window_borderless ? 1 : 0) << "\n";
     f << "local_duo=" << local_duo << "\nlocal_trio=" << local_trio << "\n";
+    f << "local_duo_accessory=" << local_duo_accessory << "\nlocal_trio_accessory=" << local_trio_accessory << "\n";
     f << "window_4k=" << window_4k << "\n";
     f << "skip_launcher=" << (skip_launcher ? 1 : 0) << "\n";
     f << "aspect=" << aspect << "\n";

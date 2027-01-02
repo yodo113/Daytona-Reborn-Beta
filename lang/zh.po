@@ -2073,3 +2073,6 @@ msgstr "无法区分两个设备。请检查 USB 端口。"
 
 msgid "Impossible d’ouvrir la ROM arcade. Vérifiez son emplacement dans les réglages du jeu."
 msgstr "无法打开街机 ROM。请在游戏设置中检查文件路径。"
+
+msgid "Pédales et levier USB"
+msgstr "USB 踏板和换挡杆"

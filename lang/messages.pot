@@ -1969,3 +1969,6 @@ msgstr ""
 
 msgid "Deux commandes impossibles à distinguer. Vérifiez les ports USB."
 msgstr ""
+
+msgid "Pédales et levier USB"
+msgstr ""

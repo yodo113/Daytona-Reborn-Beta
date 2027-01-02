@@ -1,4 +1,4 @@
-# Daytona Reborn 0.18.6 · Windows x64 · Bêta
+# Daytona Reborn 0.18.7 · Windows x64 · Bêta
 
 ## Démarrer ou dépanner
 

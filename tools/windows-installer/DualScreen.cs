@@ -14,6 +14,10 @@ internal static class DualScreen
     private static string PrepareProfile(string solo, int seat, int count, bool assigned) {
         string name = (count == 3 ? "trial-three-seat-" : "dual-screen-") + seat;
         if (assigned) name="assigned-"+name;
+        // Private test profiles must also isolate the per-cabinet INI and EEPROM.
+        string profile=Path.GetFileName(solo.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar));
+        if (System.Text.RegularExpressions.Regex.IsMatch(profile, @"^daytona-private-[a-z0-9-]{1,32}$"))
+            name=profile.Substring("daytona-".Length)+"-"+name;
         if (Environment.GetEnvironmentVariable("DAYTONA_LOCAL_TEST") == "1")
             name = "qa-" + Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture) + "-" + name;
         string root = Directory.GetParent(solo.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)).FullName;

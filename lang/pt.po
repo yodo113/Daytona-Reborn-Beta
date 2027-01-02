@@ -2073,3 +2073,6 @@ msgstr "Dois dispositivos indistinguíveis. Verifique as portas USB."
 
 msgid "Impossible d’ouvrir la ROM arcade. Vérifiez son emplacement dans les réglages du jeu."
 msgstr "Não foi possível abrir a ROM de arcade. Verifique o caminho nas configurações do jogo."
+
+msgid "Pédales et levier USB"
+msgstr "Pedais e câmbio USB"

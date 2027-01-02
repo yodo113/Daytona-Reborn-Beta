@@ -1929,3 +1929,6 @@ msgstr "미지정"
 
 msgid "Deux commandes impossibles à distinguer. Vérifiez les ports USB."
 msgstr "두 장치를 구별할 수 없습니다. USB 포트를 확인하세요."
+
+msgid "Pédales et levier USB"
+msgstr "USB 페달 및 시프터"

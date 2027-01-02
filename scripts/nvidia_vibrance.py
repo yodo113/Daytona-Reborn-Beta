@@ -136,7 +136,7 @@ class Overlay:
 
     def ready(self):
         self.rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
-                                "clientInfo": {"name": "DaytonaReborn", "version": "0.18.6"}})
+                                "clientInfo": {"name": "DaytonaReborn", "version": "0.18.7"}})
         self.rpc("notifications/initialized", {}, True)
         tools = {t["name"]: t for t in self.rpc("tools/list", {})["tools"]}
         config = tools.get("nvapp_overlay_configure_filters", {}).get("inputSchema", {})

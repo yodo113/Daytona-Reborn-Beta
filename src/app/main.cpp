@@ -1712,6 +1712,22 @@ int main(int argc, char **argv) {
 #endif
 #ifndef M2_MOBILE
     bool ffb_focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    // Use the same decision for focus events and for the motor update.
+    // Never keep an effect alive on an unknown or external foreground window.
+    auto force_enabled = [&]() {
+        if (!running || in_launcher || solo) return false;
+        const auto flags = SDL_GetWindowFlags(window);
+        const bool focused = ffb_focused && (flags & SDL_WINDOW_INPUT_FOCUS);
+#ifdef _WIN32
+        if (pair.route.active()) {
+            const bool visible = !(flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN));
+            const bool linked = link && link->rx_open() && link->tx_open();
+            return pair.route.allow_force(pair.raced && !pair.finished && linked,
+                                          pair.local_foreground(focused), local_menu, visible);
+        }
+#endif
+        return focused;
+    };
 #endif
     // The network game's machine goes: a cabinet out of the ring leaves the
     // others' boards on their communication error screen for good (09/12).
@@ -2231,7 +2247,7 @@ int main(int argc, char **argv) {
             if ((e.type == SDL_EVENT_WINDOW_FOCUS_LOST || e.type == SDL_EVENT_WINDOW_FOCUS_GAINED) &&
                 e.window.windowID == SDL_GetWindowID(window)) {
                 ffb_focused = e.type == SDL_EVENT_WINDOW_FOCUS_GAINED;
-                if (!ffb_focused) ffb.stop();
+                if (!ffb_focused && !force_enabled()) ffb.stop();
             }
 #endif
 #if defined(_WIN32) && !defined(M2_MOBILE)
@@ -2749,20 +2765,10 @@ int main(int argc, char **argv) {
                 if (!running) break;
             }
             // Keep the emulated drive board current while host output is disabled.
-            bool enable_ffb = running && !in_launcher;
 #ifndef M2_MOBILE
-            bool force_focus=ffb_focused && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS);
-#ifdef _WIN32
-            if (pair.route.active()) {
-                // The foreground must be an actual game view in this exact
-                // local race. A browser, another session or a dialog stops output.
-                const bool visible=!(SDL_GetWindowFlags(window)&(SDL_WINDOW_MINIMIZED|SDL_WINDOW_HIDDEN));
-                const bool linked=link && link->rx_open() && link->tx_open();
-                force_focus=pair.route.allow_force(pair.raced && !pair.finished && linked,
-                                                   pair.local_foreground(),local_menu,visible);
-            }
-#endif
-            enable_ffb = enable_ffb && !solo && force_focus;
+            const bool enable_ffb = force_enabled();
+#else
+            const bool enable_ffb = running && !in_launcher;
 #endif
             ffb.update(std::exchange(game->board().io().drive_commands, {}), pair.route.active()?pair.route.own:devices, cfg.controls,
                        enable_ffb ? cfg.ffb_strength : 0.f,
@@ -3402,7 +3408,15 @@ int main(int argc, char **argv) {
                     const SDL_PropertiesID props=SDL_CreateProperties();
                     SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, const_cast<char **>(args));
                     SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN,true);
-                    SDL_Process *helper_process=SDL_CreateProcessWithProperties(props);
+                    // Pass the shared bindings' owner to this group of processes only.
+                    std::unique_ptr<SDL_Environment, decltype(&SDL_DestroyEnvironment)> local_env(
+                        SDL_CreateEnvironment(true), SDL_DestroyEnvironment);
+                    const int owner=local_setup.owner();
+                    const bool ready=local_env &&
+                        SDL_SetEnvironmentVariable(local_env.get(), "DAYTONA_LOCAL_ACCESSORY_SEAT",
+                                                   std::to_string(owner).c_str(), true) &&
+                        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, local_env.get());
+                    SDL_Process *helper_process=ready ? SDL_CreateProcessWithProperties(props) : nullptr;
                     SDL_DestroyProperties(props);
                     if (helper_process) { SDL_DestroyProcess(helper_process); running=false; }
                     else SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Daytona Reborn",SDL_GetError(),window);

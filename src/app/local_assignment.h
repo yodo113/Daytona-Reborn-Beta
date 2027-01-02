@@ -112,9 +112,28 @@ inline bool mapped(const Devices& source, const Controls& c, const Device& item)
     return true;
 }
 
+// Pedals and shifters are bound globally. Freeze their one owner while
+// the launcher can still see ALL stations, even for pathless USB devices.
+// The order is the cabinet order, independent of display position.
+inline bool can_own_accessories(const Device *d) {
+    return d && !d->keyboard() && !d->pad;
+}
+inline int accessory_seat(const Plan& plan, const std::vector<Device>& devices,
+                          std::string_view preferred={}) {
+    int first=0;
+    for (int i=0; i<plan.count; ++i) {
+        const auto *d=lookup(devices, plan.input[i]);
+        if (!can_own_accessories(d)) continue;
+        if (d->id==preferred) return i+1;
+        if (!first) first=i+1;
+    }
+    return first;
+}
+
 // Rebuild only after hotplug. Keep borrowed pointers out of the owning Devices list.
 struct Route {
     Plan plan;
+    int accessory_owner = -1; // -1 for older launchers, 0 for no wheel
     bool dirty=true, keyboard=false, connected=false;
     std::string name;
     Devices own;
@@ -130,22 +149,26 @@ struct Route {
         const auto id=device_key(guid,path,nullptr,SDL_GetJoystickPlayerIndexForID(instance));
         if (id==plan.input[seat-1]) return true;
         if (plan.uses(id)) return false;
-        // A serial is available only after opening some pathless devices.
-        // Route::refresh will still check the complete identity before use.
-        if (!path || !*path) return true;
+        // Some primary devices expose their serial only after opening.
         if (SDL_IsGamepad(instance) || SDL_GetJoystickTypeForID(instance)==SDL_JOYSTICK_TYPE_WHEEL)
-            return false;
-        // Only the station driving the configured wheel may acquire bound
-        // auxiliary pedals and shifters, never a gamepad-only station.
+            return !path || !*path;
         const auto &steer=c.bind[SteerLeft].joy;
-        if(steer.kind==JoyInput::None || same_model(steer.guid,guid))return false;
+        if (steer.kind==JoyInput::None || same_model(steer.guid,guid)) return !path || !*path;
+        if (!bound_accessory(guid,c)) return false;
+        return seat == (accessory_owner < 0 ? legacy_owner(c) : accessory_owner);
+    }
+    static bool bound_accessory(const std::string& guid, const Controls& c) {
         auto bound=[&](const JoyInput& b){return b.kind!=JoyInput::None && same_model(b.guid,guid);};
-        bool auxiliary=false;
+        if (bound(c.bind[SteerLeft].joy) || bound(c.bind[SteerRight].joy)) return false;
         for(int i=Accelerate;i<=GearDown;++i) {
             const auto &b=c.bind[i];
-            if(bound(b.joy)||std::any_of(b.extra.begin(),b.extra.end(),bound)){auxiliary=true;break;}
+            if(bound(b.joy)||std::any_of(b.extra.begin(),b.extra.end(),bound)) return true;
         }
-        if(!auxiliary) return false;
+        return false;
+    }
+    int legacy_owner(const Controls& c) const {
+        const auto &steer=c.bind[SteerLeft].joy;
+        if (steer.kind==JoyInput::None) return 0;
         int count=0, owner=plan.count;
         auto *ids=SDL_GetJoysticks(&count);
         for(int i=0;i<count;++i) {
@@ -156,10 +179,16 @@ struct Route {
             for(int j=0;j<owner;++j) if(plan.input[j]==k){owner=j;break;}
         }
         SDL_free(ids);
-        return owner==seat-1;
+        return owner==plan.count ? 0 : owner+1;
     }
     bool allow_force(bool race, bool foreground, bool menu, bool visible) const {
         return active() && connected && !keyboard && race && foreground && !menu && visible;
+    }
+    rt::Inputs sample(Controls& c, const bool* keys) const {
+        // Losing an assigned analogue axis must not trigger the keyboard
+        // steering ramp. Clear only the live state, never its calibration.
+        if (!connected) c.steer = 0.f;
+        return c.sample(keyboard && connected ? keys : nullptr, own);
     }
     void refresh(int seat,const Devices& d,const Controls& c) {
         if (!active() || !dirty || seat<1 || seat>plan.count) return;
@@ -176,6 +205,7 @@ struct Route {
             connected=own.pad!=nullptr;
         } else {
             if(!mapped(d,c,*item)) return;
+            if (accessory_owner < 0) accessory_owner=legacy_owner(c);
             for(auto *j:d.joys) {
                 if(SDL_GetJoystickID(j)==item->instance) {
                     own.joys.push_back(j); connected=true;continue;
@@ -185,15 +215,8 @@ struct Route {
                 const auto id=SDL_GetJoystickID(j);
                 if(SDL_IsGamepad(id) || SDL_GetJoystickType(j)==SDL_JOYSTICK_TYPE_WHEEL ||
                    plan.uses(key(j))) continue;
-                const auto guid=joystick_guid(j);
-                auto bound=[&](const JoyInput& b){return b.kind!=JoyInput::None && same_model(b.guid,guid);};
-                if(bound(c.bind[SteerLeft].joy)||bound(c.bind[SteerRight].joy)) continue;
-                for(int a=Accelerate;a<=GearDown;++a) {
-                    auto& b=c.bind[a];
-                    if(bound(b.joy)||std::any_of(b.extra.begin(),b.extra.end(),bound)){
-                        own.joys.push_back(j);break;
-                    }
-                }
+                if (seat==accessory_owner && bound_accessory(joystick_guid(j), c))
+                    own.joys.push_back(j);
             }
         }
     }

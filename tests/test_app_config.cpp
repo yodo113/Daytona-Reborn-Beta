@@ -49,6 +49,8 @@ int main() {
             disk.read(source);
             disk.window_4k = on ? 3 : 0;
             disk.local_duo="S.0K.1abababababababab";
+            disk.local_duo_accessory="abababababababab";
+            disk.local_trio_accessory="ffffffffffffffff";
             disk.local_trio="M.2K.1abababababababab.0ffffffffffffffff";
             disk.native_vibrance = 60;
             disk.magpie_mode = on ? 1 : 0;
@@ -56,6 +58,8 @@ int main() {
             check(!disk.save_failed, "write complete settings");
             app::Config restart;
             restart.load();
+            check(restart.local_duo_accessory==disk.local_duo_accessory &&
+                  restart.local_trio_accessory==disk.local_trio_accessory,"accessory owners persist separately");
             check(restart.local_duo==disk.local_duo && restart.local_trio==disk.local_trio,"local controls persist separately");
             check(restart.window_4k == (on ? 3 : 0) && restart.window_borderless == on, "window preferences restored");
             check(!restart.first_run && !restart.load_failed && restart.hdr10 == on &&
