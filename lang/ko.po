@@ -658,6 +658,24 @@ msgstr "렌더링"
 msgid "Logiciel : la 3D est calculée par le processeur, comme sur la carte d'arcade. Matériel :\npar la carte graphique ; en développement, très proche mais pas encore exact au pixel près."
 msgstr "소프트웨어: 아케이드 기판처럼 CPU가 3D 화면을 그립니다.\n하드웨어: GPU가 그립니다. 개발 중이므로 원본과 픽셀 단위로는 차이가 있습니다."
 
+msgid "Fenêtre sans bordure (Ctrl + F11)"
+msgstr "테두리 없는 창 (Ctrl + F11)"
+
+msgid "Maj + glisser pour déplacer la fenêtre sans cadre. Ctrl + Maj + F11 pour revenir à une fenêtre normale."
+msgstr "Shift를 누른 채 드래그하여 테두리 없는 창을 이동합니다. Ctrl + Shift + F11로 일반 창을 복원합니다."
+
+msgid "Fenêtre standard"
+msgstr "일반 창"
+
+msgid "Taille de la fenêtre"
+msgstr "창 크기"
+
+msgid "Adapte le format à la fenêtre. Pour plusieurs écrans, étendez le bureau Windows."
+msgstr "창에 맞춰 화면 비율을 조절합니다. 여러 화면을 사용하려면 Windows 바탕 화면을 확장하세요."
+
+msgid "Taille indisponible sur ce bureau. Vérifiez la disposition des écrans."
+msgstr "바탕 화면에 맞지 않는 크기입니다. 디스플레이 배치를 확인하세요."
+
 msgid "Plein écran"
 msgstr "전체 화면"
 
@@ -1357,11 +1375,11 @@ msgstr "플레이어 3"
 msgid "Préparation de la course à trois…"
 msgstr "3인 레이스 준비 중…"
 
-msgid "Vérifiez la ROM et les écrans du multijoueur local."
-msgstr "ROM과 로컬 멀티플레이 화면 설정을 확인하세요."
+msgid "Impossible d’ouvrir la ROM arcade. Vérifiez son emplacement dans les réglages du jeu."
+msgstr "아케이드 ROM을 열 수 없습니다. 게임 설정에서 파일 위치를 확인하세요."
 
-msgid "Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."
-msgstr "홈에서 2인 또는 3인을 선택한 뒤 플레이를 누르세요. 낮 시간의 Beginner 코스입니다. 2인 플레이 시 휠을 연결하지 않고 게임패드 2개를 쓸 수 있습니다. 그 외에는 1P가 키보드나 휠을, 나머지는 각자 게임패드를 사용합니다."
+msgid "À l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Attribuez une fenêtre et une commande à chacun. Appuyez sur un bouton pour identifier la commande. Ctrl + F4 rappelle les numéros des fenêtres. Course de jour sur Beginner."
+msgstr "홈 화면에서 2명 또는 3명을 선택한 다음 플레이를 누르세요. 각 플레이어에게 창과 컨트롤러를 지정하세요. 버튼을 누르면 해당 컨트롤러를 확인할 수 있습니다. Ctrl + F4로 창 번호를 표시합니다. Beginner 코스의 주간 레이스입니다."
 
 msgid "Multijoueur local"
 msgstr "로컬 멀티플레이"
@@ -1848,3 +1866,66 @@ msgstr "가져오기 실패. 디스크와 garage-import.log를 확인하세요."
 
 msgid "Les outils de conversion peuvent être téléchargés au premier import."
 msgstr "처음 가져올 때 변환 도구가 다운로드될 수 있습니다."
+
+msgid "Fenêtre %d"
+msgstr "창 %d"
+
+msgid "Écran %d"
+msgstr "화면 %d"
+
+msgid "Commande déconnectée"
+msgstr "컨트롤러 연결 끊김"
+
+msgid "Joueurs et commandes"
+msgstr "플레이어 및 컨트롤러"
+
+msgid "Écran partagé"
+msgstr "화면 분할"
+
+msgid "Un écran par joueur"
+msgstr "플레이어별 화면"
+
+msgid "Appuyez sur un bouton pour repérer votre commande."
+msgstr "버튼을 눌러 컨트롤러를 확인하세요."
+
+msgid "Gauche"
+msgstr "왼쪽"
+
+msgid "Droite"
+msgstr "오른쪽"
+
+msgid "Centre"
+msgstr "가운데"
+
+msgid "Joueur %d"
+msgstr "플레이어 %d"
+
+msgid "Choisir une commande"
+msgstr "컨트롤러 선택"
+
+msgid "Configurez la direction dans Volants avant de jouer."
+msgstr "플레이 전에 레이싱 휠 메뉴에서 조향을 설정하세요."
+
+msgid "Choisissez une commande distincte pour chaque joueur."
+msgstr "각 플레이어마다 다른 컨트롤러를 선택하세요."
+
+msgid "Ctrl + F4 affiche les numéros dans toutes les fenêtres."
+msgstr "Ctrl + F4를 누르면 모든 창에 번호가 표시됩니다."
+
+msgid "Lancer la course"
+msgstr "레이스 시작"
+
+msgid "DEUX JOUEURS"
+msgstr "2인 플레이"
+
+msgid "Choisissez Jouer pour attribuer les deux fenêtres et les commandes. Un écran partagé ou deux écrans."
+msgstr "플레이를 눌러 창과 컨트롤러를 지정하세요. 화면 분할 또는 화면 2개."
+
+msgid "Choisissez Jouer pour attribuer les trois fenêtres et les commandes. Un écran partagé ou trois écrans."
+msgstr "플레이를 눌러 창과 컨트롤러를 지정하세요. 화면 분할 또는 화면 3개."
+
+msgid "Non attribué"
+msgstr "미지정"
+
+msgid "Deux commandes impossibles à distinguer. Vérifiez les ports USB."
+msgstr "두 장치를 구별할 수 없습니다. USB 포트를 확인하세요."

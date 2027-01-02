@@ -8,6 +8,7 @@
 
 #include "app/controls.h"
 #include "app/local_duo.h"
+#include "app/local_assignment.h"
 #include "app/ffb.h"
 #include "app/haptic_test.h"
 #include "app/wheel_catalog.h"
@@ -62,6 +63,130 @@ std::string guid(SDL_Joystick *j) {
     char b[64];
     SDL_GUIDToString(SDL_GetJoystickGUID(j), b, sizeof b);
     return b;
+}
+// Virtual SDL wheels expose their motor outputs as two measurable channels.
+// The hardware-only spring and constant-force paths have their own fake backend.
+struct MotorReading { Uint16 low=0,high=0; };
+bool SDLCALL measure_motor(void *data,Uint16 low,Uint16 high) {
+    *static_cast<MotorReading *>(data)={low,high};
+    return true;
+}
+void check_cabinet_forces() {
+    using namespace app::local;
+    std::array<MotorReading,3> motors{};
+    std::array<SDL_JoystickID,3> ids{};
+    std::array<Route,3> route;
+    std::array<app::ForceFeedback,3> ffb;
+    app::Devices devices;
+    app::Controls c;c.set_defaults();
+    for(int i=0;i<3;++i) {
+        SDL_VirtualJoystickDesc d;SDL_INIT_INTERFACE(&d);
+        d.type=SDL_JOYSTICK_TYPE_WHEEL;d.naxes=3;d.nbuttons=4;
+        d.name="Triplet";d.Rumble=measure_motor;d.userdata=&motors[i];
+        ids[i]=SDL_AttachVirtualJoystick(&d);
+    }
+    pump(devices);
+    auto wheel=[&](int i){return SDL_GetJoystickFromID(ids[i]);};
+    Plan plan;
+    plan.count=3;plan.slot={1,2,0};
+    for(int i=0;i<3;++i) {
+        if(!wheel(i)){check(false,"three virtual wheels available");return;}
+        SDL_SetJoystickPlayerIndex(wheel(i),i+4);
+        plan.input[i]=key(wheel(i));
+    }
+    for(auto action:{app::SteerLeft,app::SteerRight}) {
+        auto &j=c.bind[action].joy;
+        j.kind=app::JoyInput::Axis;j.guid=app::joystick_guid(wheel(0));
+        j.index=0;j.full=action==app::SteerLeft?-32768:32767;
+    }
+    std::swap(plan.input[0],plan.input[2]);
+    for(int i=0;i<3;++i) {
+        route[i].plan=Plan::read(plan.encode(),3);
+        for(int j=0;j<3;++j)check(route[i].accepts(i+1,ids[j],c)==(j==2-i),"only the assigned wheel can open");
+        route[i].refresh(i+1,devices,c);
+        check(route[i].connected && route[i].own.joys.size()==1 && route[i].own.joys[0]==wheel(2-i),"one wheel per cabinet after swap");
+        check(!route[i].allow_force(false,true,false,true) && !route[i].allow_force(true,true,true,true)
+              && !route[i].allow_force(true,true,false,false),"no effects before start, in a menu or when minimized");
+    }
+    auto drive=[&](int seat,uint8_t cmd,bool focused=true,float strength=1.f) {
+        auto &r=route[seat];
+        ffb[seat].update({0x07,cmd},r.own,c,r.allow_force(true,focused,false,true)?strength:0.f,false);
+        SDL_UpdateJoysticks();
+    };
+    drive(0,0x57);drive(1,0x47);drive(2,0x67,true,.25f);
+    check(motors[2].low==65535 && !motors[2].high && !motors[1].low && motors[1].high==65535 &&
+          std::abs(int(motors[0].low)-16384)<=1 && !motors[0].high, "three independent motor channels at three stations");
+    drive(0,0x57,true,0);
+    check(!motors[2].low && motors[1].high && motors[0].low,"zero force on first station does not mute others");
+    for(int i=0;i<3;++i) drive(i,0x57,false);
+    for(auto m:motors)check(!m.low&&!m.high,"another application in foreground stops all stations");
+    for(int i=0;i<3;++i) drive(i,0x57);
+    ffb[1].device_removed(ids[1]);SDL_UpdateJoysticks();
+    check(motors[0].low && !motors[1].low && motors[2].low,"stop only the unplugged steering device");
+    SDL_DetachVirtualJoystick(ids[1]);pump(devices);
+    for(int i=0;i<3;++i) {
+        route[i].dirty=true;route[i].refresh(i+1,devices,c);
+        check(route[i].allow_force(true,true,false,true)==(i!=1),"unplugged wheel cannot borrow a neighbour");
+        ffb[i].close();
+    }
+    SDL_UpdateJoysticks();
+    for(auto m:motors)check(!m.low&&!m.high,"race shutdown silences all wheels");
+    SDL_DetachVirtualJoystick(ids[0]);SDL_DetachVirtualJoystick(ids[2]);pump(devices);devices.close_all();
+}
+
+void check_window_assignments() {
+    using namespace app::local;
+    app::Controls ca,cb;
+    ca.set_defaults();cb.set_defaults();
+    app::Devices source;
+    auto pad=[] {return attach(SDL_JOYSTICK_TYPE_GAMEPAD,SDL_GAMEPAD_AXIS_COUNT,SDL_GAMEPAD_BUTTON_COUNT,"Twin");};
+    auto a=pad(),b=pad(),wheel=attach(SDL_JOYSTICK_TYPE_WHEEL,3,4,"Wheel");
+    auto pedals=attach(SDL_JOYSTICK_TYPE_UNKNOWN,2,1,"Pedals");
+    pump(source);
+    auto joy=[](SDL_JoystickID id){return SDL_GetJoystickFromID(id);};
+    check(joy(a)&&joy(b)&&joy(wheel)&&joy(pedals),"opened virtual inputs");
+    auto ak=key(joy(a)),bk=key(joy(b)),wk=key(joy(wheel));
+    check(ak!=bk,"identical pads get different keys");
+    auto devices=inventory(source);
+    auto *ap=lookup(devices,ak),*bp=lookup(devices,bk);
+    check(ap && bp && ap->name!=bp->name, "identical pads have distinct labels");
+    Plan p; p.count=2;p.input={ak,bk,""};
+    const auto saved=p.encode();
+    check(Plan::read(saved,2).encode()==saved,"two-player route roundtrip");
+    check(!Plan::read(saved,3).count && !Plan::read("S.0K.1K",2).count &&
+          !Plan::read("M.0K.0"+bk,2).count && !Plan::read(saved+".2K",2).count &&
+          !Plan::read("S.0K.1x",2).count,"invalid plans never start");
+    p.assign(p.slot,1,0);
+    p.assign(p.input,0,bk);
+    check(p.slot[0]==1 && p.slot[1]==0 && p.input[0]==bk && p.input[1]==ak,"exchange positions and controllers");
+    Route r1,r2;
+    r1.plan=r2.plan=p;
+    r1.refresh(1,source,ca);
+    std::reverse(source.pads.begin(),source.pads.end());
+    std::reverse(source.joys.begin(),source.joys.end());
+    r2.refresh(2,source,cb);
+    check(r1.own.pad&&r2.own.pad&&SDL_GetGamepadID(r1.own.pad)==b&&SDL_GetGamepadID(r2.own.pad)==a,"wheel does not override two selected pads");
+    SDL_SetJoystickVirtualAxis(joy(a),SDL_GAMEPAD_AXIS_LEFTX,-32768);
+    SDL_SetJoystickVirtualAxis(joy(b),SDL_GAMEPAD_AXIS_LEFTX,32767);
+    pump(source);
+    check(ca.sample(nullptr,r1.own).steer>128 && cb.sample(nullptr,r2.own).steer<128,"opposite steering reaches the right players");
+    for(auto axis:{app::SteerLeft,app::SteerRight,app::Accelerate}) {
+        auto& j=ca.bind[axis].joy;
+        j.kind=app::JoyInput::Axis;
+        j.guid=app::joystick_guid(joy(axis==app::Accelerate?pedals:wheel));
+        j.index=0;j.full=axis==app::SteerLeft?-32768:32767;
+    }
+    p.count=3;p.shared=false;p.input[2]=wk;
+    Route r3;r3.plan=Plan::read(p.encode(),3);r3.refresh(3,source,ca);
+    check(r3.connected && !r3.own.pad && r3.own.joys.size()==2 && r3.own.find(app::joystick_guid(joy(pedals)))==joy(pedals),"wheel and pedals for third window");
+    p.input[1]="K";r2.plan=p;r2.dirty=true;r2.refresh(2,source,cb);
+    check(r2.keyboard && r2.connected && !r2.own.pad && r2.own.joys.empty(),"keyboard assigned to second window");
+    SDL_DetachVirtualJoystick(b);pump(source);r1.dirty=true;r1.refresh(1,source,ca);
+    check(!r1.connected && !r1.own.pad && r1.own.joys.empty(),"disconnected controller stays unassigned");
+    auto replacement=pad();pump(source);r1.dirty=true;r1.refresh(1,source,ca);
+    check(!r1.connected || (r1.own.pad&&SDL_GetGamepadID(r1.own.pad)==replacement),"reconnect cannot capture surviving pad");
+    for(auto id:{a,replacement,wheel,pedals}) SDL_DetachVirtualJoystick(id);
+    pump(source);source.close_all();
 }
 void check_duo_pads() {
     const auto attach_pad = [] {
@@ -448,6 +573,30 @@ void check_button_chain() {
 void check_wheel_screen_parts() {
     namespace w = app::wheels;
     bool exact = false;
+    auto match = [&](unsigned pid, const char *name) -> const w::Model & {
+        return w::identify(0x044f, pid, name, false, exact);
+    };
+    check(match(0xb696, "Thrustmaster Advance Racer").role == w::Role::Base && !exact,
+          "shared T248/T598 identifier is not a model");
+    check(match(0xb696, nullptr).role == w::Role::Base && !exact, "shared USB identity without name");
+    check(&match(0xb696, "THRUSTMASTER T598") == w::model_by_id("thrustmaster-t598") && exact,
+          "T598 by explicit name in PC mode");
+    check(&match(0xb696, "T248 Racing Wheel") == w::model_by_id("thrustmaster-t248") && exact,
+          "preserve unambiguous T248");
+    check(match(0xb691, "Thrustmaster Racing Wheel FFB").role == w::Role::Base && !exact,
+          "initial mode is ambiguous");
+    check(&match(0xb691, "Thrustmaster TS-XW") == w::model_by_id("thrustmaster-tsxw-init") && exact,
+          "preserve unambiguous TS-XW");
+    check(match(0xb66d, "Thrustmaster Racing Wheel FFB").role == w::Role::Base && !exact,
+          "PS mode 1 generic name can also be a T598");
+    check(&match(0xb66d, "Thrustmaster T300 RS") == w::model_by_id("thrustmaster-t300-ps4") && exact,
+          "explicit T300 RS name preserved");
+    check(match(0xb6a1, "Racing Wheel").role == w::Role::Base && !exact, "preset ID is a hint");
+    check(match(0xb6a5, "Racing Wheel").role == w::Role::Base && !exact, "initial mode without name");
+    check(match(0xb660, "Thrustmaster").role == w::Role::Shifter && !exact, "USB shifter family");
+    check(match(0xb660, "TH8A").role == w::Role::Shifter && exact, "TH8A named");
+    check(w::identify(0x9999, 0xb696, "T598", false, exact).role == w::Role::Generic && !exact,
+          "a similar name cannot override a different vendor");
     const w::Model &dd = w::identify(0x0eb7, 0x0020, "FANATEC Wheel", false, exact);
     check(exact && std::string(dd.brand) == "Fanatec" && dd.role == w::Role::Base, "catalogue: a Fanatec base by VID/PID");
     check(w::identify(0x0eb7, 0x183b, "FANATEC ClubSport Pedals", false, exact).role == w::Role::Pedals && !exact,
@@ -512,7 +661,7 @@ int main() {
     // axis (full lock at a quarter turn each way), pedals from rest to floor.
     app::Controls c;
     c.set_defaults();
-    c.joy_deadzone = 0.0f;
+    c.joy_deadzone = c.accelerator_deadzone = c.brake_deadzone = 0.0f;
     auto axis = [&](SDL_Joystick *j, int index, int rest, int full) {
         app::JoyInput in;
         in.kind = app::JoyInput::Axis, in.guid = guid(j), in.index = index, in.rest = rest, in.full = full;
@@ -530,6 +679,58 @@ int main() {
     const bool *no_keys = nullptr;
     rt::Inputs in = c.sample(no_keys, devices);
     check(in.steer == 0x80 && in.accel == 0x20 && in.brake == 0x20, "at rest: centred, pedals up");
+
+    {
+        app::Controls alt;
+        alt.set_defaults();
+        auto &plus = alt.bind[app::GearUp];
+        plus.replace_joy(app::JoyInput::button(wheel_id, 1));
+        const auto shifter_id = attach(SDL_JOYSTICK_TYPE_UNKNOWN, 0, 7, "Test USB shifter");
+        pump(devices);
+        auto *shifter = SDL_GetJoystickFromID(shifter_id);
+        check(shifter != nullptr, "second device for a gear");
+        if (!shifter) return 1;
+        check(plus.add_button(app::JoyInput::button(shifter_id, 1)), "second button on a different USB device");
+        check(!plus.add_button(app::JoyInput::button(shifter_id, 1)), "duplicate blocked");
+        check(plus.add_button(app::JoyInput::button(shifter_id, 2)) &&
+              plus.add_button(app::JoyInput::button(shifter_id, 3)) &&
+              !plus.add_button(app::JoyInput::button(shifter_id, 4)), "four buttons per gear");
+        alt.gear = 1;
+        SDL_SetJoystickVirtualButton(shifter, 1, true);
+        pump(devices);
+        alt.sample(nullptr, devices);
+        check(alt.gear == 2, "secondary shifter works");
+        SDL_SetJoystickVirtualButton(wheel, 1, true);
+        pump(devices);
+        alt.sample(nullptr, devices);
+        check(alt.gear == 2, "overlapping inputs produce one press");
+        SDL_SetJoystickVirtualButton(wheel, 1, false);
+        SDL_SetJoystickVirtualButton(shifter, 1, false);
+        pump(devices);
+        alt.sample(nullptr, devices);
+        plus.remove_input(0);
+        check(plus.joy.guid == guid(shifter) && plus.extra.size() == 2, "clear one input promotes another");
+        plus.remove_input(1);
+        check(plus.extra.size() == 1 && plus.extra.front().index == 3, "remove only selected input");
+        plus.replace_joy(app::JoyInput::button(wheel_id, 0));
+        check(plus.extra.empty(), "remapping never leaves hidden inputs behind");
+        SDL_DetachVirtualJoystick(shifter_id);
+        pump(devices);
+    }
+    // A first step off centre must not suppress travel on either pedal.
+    SDL_SetJoystickVirtualAxis(wheel, 0, 100);
+    SDL_SetJoystickVirtualAxis(pedals, 0, 30000);
+    SDL_SetJoystickVirtualAxis(pedals, 1, 30000);
+    pump(devices);
+    c.accelerator_deadzone = 0.1f;
+    in = c.sample(no_keys, devices);
+    check(in.steer > 128 && in.accel == 32 && in.brake > 32, "gas dead zone is independent");
+    c.joy_deadzone = 0.02f;
+    c.accelerator_deadzone = 0.f;
+    c.brake_deadzone = 0.1f;
+    in = c.sample(no_keys, devices);
+    check(in.steer == 128 && in.accel > 32 && in.brake == 32, "wheel and brake dead zones independent");
+    c.joy_deadzone = c.brake_deadzone = 0.f;
 
     SDL_SetJoystickVirtualAxis(wheel, 0, 8192); // full right lock, a quarter turn
     SDL_SetJoystickVirtualAxis(pedals, 0, -32768); // accelerator floored
@@ -717,12 +918,37 @@ int main() {
 
     devices.close_all();
     SDL_DetachVirtualJoystick(wheel_id);
+    check_window_assignments();
+    check_cabinet_forces();
     check_duo_pads();
     check_trio_reconnect();
     check_pad_steering();
     check_pc_controls();
     check_button_chain();
     check_wheel_screen_parts();
+    {
+        app::Controls gearbox;
+        gearbox.set_defaults();
+        app::Devices empty;
+        auto code = [&](int gate, bool up, bool down) {
+            for (int g = 1; g <= 4; ++g) gearbox.touch[app::Gear1 + g - 1] = (g == gate);
+            gearbox.touch[app::GearUp] = up;
+            gearbox.touch[app::GearDown] = down;
+            return (gearbox.sample(nullptr, empty).in1 >> 4) & 7;
+        };
+        check(code(2, false, false) == 1 && code(2, true, false) == 1, "held gate wins on first paddle frame");
+        check(code(0, true, false) == 1, "no queued shift when lever released");
+        check(code(0, false, false) == 1 && code(0, true, false) == 6 && code(0, true, false) == 6,
+              "fresh paddle press in neutral shifts only once");
+        check(code(3, false, true) == 6 && code(0, false, true) == 6, "downshift is consumed under H");
+        check(code(0, false, false) == 6 && code(0, true, true) == 6 && code(0, false, true) == 6,
+              "opposing paddles do not queue a change");
+        gearbox.touch[app::Gear1] = gearbox.touch[app::Gear4] = 1;
+        check(gearbox.direct_gear(nullptr, empty) == -1 &&
+              ((gearbox.sample(nullptr, empty).in1 >> 4) & 7) == 6, "overlap retains last valid gear");
+        check(code(4, false, false) == 5 && code(0, true, false) == 5, "fourth is the upper bound");
+        check(code(1, false, false) == 2 && code(0, false, true) == 2, "first is the lower bound");
+    }
     SDL_Quit();
     if (failures) return 1;
     std::printf("test_app_controls: ok\n");

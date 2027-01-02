@@ -1,14 +1,27 @@
-[Assistance et mode sans échec · bêta 0.18.5](ASSISTANCE-WINDOWS.md)
+[Assistance et mode sans échec · bêta 0.18.6](ASSISTANCE-WINDOWS.md)
 
-# Daytona Reborn 0.18.5 bêta sous Windows
+# Daytona Reborn 0.18.6 bêta sous Windows
 
-Fermez le jeu et faites une copie de votre profil avant la mise à jour. Dans les [téléchargements de la bêta](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.18.5-beta), choisissez **Setup** pour une première installation ou **Update** pour les versions 0.15 à 0.18.4. Update recherche votre ROM et vous demande le dossier du jeu si nécessaire. La nouvelle version reprend votre profil et vos musiques ajoutées. Si votre disque Dreamcast est toujours au même endroit, il est repris aussi. Gardez l’ancienne installation jusqu’à ce que vous ayez vérifié vos sauvegardes et vos commandes.
+Fermez le jeu et faites une copie de votre profil avant la mise à jour. Dans les [téléchargements de la bêta](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.18.6-beta), choisissez **Setup** pour une première installation ou **Update** pour les versions 0.15 à 0.18.5. Update recherche votre ROM et vous demande le dossier du jeu si nécessaire. La nouvelle version reprend votre profil et vos musiques ajoutées. Si votre disque Dreamcast est toujours au même endroit, il est repris aussi. Gardez l’ancienne installation jusqu’à ce que vous ayez vérifié vos sauvegardes et vos commandes.
 
 Pour jouer en ligne, utilisez la même version sur tous les postes. Sur Direct3D 12, les reflets sur les vitres se règlent dans Améliorations. Ils sont désactivés par défaut.
 
+## Windows · Fenêtre panoramique expérimentale
+
+Pour tester les commandes de plusieurs joueurs, consultez aussi le [guide des essais 0.18.6](BETA-0.18.6.md). Le panoramique ci-dessous concerne le mode solo.
+
+1. Dans Windows, choisissez **Étendre ces affichages** et alignez les écrans de gauche à droite. Le panorama doit tenir sur une zone continue du bureau. Les écrans peuvent avoir des tailles différentes.
+2. Dans **Réglages → Image et HUD → Affichage**, décochez **Plein écran**. Sélectionnez **Fenêtre sans bordure** pour retirer le cadre tout en restant sur le bureau.
+3. **Taille de la fenêtre** règle aussi le format du jeu. Les choix sont **4K** (3 840 × 2 160, 16:9), **2 × 4K** (7 680 × 2 160, 32:9) et **3 × 4K** (11 520 × 2 160, 48:9). Si un format ne tient pas, choisissez une taille plus petite ou redimensionnez la fenêtre standard avec le cadre visible.
+4. Pour afficher la scène à la résolution de la fenêtre, utilisez le rendu matériel Direct3D 12 avec la résolution native. Les préréglages de taille ne changent ni le moteur de rendu ni le HDR.
+
+**Ctrl + F11** masque ou rétablit le cadre en mode fenêtré. Maintenez **Maj** et faites glisser la souris pour déplacer la fenêtre sans bordure. **F11** reste la commande du plein écran. **Ctrl + Maj + F11** quitte le plein écran, rétablit le cadre, recentre une petite fenêtre sur l’écran principal et remet le format automatique.
+
+Le choix du cadre et le préréglage sont mémorisés. Au démarrage en fenêtre, si le panorama ne tient plus sur le bureau, le jeu revient à une fenêtre standard. Les positions et tailles manuelles ne sont pas enregistrées. Il s’agit d’une vue panoramique plane pour un pilote. Les écrans inclinés et le champ de vision réglable demandent des travaux séparés.
+
 ## Importer les voitures
 
-Ouvrez **Voitures** à l’accueil et choisissez **Saturn**, **Saturn CCE** ou **Dreamcast**. Cliquez sur **Choisir le disque** et sélectionnez votre propre image. Les véhicules de cette édition apparaissent ensemble. Pour les formats et les régions testées, consultez le [guide de la bêta](BETA-0.18.5.md). Le choix du circuit reste indépendant. En cas de refus, gardez le fichier et consultez le journal local **garage-import.log**.
+Ouvrez **Voitures** à l’accueil et choisissez **Saturn**, **Saturn CCE** ou **Dreamcast**. Cliquez sur **Choisir le disque** et sélectionnez votre propre image. Les véhicules de cette édition apparaissent ensemble. Pour les formats et les régions testées, consultez le [guide de la bêta](BETA-0.18.6.md). Le choix du circuit reste indépendant. En cas de refus, gardez le fichier et consultez le journal local **garage-import.log**.
 
 ## Choisir trois ou huit circuits
 
@@ -28,7 +41,7 @@ Choisissez **Non** pour les trois circuits de base ou **Oui** pour cinq circuits
 3. Quand le jeu vous le demande, quittez Daytona et attendez la confirmation avant de le relancer. Le jeu sauvegarde l’exécutable d’origine sous `daytona-arcade-backup.exe`. Votre ROM arcade et votre profil restent en place.
 4. Au retour, vérifiez **5/5** et utilisez **Vérifier les circuits** pour contrôler les fichiers. Choisissez ensuite un circuit en solo de jour. En cas d’erreur, conservez les fichiers et consultez le journal avant de réessayer.
 
-Après l’installation, ouvrez **Daytona Reborn 0.18.5** et choisissez votre circuit sous **Jouer**. Pour votre musique, sélectionnez un dossier dans **Réglages → Son**.
+Après l’installation, ouvrez **Daytona Reborn 0.18.6** et choisissez votre circuit sous **Jouer**. Pour votre musique, sélectionnez un dossier dans **Réglages → Son**.
 
 [Nouveautés et modes de jeu](PROCHAINE-MISE-A-JOUR-WINDOWS.md)
 
@@ -49,7 +62,7 @@ Prévoyez votre archive personnelle de *Daytona USA* Revision A, une connexion I
 
 L’installateur vérifie la présence de **Git, CMake, Ninja et Python 3**, puis celle des **outils de génération Visual Studio 2022 pour C++**, avec **Clang et le SDK Windows**. Les outils de génération suffisent pour cette étape, même si vous n’avez jamais installé l’éditeur Visual Studio. Sur un Windows vierge, le SDK installe ses composants un par un et cette étape peut être longue. Gardez la fenêtre de préparation ouverte. Les outils déjà détectés sont réutilisés.
 
-Depuis la 0.18, l’installation est plus rapide : sur notre PC d’essai (Core i5-14500, outils déjà installés), elle passe de 11 min 23 à 3 min 49, ou 5 min 37 avec les circuits Dreamcast. La fenêtre montre l’étape en cours. Sur un Windows vierge, il faut en plus installer les outils, ce qui peut prendre des heures : notre essai, fait avec une version précédente, avait duré environ quatre heures. Une fois le raccourci créé, ouvrez **Daytona Reborn 0.18.5** depuis le bureau.
+Depuis la 0.18, l’installation est plus rapide : sur notre PC d’essai (Core i5-14500, outils déjà installés), elle passe de 11 min 23 à 3 min 49, ou 5 min 37 avec les circuits Dreamcast. La fenêtre montre l’étape en cours. Sur un Windows vierge, il faut en plus installer les outils, ce qui peut prendre des heures : notre essai, fait avec une version précédente, avait duré environ quatre heures. Une fois le raccourci créé, ouvrez **Daytona Reborn 0.18.6** depuis le bureau.
 
 Depuis la 0.16.4, la fenêtre de préparation affiche une ligne par minute pendant l’installation des outils de génération : elle n’est pas bloquée, ne la fermez pas. Si l’installation a été interrompue (fenêtre fermée, PC éteint, coupure d’Internet), relancez Setup : il reprend l’installation inachevée des outils. Si Windows Installer reste occupé par l’installation interrompue, Setup vous demande de redémarrer Windows, puis reprend tout seul après le redémarrage.
 

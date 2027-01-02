@@ -217,6 +217,30 @@ JoyInput JoyInput::hat(SDL_JoystickID device, int hat, int direction) {
     return j;
 }
 
+bool Binding::add_button(const JoyInput &in) {
+    if (extra.size() >= 3 || joy.kind != JoyInput::Button || in.kind != JoyInput::Button ||
+        in.index < 0 || in.index > 255 || in.guid.empty()) return false;
+    for (size_t i = 0; i <= extra.size(); ++i) {
+        const JoyInput &old = input(i);
+        if (old.index == in.index && same_model(old.guid, in.guid)) return false;
+    }
+    extra.push_back(in);
+    return true;
+}
+
+void Binding::remove_input(size_t i) {
+    if (i > extra.size()) return;
+    if (!i && extra.empty()) { joy = {}; return; }
+    if (!i) joy = extra.front();
+    extra.erase(extra.begin() + (i ? i - 1 : 0));
+}
+
+float Binding::joystick_value(const Devices &d, float zone) const {
+    float v = joy.value(d, zone);
+    for (const JoyInput &in : extra) v = std::max(v, in.value(d, zone));
+    return v;
+}
+
 void BindingCapture::start(int action, Kind kind, const Devices &devices, SDL_JoystickID only) {
     action_ = action;
     kind_ = kind;
@@ -245,6 +269,7 @@ bool BindingCapture::handle_event(const SDL_Event &e, Controls &controls, bool &
     if (action_ < 0) return false;
     Binding &b = controls.bind[action_];
     auto done = [&] {
+        if (kind_ == Joy) b.extra.clear();
         action_ = -1;
         tracking_ = false;
         changed = true;
@@ -324,7 +349,7 @@ void Controls::set_defaults(bool pc_only) {
         bind[a].pad.kind = kind;
         bind[a].pad.index = index;
         bind[a].pad.dir = dir;
-        bind[a].joy = JoyInput{};
+        bind[a].replace_joy({});
     };
     b(SteerLeft, SDL_SCANCODE_LEFT, PadInput::Axis, SDL_GAMEPAD_AXIS_LEFTX, -1);
     b(SteerRight, SDL_SCANCODE_RIGHT, PadInput::Axis, SDL_GAMEPAD_AXIS_LEFTX, +1);
@@ -345,7 +370,7 @@ void Controls::set_defaults(bool pc_only) {
     b(Test, SDL_SCANCODE_F2, PadInput::None, 0);
     b(Service, SDL_SCANCODE_F3, PadInput::None, 0);
     deadzone = 0.08f;
-    joy_deadzone = 0.02f;
+    joy_deadzone = accelerator_deadzone = brake_deadzone = 0.02f;
     wheel_sensitivity = 1.0f;
     pad_steer_sensitivity = 0.55f;
     pad_steer_speed = 0.07f;
@@ -381,7 +406,7 @@ float Controls::value(Action a, const bool *keys, const Devices &d) const {
     const Binding &b = bind[a];
     float v = (b.key != SDL_SCANCODE_UNKNOWN && keys && keys[b.key]) ? 1.f : 0.f;
     v = std::max(v, pad_value(b.pad, d, deadzone));
-    float joy = b.joy.value(d, joy_deadzone);
+    float joy = b.joystick_value(d, axis_deadzone(a));
     if ((a == SteerLeft || a == SteerRight) && b.joy.kind == JoyInput::Axis) {
         const float sensitivity = std::isfinite(wheel_sensitivity)
             ? std::clamp(wheel_sensitivity, 0.25f, 3.0f) : 1.0f;
@@ -394,6 +419,20 @@ float Controls::value(Action a, const bool *keys, const Devices &d) const {
 bool Controls::analog_source(Action a, const Devices &d) const {
     return (touch_steering && (a == SteerLeft || a == SteerRight)) ||
            ((d.pad || !d.pads.empty()) && bind[a].pad.kind == PadInput::Axis) || (bind[a].joy.kind == JoyInput::Axis && d.find(bind[a].joy.guid));
+}
+
+uint8_t Controls::steering_adc(float normalized) {
+    return uint8_t(std::lround(0x80 + std::clamp(normalized, -1.f, 1.f) * 0x60));
+}
+
+int Controls::direct_gear(const bool *keys, const Devices &d) const {
+    int selected = 0;
+    for (int g = 0; g < 4; ++g) {
+        if (value(Action(Gear1 + g), keys, d) <= 0.5f) continue;
+        if (selected) return -1;
+        selected = g + 1;
+    }
+    return selected;
 }
 
 rt::Inputs Controls::sample(const bool *keys, const Devices &d) {
@@ -423,18 +462,20 @@ rt::Inputs Controls::sample(const bool *keys, const Devices &d) {
     accel = value(Accelerate, keys, d);
     brake = value(Brake, keys, d);
     // ADC ranges (MAME's daytona ports): steering 0x20-0xe0 centred on 0x80, pedals 0x20 (up) to 0xe0 (floored)
-    in.steer = uint8_t(std::lround(0x80 + std::clamp(steer, -1.f, 1.f) * 0x60));
+    in.steer = steering_adc(steer);
     in.accel = uint8_t(std::lround(0x20 + std::clamp(accel, 0.f, 1.f) * 0xc0));
     in.brake = uint8_t(std::lround(0x20 + std::clamp(brake, 0.f, 1.f) * 0xc0));
 
-    // Gears: direct selection, or sequential shifts on the press
-    for (int g = 0; g < 4; g++)
-        if (value(Action(Gear1 + g), keys, d) > 0.5f) gear = g + 1;
-    for (Action a : {GearUp, GearDown}) {
-        const bool now = value(a, keys, d) > 0.5f;
-        if (now && !held_[a]) gear = std::clamp(gear + (a == GearUp ? 1 : -1), 1, 4);
-        held_[a] = now;
-    }
+    // An engaged gate owns the gearbox. Consume paddle edges even during
+    // a direct selection so releasing the lever cannot replay a shift.
+    const int direct = direct_gear(keys, d);
+    const bool up = value(GearUp, keys, d) > 0.5f;
+    const bool down = value(GearDown, keys, d) > 0.5f;
+    if (direct > 0) gear = direct;
+    else if (direct == 0 && up != down && !(up ? held_[GearUp] : held_[GearDown]))
+        gear = std::clamp(gear + (up ? 1 : -1), 1, 4);
+    held_[GearUp] = up;
+    held_[GearDown] = down;
     static const uint8_t gearvalue[5] = {0, 2, 1, 6, 5}; // MAME daytona_gearbox_r: neutral, 1-4
     in.in1 = uint8_t((in.in1 & ~0x70) | (gearvalue[gear] << 4));
 
@@ -467,7 +508,7 @@ const char *Controls::source(Action a, const bool *keys, const Devices &d) const
     const Binding &b = bind[a];
     if (b.key != SDL_SCANCODE_UNKNOWN && keys && keys[b.key]) return "key";
     if (pad_value(b.pad, d, deadzone) > 0.5f) return "pad";
-    if (b.joy.value(d, joy_deadzone) > 0.5f) return "joy";
+    if (b.joystick_value(d, axis_deadzone(a)) > 0.5f) return "joy";
     if (touch[a] > 0.5f) return "touch";
     return nullptr;
 }
@@ -479,6 +520,9 @@ void Controls::log_bindings(std::FILE *f, const Devices &d) const {
         if (b.joy.kind == JoyInput::None && b.pad.kind == PadInput::None) continue;
         std::fprintf(f, "input: binding %s: pad %s, joy %s -> %s\n", action_key(Action(a)), b.pad.save().c_str(),
                      b.joy.save().c_str(), b.joy.kind == JoyInput::None ? "-" : b.joy.describe(d).c_str());
+        for (const JoyInput &extra : b.extra)
+            std::fprintf(f, "input: binding %s: + %s -> %s\n", action_key(Action(a)),
+                         extra.save().c_str(), extra.describe(d).c_str());
     }
     std::fflush(f);
 }

@@ -44,6 +44,10 @@ int main() {
     // Check the file itself: English fallback can otherwise mask missing keys.
     CHECK(languages().size() == 11);
     const char *keys[] = {
+        "Fenêtre sans bordure (Ctrl + F11)", "Fenêtre standard", "Taille de la fenêtre",
+        "Maj + glisser pour déplacer la fenêtre sans cadre. Ctrl + Maj + F11 pour revenir à une fenêtre normale.",
+        "Adapte le format à la fenêtre. Pour plusieurs écrans, étendez le bureau Windows.",
+        "Taille indisponible sur ce bureau. Vérifiez la disposition des écrans.",
         "Avec le HDR10 du jeu, gardez le HDR de Windows actif. Désactivez HDR automatique et RTX HDR pour ce jeu.",
         "Ce bouton et Alt + F3 règlent le même filtre NVIDIA. Évitez un second effet de vibrance.",
         "Ma liste de lecture", "Lire", "Lecture / Pause", "Rétablir les touches",

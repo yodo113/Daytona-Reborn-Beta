@@ -27,9 +27,11 @@
 //           [--join CODE | daytona-reborn://join/CODE] (network game: join a host's party)
 //
 // In the game: Esc opens the launcher (resume, reset, controls), F11
-// toggles fullscreen. Controls are set in the launcher and saved.
+// toggles fullscreen. On Windows Ctrl+F11 toggles the window frame, and
+// Ctrl+Shift+F11 recovers a standard window. Controls are set in the launcher and saved.
 
 #include "app/config.h"
+#include "app/panorama.h"
 #include "app/garage.h"
 #include "app/windows_sandbox.h"
 #include "app/i18n_mark.h"
@@ -477,6 +479,9 @@ void open_log() {
 }
 
 #include "app/local_pair.h"
+#if defined(_WIN32) && !defined(M2_MOBILE)
+#include "app/local_setup.h"
+#endif
 int main(int argc, char **argv) {
     std::string invitation_rom;
     std::string join_code;
@@ -495,6 +500,9 @@ int main(int argc, char **argv) {
         argc = 1; // The browser supplies only an invitation, never launcher options.
     }
     LocalPair pair;
+#if defined(_WIN32) && !defined(M2_MOBILE)
+    app::local::Setup local_setup;
+#endif
     bool autostart = false;
     unsigned start_layout = 0;
 #ifndef M2_MOBILE
@@ -581,6 +589,7 @@ int main(int argc, char **argv) {
     bool audio_timing_probe = false;
     uint64_t max_frames = 0;
     int window_width = 0, window_height = 0;
+    bool requested_fullscreen = false;
 #ifndef M2_MOBILE
     bool hdr10 = false;
     const char *raster_capture = nullptr;
@@ -617,10 +626,8 @@ int main(int argc, char **argv) {
             max_frames = std::strtoull(value, nullptr, 10);
         }
         else if (!std::strcmp(argv[i], "--window")) {
-            char extra;
-            if (i + 1 == argc || std::sscanf(argv[++i], "%dx%d%c", &window_width, &window_height, &extra) != 2 ||
-                window_width < 496 || window_width > 7680 || window_height < 360 || window_height > 4320) {
-                std::fprintf(stderr, "daytona: --window expects a size between 496x360 and 7680x4320\n");
+            if (i + 1 == argc || !app::panorama::parse_size(argv[++i], window_width, window_height)) {
+                std::fprintf(stderr, "daytona: --window requires WxH (496..11520 x 360..4320, up to 33177600 pixels)\n");
                 return 1;
             }
         }
@@ -701,12 +708,18 @@ int main(int argc, char **argv) {
             ++i;
         }
 #endif
-        else if (!std::strcmp(argv[i], "--fullscreen")) cfg.fullscreen = true;
+        else if (!std::strcmp(argv[i], "--fullscreen")) requested_fullscreen = true;
         else if (!std::strcmp(argv[i], "--autostart")) autostart = true;
         else if (!std::strcmp(argv[i], "--profile") && i + 1 < argc) ++i; // read above
         else if (!std::strcmp(argv[i], "--join") && i + 1 < argc) join_code = argv[++i];
         else if (!std::strncmp(argv[i], "daytona-reborn://", 17)) join_code = argv[i];
     }
+    if (requested_fullscreen) cfg.fullscreen = true;
+#if defined(_WIN32) && !defined(M2_MOBILE)
+    else if (window_width && !pair.seat && !capture_home && !raster_capture &&
+             !app::Config::profile.starts_with("assistance-") &&
+             !app::Config::profile.starts_with("qa-assistance-")) cfg.fullscreen = false;
+#endif
 
 #ifndef M2_MOBILE
 #ifdef _WIN32
@@ -861,6 +874,11 @@ int main(int argc, char **argv) {
     int screen_w = W; // this frame's width: W, or wider with widescreen
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | (cfg.fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
 #ifndef M2_MOBILE
+#ifdef _WIN32
+    const bool desktop_window = !pair.seat && !capture_home && !raster_capture && !app::test_display_wanted();
+    const bool restore_panorama = desktop_window && !window_width && cfg.window_4k;
+    if (desktop_window) app::panorama::configure_styles();
+#endif
     if (pair.seat) flags |= SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (pc_home) {
         flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
@@ -894,6 +912,21 @@ int main(int argc, char **argv) {
     if (!window) return fail("SDL_CreateWindow");
     app::apply_fullscreen_mode(window, cfg.fullscreen_mode);
     pair.place(window);
+#if defined(_WIN32) && !defined(M2_MOBILE)
+    pair.register_view(window);
+#endif
+#if defined(_WIN32) && !defined(M2_MOBILE)
+    if (desktop_window) {
+        SDL_SetWindowHitTest(window, app::panorama::drag, nullptr);
+        if (!cfg.fullscreen) {
+            if (cfg.window_borderless) app::panorama::frame(window, cfg, true);
+            if (restore_panorama && !app::panorama::preset(window, cfg, cfg.window_4k)) {
+                SDL_Log("Panorama unavailable on this desktop, restoring a framed window");
+                app::panorama::reset(window, cfg);
+            }
+        }
+    }
+#endif
     SDL_Log("SDL %d; compiled GPU backends: %d", SDL_GetVersion(), SDL_GetNumGPUDrivers());
     for (int i = 0; i < SDL_GetNumGPUDrivers(); ++i)
         SDL_Log("GPU backend: %s", SDL_GetGPUDriver(i));
@@ -1472,7 +1505,7 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
                 if (pair.seat) {
                     rt::PcSolo::configure(game->board(), unsigned(pair.seat));
-                    link = std::make_unique<LocalCable>(std::getenv("DAYTONA_LOCAL_SESSION"),pair.seat,pair.seats);
+                    link = std::make_unique<LocalCable>(std::getenv("DAYTONA_LOCAL_SESSION"),pair.seat,pair.seats,pair.route.active());
                     std::printf("daytona: local arcade link, player %d\n",pair.seat);
                 } else
 #endif
@@ -2201,7 +2234,23 @@ int main(int argc, char **argv) {
                 if (!ffb_focused) ffb.stop();
             }
 #endif
+#if defined(_WIN32) && !defined(M2_MOBILE)
+            if(pair.route.active() && (e.type==SDL_EVENT_JOYSTICK_ADDED || e.type==SDL_EVENT_GAMEPAD_ADDED)) {
+                const auto id=e.type==SDL_EVENT_GAMEPAD_ADDED?e.gdevice.which:e.jdevice.which;
+                if((pair.test && !SDL_IsJoystickVirtual(id)) || !pair.route.accepts(pair.seat,id,cfg.controls))
+                    continue;
+            }
+#endif
             devices.handle_event(e);
+#if defined(_WIN32) && !defined(M2_MOBILE)
+            local_setup.event(e);
+            if(e.type==SDL_EVENT_JOYSTICK_ADDED || e.type==SDL_EVENT_JOYSTICK_REMOVED ||
+               e.type==SDL_EVENT_GAMEPAD_ADDED || e.type==SDL_EVENT_GAMEPAD_REMOVED)
+                pair.route.dirty=true;
+            if(pair.seat && link && pair.route.active() && e.type==SDL_EVENT_KEY_DOWN && !e.key.repeat &&
+               e.key.scancode==SDL_SCANCODE_F4 && (e.key.mod & SDL_KMOD_CTRL) && !(e.key.mod & (SDL_KMOD_ALT|SDL_KMOD_GUI)))
+                static_cast<LocalCable*>(link.get())->identify();
+#endif
 #ifndef M2_MOBILE
             if (pc_home && !settings) wheel_screen.preview_event(e);
 #endif
@@ -2210,16 +2259,32 @@ int main(int argc, char **argv) {
                 (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(window))) {
                 ffb.stop();
                 running = false;
-            } else if (!pair.seat && e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_F11) {
+            } else if (!pair.seat && e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat &&
+                       e.key.scancode == SDL_SCANCODE_F11 && !launcher.keeps_back(e)) {
+#if defined(_WIN32) && !defined(M2_MOBILE)
+                if (desktop_window && !(e.key.mod & (SDL_KMOD_ALT | SDL_KMOD_GUI)) &&
+                    app::panorama::hotkey(window, cfg, e.key.mod)) cfg.save();
+#else
                 cfg.fullscreen = !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
                 SDL_SetWindowFullscreen(window, cfg.fullscreen);
                 cfg.save();
+#endif
             }
+#if defined(_WIN32) && !defined(M2_MOBILE)
+            // Leaving fullscreen after a fresh launch must restore the window style too.
+            if (desktop_window && e.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN &&
+                e.window.windowID == SDL_GetWindowID(window) && !cfg.fullscreen) {
+                app::panorama::frame(window, cfg, cfg.window_borderless);
+                if (cfg.window_4k && !app::panorama::preset(window, cfg, cfg.window_4k))
+                    app::panorama::reset(window, cfg);
+            }
+#endif
 #ifndef M2_MOBILE
             if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat &&
                 !(e.key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI)) &&
                 music_press(e.key.scancode,false)) continue;
             if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F4 && !in_launcher &&
+                !(e.key.mod & (SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI)) &&
                 !(e.key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI)) &&
                 std::none_of(std::begin(cfg.controls.bind), std::end(cfg.controls.bind),
                              [](const auto &b) { return b.key == SDL_SCANCODE_F4; })) { // a driving key keeps its use
@@ -2304,6 +2369,7 @@ int main(int argc, char **argv) {
         bool hide_game_cursor = cfg.hide_cursor && game && !in_launcher;
 #ifndef M2_MOBILE
         if (pair.seat && (!pair.raced || local_menu)) hide_game_cursor = false;
+        pair.route.refresh(pair.seat,devices,cfg.controls);
 #endif
         if (const bool hide = hide_game_cursor; hide != cursor_hidden) {
             hide ? SDL_HideCursor() : SDL_ShowCursor();
@@ -2685,9 +2751,20 @@ int main(int argc, char **argv) {
             // Keep the emulated drive board current while host output is disabled.
             bool enable_ffb = running && !in_launcher;
 #ifndef M2_MOBILE
-            enable_ffb = enable_ffb && !solo && ffb_focused && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS);
+            bool force_focus=ffb_focused && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS);
+#ifdef _WIN32
+            if (pair.route.active()) {
+                // The foreground must be an actual game view in this exact
+                // local race. A browser, another session or a dialog stops output.
+                const bool visible=!(SDL_GetWindowFlags(window)&(SDL_WINDOW_MINIMIZED|SDL_WINDOW_HIDDEN));
+                const bool linked=link && link->rx_open() && link->tx_open();
+                force_focus=pair.route.allow_force(pair.raced && !pair.finished && linked,
+                                                   pair.local_foreground(),local_menu,visible);
+            }
 #endif
-            ffb.update(std::exchange(game->board().io().drive_commands, {}), devices, cfg.controls,
+            enable_ffb = enable_ffb && !solo && force_focus;
+#endif
+            ffb.update(std::exchange(game->board().io().drive_commands, {}), pair.route.active()?pair.route.own:devices, cfg.controls,
                        enable_ffb ? cfg.ffb_strength : 0.f,
                        cfg.ffb_invert, cfg.ffb_log, game->frames(),
                        (float(game->board().io().inputs.steer) - 128.0f) / 96.0f,
@@ -3141,6 +3218,11 @@ int main(int argc, char **argv) {
             deck={};
         }
         const bool local_screen = pair.seat && (!pair.raced || local_menu || in_launcher);
+        bool show_numbers = false;
+#ifdef _WIN32
+        if(pair.seat && pair.route.active()) show_numbers = pair.raceTicks<240 || local_menu || !pair.route.connected ||
+            (link && static_cast<LocalCable*>(link.get())->identifying());
+#endif
         const bool hub_screen = hub_in_game && hub_hidden();
         const bool draw_home = local_screen || (pc_home && !settings && (in_launcher || solo || hub_screen));
         std::string hub_line;
@@ -3161,7 +3243,7 @@ int main(int argc, char **argv) {
 #ifdef M2_MOBILE
             || game != nullptr
 #else
-            || draw_home || music_overlay || fps_overlay || reveal < 1.f
+            || draw_home || music_overlay || fps_overlay || show_numbers || reveal < 1.f
 #endif
         ) {
             ImGui_ImplSDLGPU3_NewFrame();
@@ -3171,6 +3253,9 @@ int main(int argc, char **argv) {
                 // follow its own driver, including after SDL re-enumeration.
                 SDL_Gamepad *local_pad = pair.menu_pad ? SDL_GetGamepadFromID(pair.menu_pad) : nullptr;
                 int count = pair.seat ? int(local_pad != nullptr) : int(devices.pads.size());
+#ifdef _WIN32
+                if(local_setup.active) count=0; // buttons identify seats; keyboard and mouse edit the setup
+#endif
                 ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual,
                     pair.seat ? &local_pad : devices.pads.data(), count);
                 // With no pads the backend returns without sending key-up.
@@ -3209,7 +3294,15 @@ int main(int argc, char **argv) {
                 }
                 home_menu.set_game_length(cfg.game_length);
                 home_menu.set_update("", app::update_busy());
-                const auto home_action = home_menu.draw(pc_race || (local_screen && pair.raced), solo || hub_screen || (local_screen && !pair.raced),
+                auto home_action = app::HomeMenu::Stay;
+#ifdef _WIN32
+                const bool assigning=local_setup.active;
+                if(assigning) {
+                    if(local_setup.draw(devices,cfg,home_menu.display_font(),home_menu.body_font()))
+                        home_action=app::HomeMenu::DualScreen;
+                } else
+#endif
+                home_action = home_menu.draw(pc_race || (local_screen && pair.raced), solo || hub_screen || (local_screen && !pair.raced),
                     cfg.night_mode, local_screen && in_launcher ? launcher.error().c_str() : home_message.c_str(), 1.f, [&] {
                     return wheel_screen.draw_preview(cfg, devices);
                 }, pair.seat, cfg.original_track, pair.seats, &cfg);
@@ -3240,13 +3333,18 @@ int main(int argc, char **argv) {
                     if (play_night != night_at_start && launcher.rom_ok()) {
                         const auto request = home_menu.request();
                         const auto course = std::to_string(1 + home_menu.layout());
-                        const auto size = std::to_string(window_width) + "x" + std::to_string(window_height);
+                        int current_w = window_width, current_h = window_height;
+                        SDL_GetWindowSize(window, &current_w, &current_h);
+                        const auto size = std::to_string(current_w) + "x" + std::to_string(current_h);
                         std::vector<const char *> args = {argv[0], "--rom", cfg.rom_path.c_str(), "--profile", app::Config::profile.c_str(),
                             "--start-solo", course.c_str(), "--transmission",
                             request.transmission == rt::RaceTransmission::Manual ? "manual" : "automatic",
                             "--race-mode", request.mode == rt::RaceMode::TimeAttack ? "time-attack" : "normal"};
                         if (solo_startup == rt::SoloStartup::Direct) args.push_back("--direct-solo");
-                        if (!cfg.fullscreen) args.insert(args.end(), {"--window", size.c_str()});
+                        // A saved 4K preset also restores the left edge, including negative coordinates.
+                        int valid_w, valid_h;
+                        if (!cfg.fullscreen && !cfg.window_4k && app::panorama::parse_size(size, valid_w, valid_h))
+                            args.insert(args.end(), {"--window", size.c_str()});
                         args.push_back(nullptr);
                         cfg.save();
                         save_nv();
@@ -3282,20 +3380,25 @@ int main(int argc, char **argv) {
                 case app::HomeMenu::Multiplayer: launcher.open(app::Launcher::PageNetwork), settings = true; break;
 #ifdef _WIN32
                 case app::HomeMenu::DualScreen: {
-                    int count=0;
-                    auto *displays=SDL_GetDisplays(&count);
-                    SDL_free(displays);
-                    const int players = home_menu.local_players();
-                    if((players == 2 && count < 2) || !std::filesystem::is_regular_file(std::filesystem::u8path(cfg.rom_path))) {
+                    if(!assigning) {
+                        local_setup.open(home_menu.local_players(),devices,cfg);
+                        break;
+                    }
+                    const int players=local_setup.plan.count;
+                    const auto allocation=local_setup.plan.encode();
+                    std::error_code rom_error;
+                    if(!std::filesystem::is_regular_file(std::filesystem::u8path(cfg.rom_path), rom_error)) {
+                        local_setup.active=true;
                         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Daytona Reborn",
-                            TX("Vérifiez la ROM et les écrans du multijoueur local."), window);
+                            TX("Impossible d’ouvrir la ROM arcade. Vérifiez son emplacement dans les réglages du jeu."), window);
                         break;
                     }
                     cfg.save();
+                    if(cfg.save_failed) {local_setup.active=true; break;}
                     const char *base=SDL_GetBasePath();
                     const std::string helper=std::string(base ? base : "")+"Daytona-DualScreen.exe";
                     const auto profile=app::Config::pref_dir();
-                    const char *args[]={helper.c_str(), cfg.rom_path.c_str(), profile.c_str(), app::i18n::current().c_str(), players == 3 ? "3" : "2", nullptr};
+                    const char *args[]={helper.c_str(), cfg.rom_path.c_str(), profile.c_str(), app::i18n::current().c_str(), players == 3 ? "3" : "2", allocation.c_str(), nullptr};
                     const SDL_PropertiesID props=SDL_CreateProperties();
                     SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, const_cast<char **>(args));
                     SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN,true);
@@ -3358,6 +3461,7 @@ int main(int argc, char **argv) {
             }
 #endif
 #if defined(_WIN32) && !defined(M2_MOBILE)
+            if(show_numbers) app::local::identify(pair.seat,pair.route,home_menu.display_font(),home_menu.body_font());
             if (draw_home || in_launcher) {
                 static unsigned last_save = cfg.save_serial;
                 static double saved_until = 0;
@@ -3714,8 +3818,11 @@ int main(int argc, char **argv) {
     if (hires) SDL_ReleaseGPUTexture(dev, hires);
     SDL_ReleaseWindowFromGPUDevice(dev, window);
     SDL_DestroyGPUDevice(dev);
-    SDL_DestroyWindow(window);
     ffb.close();
+#if defined(_WIN32) && !defined(M2_MOBILE)
+    pair.unregister_view();
+#endif
+    SDL_DestroyWindow(window);
     devices.close_all();
     SDL_Quit();
 #ifndef M2_MOBILE

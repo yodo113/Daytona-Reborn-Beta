@@ -48,7 +48,7 @@ class Support {
  public static bool InstallDX(){
  var request=(System.Net.HttpWebRequest)System.Net.WebRequest.Create(
      "https://github.com/sawickiap/D3d12info/releases/download/v3.22.0/D3d12info.zip");
- request.UserAgent="Daytona-Reborn/0.18.5";
+ request.UserAgent="Daytona-Reborn/0.18.6";
  request.Timeout=30000;request.ReadWriteTimeout=30000;
  using(var response=(System.Net.HttpWebResponse)request.GetResponse()){
  if(response.ResponseUri.Scheme!="https" || response.StatusCode!=System.Net.HttpStatusCode.OK)throw new InvalidDataException();

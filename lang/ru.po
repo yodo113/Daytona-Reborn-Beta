@@ -658,6 +658,24 @@ msgstr "Рендер"
 msgid "Logiciel : la 3D est calculée par le processeur, comme sur la carte d'arcade. Matériel :\npar la carte graphique ; en développement, très proche mais pas encore exact au pixel près."
 msgstr "Программа: 3D считает процессор, как на аркадной плате. Аппаратно:\nвидеокарта; в разработке, очень близко, но ещё не точно до пикселя."
 
+msgid "Fenêtre sans bordure (Ctrl + F11)"
+msgstr "Окно без рамки (Ctrl + F11)"
+
+msgid "Maj + glisser pour déplacer la fenêtre sans cadre. Ctrl + Maj + F11 pour revenir à une fenêtre normale."
+msgstr "Перетаскивайте окно без рамки, удерживая Shift. Ctrl + Shift + F11 возвращает обычное окно."
+
+msgid "Fenêtre standard"
+msgstr "Обычное окно"
+
+msgid "Taille de la fenêtre"
+msgstr "Размер окна"
+
+msgid "Adapte le format à la fenêtre. Pour plusieurs écrans, étendez le bureau Windows."
+msgstr "Подбирает формат изображения под размер окна. Для нескольких экранов расширьте рабочий стол Windows."
+
+msgid "Taille indisponible sur ce bureau. Vérifiez la disposition des écrans."
+msgstr "Окно не помещается на рабочем столе. Проверьте расположение экранов."
+
 msgid "Plein écran"
 msgstr "Полный экран"
 
@@ -1357,11 +1375,11 @@ msgstr "Игрок 3"
 msgid "Préparation de la course à trois…"
 msgstr "Подготовка заезда на троих…"
 
-msgid "Vérifiez la ROM et les écrans du multijoueur local."
-msgstr "Проверьте ROM и экраны местного мультиплеера."
+msgid "Impossible d’ouvrir la ROM arcade. Vérifiez son emplacement dans les réglages du jeu."
+msgstr "Не удалось открыть ROM аркадной версии. Проверьте путь в настройках игры."
 
-msgid "Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."
-msgstr "Выберите 2 или 3 игроков на главном экране и нажмите «Играть». Дневная гонка на Beginner. Вдвоём можно играть на двух геймпадах без подключённого руля. В остальных случаях первый игрок использует клавиатуру или руль, а остальные — по геймпаду."
+msgid "À l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Attribuez une fenêtre et une commande à chacun. Appuyez sur un bouton pour identifier la commande. Ctrl + F4 rappelle les numéros des fenêtres. Course de jour sur Beginner."
+msgstr "На главном экране выберите 2 или 3 игроков и нажмите «Играть». Назначьте каждому окно и устройство управления. Нажмите кнопку, чтобы определить устройство. Ctrl + F4 показывает номера окон. Дневная гонка на трассе Beginner."
 
 msgid "Multijoueur local"
 msgstr "Местный мультиплеер"
@@ -1848,3 +1866,66 @@ msgstr "Ошибка импорта. Проверьте диск и открой
 
 msgid "Les outils de conversion peuvent être téléchargés au premier import."
 msgstr "При первом импорте могут загрузиться средства конвертации."
+
+msgid "Fenêtre %d"
+msgstr "Окно %d"
+
+msgid "Écran %d"
+msgstr "Экран %d"
+
+msgid "Commande déconnectée"
+msgstr "Контроллер отключён"
+
+msgid "Joueurs et commandes"
+msgstr "Игроки и управление"
+
+msgid "Écran partagé"
+msgstr "Разделённый экран"
+
+msgid "Un écran par joueur"
+msgstr "Экран для каждого игрока"
+
+msgid "Appuyez sur un bouton pour repérer votre commande."
+msgstr "Нажмите кнопку для определения контроллера."
+
+msgid "Gauche"
+msgstr "Слева"
+
+msgid "Droite"
+msgstr "Справа"
+
+msgid "Centre"
+msgstr "По центру"
+
+msgid "Joueur %d"
+msgstr "Игрок %d"
+
+msgid "Choisir une commande"
+msgstr "Выбрать контроллер"
+
+msgid "Configurez la direction dans Volants avant de jouer."
+msgstr "Настройте управление в разделе «Рули» до начала игры."
+
+msgid "Choisissez une commande distincte pour chaque joueur."
+msgstr "Выберите отдельный контроллер для каждого игрока."
+
+msgid "Ctrl + F4 affiche les numéros dans toutes les fenêtres."
+msgstr "Ctrl + F4 показывает номера во всех окнах."
+
+msgid "Lancer la course"
+msgstr "Начать гонку"
+
+msgid "DEUX JOUEURS"
+msgstr "ДВА ИГРОКА"
+
+msgid "Choisissez Jouer pour attribuer les deux fenêtres et les commandes. Un écran partagé ou deux écrans."
+msgstr "Выберите «Играть» для назначения окон и контроллеров. Общий экран или два экрана."
+
+msgid "Choisissez Jouer pour attribuer les trois fenêtres et les commandes. Un écran partagé ou trois écrans."
+msgstr "Выберите «Играть» для назначения окон и контроллеров. Общий экран или три экрана."
+
+msgid "Non attribué"
+msgstr "Не назначен"
+
+msgid "Deux commandes impossibles à distinguer. Vérifiez les ports USB."
+msgstr "Два устройства неразличимы. Проверьте порты USB."

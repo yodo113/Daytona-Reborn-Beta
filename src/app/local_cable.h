@@ -18,6 +18,7 @@ class LocalCable final : public rt::LinkTransport {
   HANDLE mapping_ = nullptr;
   Channel *channels_ = nullptr;
   int mine_, seats_, previous_, next_;
+  LONG *identify_=nullptr;
   static uint32_t load(LONG &value) {
     return static_cast<uint32_t>(InterlockedCompareExchange(&value, 0, 0));
   }
@@ -26,7 +27,7 @@ class LocalCable final : public rt::LinkTransport {
   }
 
 public:
-  LocalCable(const char *name, int seat, int seats)
+  LocalCable(const char *name, int seat, int seats, bool assigned=false)
       : mine_(seat - 1), seats_(seats), previous_(0), next_(0) {
     if (!name || !*name || mine_ < 0 || mine_ >= seats || (seats != 2 && seats != 3))
       throw std::runtime_error("Invalid local session");
@@ -35,12 +36,13 @@ public:
     mapping_ = OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, name);
     if (mapping_)
       channels_ = static_cast<Channel *>(MapViewOfFile(
-          mapping_, FILE_MAP_ALL_ACCESS, 0, 0, seats * sizeof(Channel)));
+          mapping_, FILE_MAP_ALL_ACCESS, 0, 0, seats * sizeof(Channel)+(assigned?sizeof(LONG):0)));
     if (!channels_) {
       if (mapping_)
         CloseHandle(mapping_);
       throw std::runtime_error("Cannot open the local session");
     }
+    if(assigned) identify_=reinterpret_cast<LONG*>(channels_+seats_);
     store(channels_[mine_].ready, 1);
     // Both boards must boot together even when one display takes longer to
     // initialise.
@@ -76,6 +78,13 @@ public:
         Sleep(1);
       }
     }
+  }
+  // One session-wide timestamp, independent of the arcade link queues.
+  void identify() {if(identify_) store(*identify_,GetTickCount()|1u);}
+  bool identifying() const {
+    if(!identify_) return false;
+    auto t=load(*identify_);
+    return t && uint32_t((GetTickCount()|1u)-t)<4500u;
   }
   void poll() override {}
   bool local_multiplayer() const override { return true; }

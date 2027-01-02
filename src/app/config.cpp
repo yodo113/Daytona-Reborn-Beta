@@ -104,6 +104,8 @@ void Config::read(std::istream &f) {
     magpie_preserve_color = true;
     hdr10 = false;
     bool distance_recorded = false;
+    std::array<std::string, GearDown - Gear1 + 1> gear_buttons{};
+    bool legacy_zone = false, gas_zone = false, brake_zone = false;
     std::string line;
     while (std::getline(f, line)) {
         const auto eq = line.find('=');
@@ -113,6 +115,10 @@ void Config::read(std::istream &f) {
         else if (k == "gpu") gpu = v;
         else if (k == "renderer") renderer = v == "hardware" ? v : "software";
         else if (k == "fullscreen") fullscreen = v == "1";
+        else if (k == "window_borderless") window_borderless = v == "1";
+        else if (k == "local_duo" && v.size() <= 64) local_duo = v;
+        else if (k == "local_trio" && v.size() <= 64) local_trio = v;
+        else if (k == "window_4k") window_4k = v.size() == 1 && v[0] >= '1' && v[0] <= '3' ? v[0] - '0' : 0;
         else if (k == "skip_launcher") skip_launcher = v == "1";
         else if (k == "aspect") aspect = v;
         else if (k == "language") language = v;
@@ -222,7 +228,17 @@ void Config::read(std::istream &f) {
         }
         else if (k == "native_audio") native_audio = v == "1";
         else if (k == "deadzone") controls.deadzone = std::strtof(v.c_str(), nullptr);
-        else if (k == "joy_deadzone") controls.joy_deadzone = std::clamp(std::strtof(v.c_str(), nullptr), 0.0f, 0.4f);
+        else if (k == "joy_deadzone" || k == "accelerator_deadzone" || k == "brake_deadzone") {
+            char *end = nullptr;
+            const float zone = std::strtof(v.c_str(), &end);
+            if (end == v.c_str() || !std::isfinite(zone)) continue;
+            while (*end == ' ' || *end == '\t' || *end == '\r') ++end;
+            if (*end) continue;
+            const float z = std::clamp(zone, 0.0f, 0.4f);
+            if (k == "joy_deadzone") { controls.joy_deadzone = z; legacy_zone = true; }
+            else if (k == "accelerator_deadzone") { controls.accelerator_deadzone = z; gas_zone = true; }
+            else { controls.brake_deadzone = z; brake_zone = true; }
+        }
         else if (k == "wheel_sensitivity") {
             const float value = std::strtof(v.c_str(), nullptr);
             controls.wheel_sensitivity = std::isfinite(value) ? std::clamp(value, 0.25f, 3.0f) : 1.0f;
@@ -254,9 +270,26 @@ void Config::read(std::istream &f) {
                 const std::string base = action_key(Action(a));
                 if (k == base + ".key") controls.bind[a].key = v.empty() ? SDL_SCANCODE_UNKNOWN : SDL_GetScancodeFromName(v.c_str());
                 else if (k == base + ".pad") controls.bind[a].pad = PadInput::parse(v);
-                else if (k == base + ".joy") controls.bind[a].joy = JoyInput::parse(v);
+                else if (k == base + ".joy") controls.bind[a].replace_joy(JoyInput::parse(v));
+                else if (a >= Gear1 && a <= GearDown && k == base + ".buttons")
+                    gear_buttons[a - Gear1] = v;
             }
     }
+    for (int a = Gear1; a <= GearDown; ++a) {
+        const auto &buttons = gear_buttons[a - Gear1];
+        for (size_t at = 0; at < buttons.size();) {
+            const size_t end = buttons.find(',', at);
+            const std::string entry = buttons.substr(at, end - at);
+            const JoyInput extra = JoyInput::parse(entry);
+            if (extra.save() == entry) controls.bind[a].add_button(extra);
+            if (end == std::string::npos) break;
+            at = end + 1;
+        }
+    }
+    // Older profiles used one value for all joystick axes. Migrate once,
+    // independent of the order of the saved keys.
+    if (legacy_zone && !gas_zone) controls.accelerator_deadzone = controls.joy_deadzone;
+    if (legacy_zone && !brake_zone) controls.brake_deadzone = controls.joy_deadzone;
     // New defaults R and M must yield to shortcuts saved by older players.
     for (int added : {MusicPanel::CycleMode, MusicPanel::Mute})
         for (int i=0; i<added; ++i)
@@ -323,6 +356,9 @@ void Config::write(std::ostream &f) const {
     f << "gpu=" << gpu << "\n";
     f << "renderer=" << renderer << "\n";
     f << "fullscreen=" << (fullscreen ? 1 : 0) << "\n";
+    f << "window_borderless=" << (window_borderless ? 1 : 0) << "\n";
+    f << "local_duo=" << local_duo << "\nlocal_trio=" << local_trio << "\n";
+    f << "window_4k=" << window_4k << "\n";
     f << "skip_launcher=" << (skip_launcher ? 1 : 0) << "\n";
     f << "aspect=" << aspect << "\n";
     f << "language=" << language << "\n";
@@ -394,6 +430,8 @@ void Config::write(std::ostream &f) const {
     f << "native_audio=" << (native_audio ? 1 : 0) << "\n";
     f << "deadzone=" << controls.deadzone << "\n";
     f << "joy_deadzone=" << controls.joy_deadzone << "\n";
+    f << "accelerator_deadzone=" << controls.accelerator_deadzone << "\n";
+    f << "brake_deadzone=" << controls.brake_deadzone << "\n";
     f << "wheel_sensitivity=" << controls.wheel_sensitivity << "\n";
     f << "steer_invert=" << (controls.steer_invert ? 1 : 0) << "\n";
     f << "link=" << (link ? 1 : 0) << "\n";
@@ -416,6 +454,11 @@ void Config::write(std::ostream &f) const {
         f << action_key(Action(a)) << ".key=" << (b.key == SDL_SCANCODE_UNKNOWN ? "" : SDL_GetScancodeName(b.key)) << "\n";
         f << action_key(Action(a)) << ".pad=" << b.pad.save() << "\n";
         f << action_key(Action(a)) << ".joy=" << b.joy.save() << "\n";
+        if (a >= Gear1 && a <= GearDown && !b.extra.empty()) {
+            f << action_key(Action(a)) << ".buttons=";
+            for (size_t i = 0; i < b.extra.size(); ++i) f << (i ? "," : "") << b.extra[i].save();
+            f << "\n";
+        }
     }
 }
 

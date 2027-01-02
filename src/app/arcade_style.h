@@ -500,13 +500,15 @@ inline bool BeginCombo(const char *name, const char *shown) {
     ImGui::SetNextItemWidth(control);
     ImGui::PushID(name);
     const bool open = ImGui::BeginCombo("##list", shown);
-    ImGui::PopID();
+    // The open combo switches the current window to the popup.
+    if (!open) ImGui::PopID();
     q.row = 0, q.after = after;
     if (!open) ImGui::SetCursorScreenPos(after);
     return open;
 }
 inline void EndCombo() {
     ImGui::EndCombo();
+    ImGui::PopID();
     ImGui::SetCursorScreenPos(sheet.after);
 }
 

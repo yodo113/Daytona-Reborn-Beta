@@ -380,7 +380,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
     players_shown_ = seats_drawn ? std::min(1.f, players_shown_ + fade) : std::max(0.f, players_shown_ - fade);
     if (players_shown_ > 0) {
         const char *titles[] = {TX("1 joueur (solo)"), TX("2 joueurs en local"), TX("3 joueurs en local (expérimental)")};
-        const char *needs[] = {TX("Un PC et un écran. Manette, volant ou clavier."), TX("Un PC et deux écrans, un par joueur. Deux manettes, ou le joueur 1 au volant ou au clavier."), TX("Un PC et trois écrans, un par joueur. Joueur 1 au volant ou au clavier, une manette pour chacun des autres. S'il manque un écran, les trois images partagent le premier.")};
+        const char *needs[] = {TX("Un PC et un écran. Manette, volant ou clavier."), TX("Choisissez Jouer pour attribuer les deux fenêtres et les commandes. Un écran partagé ou deux écrans."), TX("Choisissez Jouer pour attribuer les trois fenêtres et les commandes. Un écran partagé ou trois écrans.")};
         ImGui::PushStyleVar(ImGuiStyleVar_Alpha, opacity * players_shown_);
         sky(draw, px(edge, 0), px(w, h));
         stage::draw_players(draw, px(edge + 40 * s, stage_top + 24 * s), px(w - 32 * s, stage_bottom - 8 * s), players_, titles[players_ - 1], needs[players_ - 1], *cars_, ImGui::GetTime(), s, display_, body_);
@@ -430,7 +430,7 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
         facts -= d + 24 * s;
     }
     if (facts - named > 200 * s) {
-        std::string first = (local_seat ? local_players : players_) == 3 ? TX("TROIS JOUEURS") : (local_seat || players_ == 2) ? TX("DEUX JOUEURS   /   DEUX ÉCRANS") : "";
+        std::string first = (local_seat ? local_players : players_) == 3 ? TX("TROIS JOUEURS") : (local_seat || players_ == 2) ? TX("DEUX JOUEURS") : "";
 #ifdef M2_GAME_VERSION
         if (first.empty()) first = "VERSION " M2_SHOWN_VERSION; // la version du jeu (07/12)
 #endif

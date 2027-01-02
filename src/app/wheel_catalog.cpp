@@ -60,6 +60,9 @@ const Model kModels[] = {
     {"thrustmaster-tsxw-init", "Thrustmaster", "TS-XW (initial mode)", 0x044f, 0xb691, Role::Base},
     {"thrustmaster-tsxw", "Thrustmaster", "TS-XW", 0x044f, 0xb692, Role::Base},
     {"thrustmaster-t248", "Thrustmaster", "T248", 0x044f, 0xb696, Role::Base},
+    // Manual choices for shared USB identities. Keep existing saved ids.
+    {"thrustmaster-t598", "Thrustmaster", "T598", 0, 0, Role::Base},
+    {"thrustmaster-th8a", "Thrustmaster", "TH8A USB", 0, 0, Role::Shifter},
 
     {"moza-r16-r21", "MOZA", "R16 / R21", 0x346e, 0x0000, Role::Base},
     {"moza-r9", "MOZA", "R9", 0x346e, 0x0002, Role::Base},
@@ -126,6 +129,22 @@ const char *brand_of_vendor(uint16_t vendor) {
 
 const Model &identify(uint16_t vendor, uint16_t product, const char *name, bool is_gamepad, bool &exact) {
     exact = false;
+    if (vendor == 0x044f) {
+        // A T598 in PC mode may expose the T248 PID and a generic
+        // "Advance Racer" name. The ID alone does not identify the base.
+        if (contains(name, "th8a")) return exact = true, *model_by_id("thrustmaster-th8a");
+        if (product == 0xb660) return generic(Role::Shifter);
+        if (contains(name, "t598") || contains(name, "t-598") || contains(name, "t 598"))
+            return exact = true, *model_by_id("thrustmaster-t598");
+        // PS Mode 1 on Linux can mimic the T300 RS. Keep explicit names.
+        if (product == 0xb66d && !contains(name, "t300")) return generic(Role::Base);
+        if (product == 0xb696 && !contains(name, "t248")) return generic(Role::Base);
+        // Initial Xbox-compatible mode has also been reported as B691.
+        if (product == 0xb691 && !contains(name, "ts-xw") && !contains(name, "ts xw"))
+            return generic(Role::Base);
+        // B6A1 appears in game presets. No local hardware confirmation.
+        if (product == 0xb6a1 || product == 0xb6a5) return generic(Role::Base);
+    }
     for (const Model &m : kModels)
         if (m.vendor && m.vendor == vendor && m.product == product) return exact = true, m;
     // Separate units, by name: the order matters ("shifter" before "pedal").

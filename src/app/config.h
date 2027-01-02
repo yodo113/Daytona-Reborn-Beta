@@ -26,6 +26,9 @@ struct Config {
         return draws_hardware_renderer(session_software, renderer == "hardware");
     }
     bool fullscreen = false;
+    bool window_borderless = false; // separate from desktop/exclusive fullscreen
+    std::string local_duo, local_trio; // checked against live inputs before every start
+    int window_4k = 0; // 0: ordinary window, 1..3 adjacent UHD widths
     bool hide_cursor = false; // no mouse cursor while the game plays; it shows again in the launcher
     // Exclusive fullscreen in this mode ("WxH@Hz", with "*density" when not
     // 1), or "" for borderless at the desktop's mode.

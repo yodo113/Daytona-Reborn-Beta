@@ -467,6 +467,24 @@ msgstr ""
 "软件渲染：由处理器计算 3D，与街机主板相同。硬件渲染：\n"
 "由显卡计算，仍在开发，画面接近原版但尚未逐像素一致。"
 
+msgid "Fenêtre sans bordure (Ctrl + F11)"
+msgstr "无边框窗口 (Ctrl + F11)"
+
+msgid "Maj + glisser pour déplacer la fenêtre sans cadre. Ctrl + Maj + F11 pour revenir à une fenêtre normale."
+msgstr "按住 Shift 拖动无边框窗口。按 Ctrl + Shift + F11 恢复普通窗口。"
+
+msgid "Fenêtre standard"
+msgstr "普通窗口"
+
+msgid "Taille de la fenêtre"
+msgstr "窗口大小"
+
+msgid "Adapte le format à la fenêtre. Pour plusieurs écrans, étendez le bureau Windows."
+msgstr "根据窗口调整画面比例。使用多个显示器时，请在 Windows 中选择扩展桌面。"
+
+msgid "Taille indisponible sur ce bureau. Vérifiez la disposition des écrans."
+msgstr "此尺寸超出桌面范围。请检查显示器排列。"
+
 msgid "Plein écran"
 msgstr "全屏"
 
@@ -1804,8 +1822,8 @@ msgstr "暂停"
 msgid "VOL"
 msgstr "音量"
 
-msgid "Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."
-msgstr "在主界面选择 2 人或 3 人，然后点击开始。赛道为白天的 Beginner。双人时可使用两个手柄，无需连接方向盘。其他情况下，1 号玩家使用键盘或方向盘，其余玩家各用一个手柄。"
+msgid "À l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Attribuez une fenêtre et une commande à chacun. Appuyez sur un bouton pour identifier la commande. Ctrl + F4 rappelle les numéros des fenêtres. Course de jour sur Beginner."
+msgstr "在主界面选择 2 或 3 名玩家，然后选择开始游戏。为每位玩家分配一个窗口和一个控制器。按下任意按钮即可识别控制器。按 Ctrl + F4 显示窗口编号。比赛在 Beginner 赛道的白天进行。"
 
 msgid "Annonces de course"
 msgstr "比赛播报"
@@ -1989,3 +2007,69 @@ msgstr "导入失败。请检查光盘并查看 garage-import.log。"
 
 msgid "Les outils de conversion peuvent être téléchargés au premier import."
 msgstr "首次导入可能会下载转换工具。"
+
+msgid "Fenêtre %d"
+msgstr "窗口 %d"
+
+msgid "Écran %d"
+msgstr "屏幕 %d"
+
+msgid "Commande déconnectée"
+msgstr "控制器已断开"
+
+msgid "Joueurs et commandes"
+msgstr "玩家和控制器"
+
+msgid "Écran partagé"
+msgstr "分屏"
+
+msgid "Un écran par joueur"
+msgstr "每位玩家一个屏幕"
+
+msgid "Appuyez sur un bouton pour repérer votre commande."
+msgstr "按下按键以识别控制器。"
+
+msgid "Gauche"
+msgstr "左侧"
+
+msgid "Droite"
+msgstr "右侧"
+
+msgid "Centre"
+msgstr "中间"
+
+msgid "Joueur %d"
+msgstr "玩家 %d"
+
+msgid "Choisir une commande"
+msgstr "选择控制器"
+
+msgid "Configurez la direction dans Volants avant de jouer."
+msgstr "请先在方向盘设置中配置转向。"
+
+msgid "Choisissez une commande distincte pour chaque joueur."
+msgstr "请为每位玩家选择不同的控制器。"
+
+msgid "Ctrl + F4 affiche les numéros dans toutes les fenêtres."
+msgstr "按 Ctrl + F4 在所有窗口中显示编号。"
+
+msgid "Lancer la course"
+msgstr "开始比赛"
+
+msgid "DEUX JOUEURS"
+msgstr "双人游戏"
+
+msgid "Choisissez Jouer pour attribuer les deux fenêtres et les commandes. Un écran partagé ou deux écrans."
+msgstr "选择开始游戏以分配窗口和控制器。支持分屏或两个屏幕。"
+
+msgid "Choisissez Jouer pour attribuer les trois fenêtres et les commandes. Un écran partagé ou trois écrans."
+msgstr "选择开始游戏以分配窗口和控制器。支持分屏或三个屏幕。"
+
+msgid "Non attribué"
+msgstr "未分配"
+
+msgid "Deux commandes impossibles à distinguer. Vérifiez les ports USB."
+msgstr "无法区分两个设备。请检查 USB 端口。"
+
+msgid "Impossible d’ouvrir la ROM arcade. Vérifiez son emplacement dans les réglages du jeu."
+msgstr "无法打开街机 ROM。请在游戏设置中检查文件路径。"

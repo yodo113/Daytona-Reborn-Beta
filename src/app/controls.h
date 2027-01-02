@@ -109,6 +109,14 @@ struct Binding {
     SDL_Scancode key = SDL_SCANCODE_UNKNOWN;
     PadInput pad;
     JoyInput joy;
+    // Additional digital inputs are opt-in for the six gearbox actions.
+    // Keep the primary input in the legacy .joy field.
+    std::vector<JoyInput> extra;
+    const JoyInput &input(size_t i) const { return i == 0 ? joy : extra[i - 1]; }
+    void replace_joy(const JoyInput &in) { joy = in; extra.clear(); }
+    bool add_button(const JoyInput &in);
+    void remove_input(size_t i);
+    float joystick_value(const Devices &d, float zone) const;
 };
 
 struct Controls {
@@ -116,7 +124,15 @@ struct Controls {
     bool touch_steering = false;
     Binding bind[kNumActions];
     float deadzone = 0.08f;       // gamepad axis dead zone, capped at 2% for triggers
-    float joy_deadzone = 0.02f;   // joystick (wheel, pedal) axis dead zone
+    float joy_deadzone = 0.02f;   // wheel / joystick, separate from pedals
+    float accelerator_deadzone = 0.02f;
+    float brake_deadzone = 0.02f;
+    float axis_deadzone(Action a) const {
+        return a == Accelerate ? accelerator_deadzone : a == Brake ? brake_deadzone : joy_deadzone;
+    }
+    static uint8_t steering_adc(float normalized);
+    // 0 = no direct selection, -1 = overlapping contacts.
+    int direct_gear(const bool *keys, const Devices &d) const;
     float wheel_sensitivity = 1.0f; // response curve, 0.25..3; 1 is linear
     // Linear share of the stick response (0.25..1), blended with a cubic
     // curve for finer adjustments near centre. Both reach full lock.

@@ -225,15 +225,19 @@ With every enhancement off the build is the game as MAME runs it; parity checks 
 | Option | Approach | Risk |
 | --- | --- | --- |
 | Internal resolution | Render 3D at N× or window size | Low |
-| Widescreen | **Done** (launcher: 16:10, 16:9, 21:9). Same focal length, viewport widened: the geometrizer's side clip planes and the rasterizer's clip move out by a margin for full-width viewports, the 3D layer is drawn margin-shifted into a wider buffer, tilemaps (HUD, text) stay 496 wide in the centre, and the side margins continue the back tilemaps in 3D scenes (drawn margin to margin with draw()'s own scroll, layer-split and mask rules) or each row's edge colours on 2D screens. Option "HUD at the screen edges": the race HUD's side groups move out by the margin, decided per item (front-layer pixels grouped into blobs; a blob moves only if wholly inside a group, so banners crossing a group stay whole), plus the condition panel's own overlay quads (the polygons at its box's sort z inside its outline), only while that box is on screen. The scenery list includes nearby cells omitted by the game's narrow directional mask and retains course exclusions and the original selected-cell order | Widening selection can increase object-list work; the geometrizer still clips to the view |
+| Widescreen | **Done** (launcher supports 16:10, 16:9, 21:9, 32:9 and 48:9). Same focal length, viewport widened: the geometrizer's side clip planes and the rasterizer's clip move out by a margin for full-width viewports, the 3D layer is drawn margin-shifted into a wider buffer, tilemaps (HUD, text) stay 496 wide in the centre, and the side margins continue the back tilemaps in 3D scenes (drawn margin to margin with draw()'s own scroll, layer-split and mask rules) or each row's edge colours on 2D screens. Option "HUD at the screen edges": the race HUD's side groups move out by the margin, decided per item (front-layer pixels grouped into blobs; a blob moves only if wholly inside a group, so banners crossing a group stay whole), plus the condition panel's own overlay quads (the polygons at its box's sort z inside its outline), only while that box is on screen. The scenery list includes nearby cells omitted by the game's narrow directional mask and retains course exclusions and the original selected-cell order | Widening selection can increase object-list work; the geometrizer still clips to the view |
 | Draw distance and polygon budget | **Scenery done** (launcher slider: Shortest, Shorter, Default, Further, Furthest; polygon budget: Automatic or Custom; `m2run --draw-distance/--draw-budget`). The game draws scenery by course cell: a 16x16 grid, the 5x5 cells around the car filtered by visibility masks into a list (0x16f74..0x17070; count 0x5016c0, cells from 0x5016c1, room for 63), then object lists until a per-frame cost allowance (0x5010f4, 5000 at boot) is exceeded. At native height, Automatic uses `max(ceil(5000 * max(width, 496) / 496), 5000 * (1 + max(draw_distance, 0)))`, capped at 1,000,000. This gives 5,000 at original width, 6,875 at 16:9 and 9,033 at 21:9 with Default distance. A positive Custom allowance overrides that calculation. The road is a separate 14-section window (0x13f5c: 5 behind, 8 ahead) shared with game logic and is unchanged | Further adds scenery but not road; cost allowance measures object metadata rather than visible polygon count |
 | Texture filtering | Bilinear/anisotropic on atlases | Low; atlas padding needed |
 | High frame rate | Interpolate display lists between frames | High; logic stays at native rate |
 | MSAA | Standard multisample target | Low |
 
 The headless `m2run` and `m2gpushot` tools can exercise the same scenery
-selection and automatic budget at 32:9. The launcher remains limited to 21:9
-until the wider view's sky boundary and presentation are addressed.
+selection and automatic budget at 32:9. The launcher and the solo race already
+support flat panoramas through 48:9. The Windows window presets map one,
+two or three UHD widths to the existing 16:9, 32:9 or 48:9 view. A borderless
+window stays on the extended desktop. Only the fullscreen switch uses an
+SDL fullscreen mode. Window size is independent of internal resolution.
+The offline angled view study is separate from this single-camera path.
 
 ## Audio, inputs, force feedback, link play
 

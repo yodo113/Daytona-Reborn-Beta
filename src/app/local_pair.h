@@ -1,6 +1,7 @@
 #pragma once
 #include "app/controls.h"
 #include "app/local_duo.h"
+#include "app/local_assignment.h"
 #ifdef _WIN32
 #include "local_cable.h"
 #endif
@@ -43,6 +44,7 @@ struct LocalPair {
   }
   int seat = 0, seats = 2;
   app::LocalDuoPads duo_pads;
+  app::local::Route route;
   SDL_JoystickID menu_pad = 0;
   bool test = false;
   bool raced = false, finished = false;
@@ -66,6 +68,10 @@ struct LocalPair {
     if (s && s[0] >= '1' && s[0] < '1' + seats && s[1] == 0)
       seat = *s - '0';
     test = seat && std::getenv("DAYTONA_LOCAL_TEST");
+    if(seat) if(const char *p=std::getenv("DAYTONA_LOCAL_PLAN")) {
+      route.plan=app::local::Plan::read(p,seats);
+      if(!route.active()) throw std::runtime_error("Invalid local input plan");
+    }
     if (seat)
       if (auto p = std::getenv("DAYTONA_LOCAL_LOG"))
         trace = std::fopen(p, "w");
@@ -75,6 +81,29 @@ struct LocalPair {
     if (trace)
       std::fclose(trace);
   }
+#ifdef _WIN32
+  std::string session_tag;
+  HWND local_hwnd=nullptr;
+  void register_view(SDL_Window *win) {
+    if(!route.active())return;
+    const char *session=std::getenv("DAYTONA_LOCAL_SESSION");
+    if(!session || !*session)return;
+    const auto handle=static_cast<HWND>(SDL_GetPointerProperty(
+        SDL_GetWindowProperties(win),SDL_PROP_WINDOW_WIN32_HWND_POINTER,nullptr));
+    if(!handle)return;
+    session_tag=std::string("Daytona.View.")+session;
+    if(SetPropA(handle,session_tag.c_str(),reinterpret_cast<HANDLE>(handle))) local_hwnd=handle;
+  }
+  bool local_foreground() const {
+    const auto top=GetForegroundWindow();
+    return local_hwnd && top && !IsIconic(top) && IsWindowVisible(top) &&
+           GetPropA(top,session_tag.c_str())==reinterpret_cast<HANDLE>(top);
+  }
+  void unregister_view() {
+    if(local_hwnd)RemovePropA(local_hwnd,session_tag.c_str());
+    local_hwnd=nullptr;
+  }
+#endif
   void place(SDL_Window *win) {
     if (!seat)
       return;
@@ -86,15 +115,17 @@ struct LocalPair {
       return;
     }
     if (list && n) {
-      auto id = list[n >= seats ? seat - 1 : 0];
+      const bool shared = n<seats || (route.active() && route.plan.shared);
+      const int pos = route.active() ? route.plan.slot[seat-1] : seat-1;
+      auto id = list[shared ? 0 : pos];
       SDL_Rect area{};
       if (SDL_GetDisplayBounds(id, &area)) {
-        if (n < seats) {
+        if (shared) {
           const int slot = area.w / seats;
           const int height = std::min(area.h, slot * 9 / 16);
-          area.x += slot * (seat - 1);
+          area.x += slot * pos;
           area.y += (area.h - height) / 2;
-          area.w = slot;
+          area.w = pos==seats-1 ? area.w-slot*pos : slot;
           area.h = height;
         }
         SDL_SetWindowPosition(win, area.x, area.y);
@@ -149,7 +180,7 @@ struct LocalPair {
     if (mode == 22 && !finished) {
       raced = true;
       ++raceTicks;
-      if (!test && seat == 1 && !keyboard_focused && window) {
+      if (!test && (route.active() && route.plan.uses("K") ? route.keyboard : seat==1) && !keyboard_focused && window) {
         SDL_RaiseWindow(window);
         keyboard_focused = true;
       }
@@ -171,7 +202,7 @@ struct LocalPair {
       SDL_UpdateJoysticks();
     }
     app::Devices own;
-    if (seat == 1) {
+    if (!route.active() && seat == 1) {
       for (auto j : devices.joys) {
         const auto id = SDL_GetJoystickID(j);
         const bool wheel_type =
@@ -179,7 +210,7 @@ struct LocalPair {
         if ((wheel_type || !SDL_IsGamepad(id)) && (!test || j == wheel))
           own.joys.push_back(j);
       }
-    } else if (seats == 3) {
+    } else if (!route.active() && seats == 3) {
       std::vector<SDL_Gamepad *> candidates;
       for (auto p : devices.pads) {
         auto *joy = SDL_GetGamepadJoystick(p);
@@ -189,7 +220,7 @@ struct LocalPair {
       }
       own.add_pad(duo_pads.choose_trio(seat, std::move(candidates)));
     }
-    if (seats == 2) {
+    if (!route.active() && seats == 2) {
       app::Devices simulated;
       if (test) {
         simulated.joys.push_back(wheel);
@@ -202,9 +233,12 @@ struct LocalPair {
         if (SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL) has_wheel = true;
       own.add_pad(duo_pads.choose(seat, available, has_wheel));
     }
-    menu_pad = own.pad ? SDL_GetGamepadID(own.pad) : 0;
+    route.refresh(seat,devices,c);
+    const auto &assigned = route.active() ? route.own : own;
+    menu_pad = assigned.pad ? SDL_GetGamepadID(assigned.pad) : 0;
+    const bool keyboard = route.active() ? route.keyboard : seat==1;
     auto result = c.sample(
-        seat == 1 && !test ? SDL_GetKeyboardState(nullptr) : nullptr, own);
+        keyboard && !test ? SDL_GetKeyboardState(nullptr) : nullptr, assigned);
     // Local PC players share the cabinet transport, not its maintenance menu.
     app::filter_pc_controls(result);
     if (!raced) result = {};

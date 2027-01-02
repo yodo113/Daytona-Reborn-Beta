@@ -2,7 +2,7 @@ name|English|Français|Deutsch|Español|Português|Italiano|Русский|简�
 start|Start|Démarrage|Start|Inicio|Início|Avvio|Запуск|启动|起動|시작|التشغيل
 compat|Compatibility|Compatibilité|Kompatibilität|Compatibilidad|Compatibilidade|Compatibilità|Совместимость|兼容性|互換性|호환성|التوافق
 gfx|Graphics|Graphismes|Grafik|Gráficos|Gráficos|Grafica|Графика|图形|グラフィック|그래픽|الرسومات
-edition|Windows · 0.18.5|Windows · 0.18.5|Windows · 0.18.5|Windows · 0.18.5|Windows · 0.18.5|Windows · 0.18.5|Windows · 0.18.5|Windows · 0.18.5|Windows · 0.18.5|Windows · 0.18.5|Windows · 0.18.5
+edition|Windows · 0.18.6|Windows · 0.18.6|Windows · 0.18.6|Windows · 0.18.6|Windows · 0.18.6|Windows · 0.18.6|Windows · 0.18.6|Windows · 0.18.6|Windows · 0.18.6|Windows · 0.18.6|Windows · 0.18.6
 help|Support|Assistance|Hilfe|Asistencia|Suporte|Assistenza|Помощь|帮助|サポート|도움말|المساعدة
 scan|Refresh|Actualiser|Aktualisieren|Actualizar|Atualizar|Aggiorna|Обновить|刷新|更新|새로 고침|تحديث
 busy|Checking local files…|Vérification locale…|Lokale Prüfung…|Comprobando archivos…|Verificando arquivos…|Verifica locale…|Проверка файлов…|正在检查本地文件…|ファイルを確認中…|로컬 파일 확인 중…|جارٍ فحص الملفات المحلية…

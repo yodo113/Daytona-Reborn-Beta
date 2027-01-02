@@ -31,17 +31,23 @@ bool on_device(const JoyInput &in, SDL_Joystick *j) {
 
 bool is_axis_action(int a) { return a == SteerLeft || a == SteerRight || a == Accelerate || a == Brake; }
 
+int input_slot(const Binding &b, SDL_Joystick *j, int kind, int index, int mask) {
+    for (size_t i = 0; i <= b.extra.size(); ++i) {
+        const JoyInput &in = b.input(i);
+        if (in.index != index || !on_device(in, j)) continue;
+        if ((kind == InButton && in.kind == JoyInput::Button) ||
+            (kind == InHat && in.kind == JoyInput::Hat && in.mask == mask) ||
+            (kind == InAxis && in.kind == JoyInput::Axis)) return int(i);
+    }
+    return -1;
+}
+
 // The actions this device's input gives (one entry each).
 std::vector<int> actions_for(const Controls &c, SDL_Joystick *j, int kind, int index, int mask, bool from_home) {
     std::vector<int> out;
     for (int a = 0; a < kNumActions; a++) {
         if (from_home && cabinet_only(a)) continue;
-        const JoyInput &in = c.bind[a].joy;
-        if (!on_device(in, j) || in.index != index) continue;
-        if ((kind == InButton && in.kind == JoyInput::Button) ||
-            (kind == InHat && in.kind == JoyInput::Hat && in.mask == mask) ||
-            (kind == InAxis && in.kind == JoyInput::Axis))
-            out.push_back(a);
+        if (input_slot(c.bind[a], j, kind, index, mask) >= 0) out.push_back(a);
     }
     return out;
 }
@@ -263,6 +269,12 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
     if (!exact && !pick)
         ImGui::TextWrapped("%s", TXF("Modèle non reconnu%s : profil générique. Choisissez le modèle ci-dessous s'il figure dans la liste.",
                                      *wheels::brand_of_vendor(vid) ? (std::string(" (") + wheels::brand_of_vendor(vid) + ")").c_str() : "").c_str());
+    if (vid == 0x044f && !exact && !pick) {
+        if (pid == 0xb696) ImGui::TextDisabled("%s", "044F:B696   T248 / T598 ?");
+        if (pid == 0xb66d) ImGui::TextDisabled("%s", "044F:B66D   T300 RS / T598 ?");
+        if (pid == 0xb691) ImGui::TextDisabled("%s", "044F:B691   TS-XW / T598 ?");
+        if (pid == 0xb6a1 || pid == 0xb6a5) ImGui::TextDisabled("%s", "Thrustmaster T598 ?");
+    }
     if (model.role == wheels::Role::Base)
         ImGui::TextDisabled("%s", TX("La jante envoie ses boutons par la base : SDL ne dit pas quelle jante est montée."));
     ImGui::SetNextItemWidth(std::min(380 * k, column - ImGui::CalcTextSize(TX("Modèle")).x - 24 * z));
@@ -402,14 +414,34 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
             if (from_home && cabinet_only(a)) continue;
             if ((popup_kind_ == InAxis) != is_axis_action(a)) continue;
             if (!ImGui::Selectable(action_name(Action(a)), std::find(acts.begin(), acts.end(), a) != acts.end())) continue;
-            if (popup_kind_ == InButton) c.bind[a].joy = JoyInput::button(selected_, popup_index_);
-            else if (popup_kind_ == InHat) c.bind[a].joy = JoyInput::hat(selected_, popup_index_, popup_mask_);
+            if (popup_kind_ == InButton && std::find(acts.begin(), acts.end(), a) != acts.end()) continue;
+            if (popup_kind_ == InButton) c.bind[a].replace_joy(JoyInput::button(selected_, popup_index_));
+            else if (popup_kind_ == InHat) c.bind[a].replace_joy(JoyInput::hat(selected_, popup_index_, popup_mask_));
             else capture_.start(a, BindingCapture::Joy, devices, selected_); // an axis is calibrated by moving it
             cfg.save();
         }
+        // Plain entries replace the mapping. Only "+" appends a button.
+        if (popup_kind_ == InButton) {
+            bool heading = false;
+            for (int a = Gear1; a <= GearDown; ++a) {
+                Binding &b = c.bind[a];
+                if (b.joy.kind != JoyInput::Button || b.extra.size() >= 3 ||
+                    std::find(acts.begin(), acts.end(), a) != acts.end()) continue;
+                if (!heading) ImGui::Separator();
+                heading = true;
+                const std::string label = std::string("+ ") + action_name(Action(a)) +
+                                          "  (" + std::to_string(b.extra.size() + 2) + "/4)";
+                if (ImGui::Selectable(label.c_str()) && b.add_button(JoyInput::button(selected_, popup_index_)))
+                    cfg.save();
+            }
+        }
         ImGui::Separator();
         if (ImGui::Selectable(TX("Aucune fonction"))) {
-            for (int a : acts) c.bind[a].joy = JoyInput{};
+            for (int a : acts) {
+                Binding &b = c.bind[a];
+                const int assigned = input_slot(b, j, popup_kind_, popup_index_, popup_mask_);
+                if (assigned >= 0) b.remove_input(size_t(assigned));
+            }
             cfg.save();
         }
         ImGui::EndPopup();
@@ -434,13 +466,16 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
     for (int a = 0; a < kNumActions; a++)
         for (int b = a + 1; b < kNumActions; b++) {
             if (from_home && (cabinet_only(a) || cabinet_only(b))) continue;
-            const JoyInput &x = c.bind[a].joy, &y = c.bind[b].joy;
-            if (x.kind == JoyInput::None || x.kind != y.kind || x.index != y.index || !same_model(x.guid, y.guid)) continue;
-            if (x.kind == JoyInput::Hat && x.mask != y.mask) continue;
-            if (x.kind == JoyInput::Axis && (x.full > x.rest) != (y.full > y.rest)) continue;
-            ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "%s",
-                               TXF("Conflit : %s et %s sur la même commande (%s).", action_name(Action(a)),
-                                   action_name(Action(b)), x.describe(devices).c_str()).c_str());
+            for (size_t xi = 0; xi <= c.bind[a].extra.size(); ++xi)
+                for (size_t yi = 0; yi <= c.bind[b].extra.size(); ++yi) {
+                    const JoyInput &x = c.bind[a].input(xi), &y = c.bind[b].input(yi);
+                    if (x.kind == JoyInput::None || x.kind != y.kind || x.index != y.index || !same_model(x.guid, y.guid)) continue;
+                    if (x.kind == JoyInput::Hat && x.mask != y.mask) continue;
+                    if (x.kind == JoyInput::Axis && (x.full > x.rest) != (y.full > y.rest)) continue;
+                    ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "%s",
+                                       TXF("Conflit : %s et %s sur la même commande (%s).", action_name(Action(a)),
+                                           action_name(Action(b)), x.describe(devices).c_str()).c_str());
+                }
         }
 
     // The race's own values: same bindings, same computation.
@@ -448,16 +483,33 @@ WheelScreen::Result WheelScreen::draw(Config &cfg, const Devices &devices, bool 
     const bool *keys = SDL_GetKeyboardState(nullptr);
     const float steer = c.value(SteerRight, keys, devices) - c.value(SteerLeft, keys, devices);
     gauge(TX("Braquage"), c.steer_invert ? -steer : steer, true, k);
-    gauge(TX("Accélérateur"), c.value(Accelerate, keys, devices), false, k);
-    gauge(TX("Frein"), c.value(Brake, keys, devices), false, k);
+    // Compare this wheel's raw signal with the combined steering command.
+    // Skip unmapped axes and never assume that axis zero is the wheel.
+    int shown_axis = -1;
+    for (Action a : {SteerLeft, SteerRight}) {
+        const JoyInput &axis = c.bind[a].joy;
+        if (axis.kind != JoyInput::Axis || axis.index < 0 || axis.index >= na ||
+            axis.index == shown_axis || devices.find(axis.guid) != j) continue;
+        shown_axis = axis.index;
+        ImGui::Text("SDL #%d  %+d    %s   ADC %d   [32 ... 128 ... 224]",
+                    axis.index + 1, int(SDL_GetJoystickAxis(j, axis.index)),
+                    TX("Direction"), int(Controls::steering_adc(c.steer_invert ? -steer : steer)));
+    }
+    for (Action a : {Accelerate, Brake}) {
+        const float pedal = c.value(a, keys, devices);
+        gauge(a == Accelerate ? TX("Accélérateur") : TX("Frein"), pedal, false, k);
+        const JoyInput &axis = c.bind[a].joy;
+        if (axis.kind == JoyInput::Axis && axis.index >= 0 && axis.index < na && devices.find(axis.guid) == j)
+            ImGui::Text("SDL #%d  %+d    %.1f %%", axis.index + 1,
+                        int(SDL_GetJoystickAxis(j, axis.index)), 100.f * pedal);
+    }
     {
-        int gear = 0;
-        for (int g = 0; g < 4; g++)
-            if (c.value(Action(Gear1 + g), keys, devices) > 0.5f) gear = g + 1;
-        const bool h = c.bind[Gear1].joy.kind != JoyInput::None || c.bind[Gear2].joy.kind != JoyInput::None;
+        const int gear = c.direct_gear(keys, devices);
+        bool h = false;
+        for (int g = Gear1; g <= Gear4; ++g) h |= c.bind[g].joy.kind != JoyInput::None;
         const bool seq = c.bind[GearUp].joy.kind != JoyInput::None || c.bind[GearDown].joy.kind != JoyInput::None;
         ImGui::Text("%s", TXF("Levier : %s   Grille en H : %s   Séquentiel : %s%s",
-                              h ? TXL("affecté") : TXL("non affecté"), gear ? std::to_string(gear).c_str() : "N",
+                              h ? TXL("affecté") : TXL("non affecté"), gear < 0 ? "!" : gear ? std::to_string(gear).c_str() : "N",
                               c.value(GearUp, keys, devices) > 0.5f ? "+" : c.value(GearDown, keys, devices) > 0.5f ? "-" : "o",
                               seq ? "" : TXL(" (non affecté)")).c_str());
     }

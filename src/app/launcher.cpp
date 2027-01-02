@@ -1,6 +1,7 @@
 #include "app/dvc.h"
 #include "app/choix.h"
 #include "app/launcher.h"
+#include "app/panorama.h"
 #include "app/arcade_style.h"
 #include "app/language_menu.h"
 #include "app/hud_editor.h"
@@ -226,10 +227,13 @@ bool Launcher::wheel_paddle(const SDL_Event &e, int &step) const {
     if (!j) return false;
     const std::string guid = joystick_guid(j);
     for (int a : {int(GearDown), int(GearUp)}) {
-        const JoyInput &b = cfg_.controls.bind[a].joy;
-        if (b.kind == JoyInput::Button && b.index == e.jbutton.button && same_model(b.guid, guid)) {
-            step = a == GearUp ? 1 : -1;
-            return true;
+        const Binding &binding = cfg_.controls.bind[a];
+        for (size_t i = 0; i <= binding.extra.size(); ++i) {
+            const JoyInput &b = binding.input(i);
+            if (b.kind == JoyInput::Button && b.index == e.jbutton.button && same_model(b.guid, guid)) {
+                step = a == GearUp ? 1 : -1;
+                return true;
+            }
         }
     }
     return false;
@@ -791,11 +795,41 @@ void Launcher::page_display(float) {
             }
             arcade::explain(TX("Logiciel : la 3D est calculée par le processeur, comme sur la carte d'arcade. Matériel :\n"
                                 "par la carte graphique ; en développement, très proche mais pas encore exact au pixel près."));
-            if (arcade::Checkbox(TX("Plein écran"), &cfg_.fullscreen)) {
-                SDL_SetWindowFullscreen(window_, cfg_.fullscreen);
+            bool fullscreen = cfg_.fullscreen;
+            if (arcade::Checkbox(TX("Plein écran"), &fullscreen) && SDL_SetWindowFullscreen(window_, fullscreen)) {
+                cfg_.fullscreen = fullscreen;
                 cfg_.save();
             }
             arcade::explain("%s", TX("Le jeu occupe tout l'écran."));
+#if defined(_WIN32) && !defined(M2_MOBILE)
+            if (!cfg_.fullscreen) {
+                bool hide = cfg_.window_borderless;
+                if (arcade::Checkbox(TX("Fenêtre sans bordure (Ctrl + F11)"), &hide) &&
+                    panorama::frame(window_, cfg_, hide)) cfg_.save();
+                arcade::explain("%s", TX("Maj + glisser pour déplacer la fenêtre sans cadre. Ctrl + Maj + F11 pour revenir à une fenêtre normale."));
+                const char *sizes[] = {TX("Fenêtre standard"), "4K   3840 x 2160", "2 x 4K   7680 x 2160", "3 x 4K   11520 x 2160"};
+                // Show actual client pixels, including mixed-screen and manual sizes.
+                // Choosing triple 4K should not resize twice on the way there.
+                int w = 0, h = 0;
+                SDL_GetWindowSizeInPixels(window_, &w, &h);
+                char pixels[48];
+                std::snprintf(pixels, sizeof pixels, "%d x %d", w, h);
+                if (arcade::BeginCombo(TX("Taille de la fenêtre"), pixels)) {
+                    for (int i = 0; i < IM_ARRAYSIZE(sizes); ++i) {
+                        if (!ImGui::Selectable(sizes[i], i == cfg_.window_4k)) continue;
+                        window_unavailable_ = !panorama::preset(window_, cfg_, i);
+                        if (!window_unavailable_) {
+                            cfg_.aspect = panorama::formats[i];
+                            cfg_.save();
+                        }
+                    }
+                    arcade::EndCombo();
+                }
+                arcade::explain("%s", TX("Adapte le format à la fenêtre. Pour plusieurs écrans, étendez le bureau Windows."));
+                if (window_unavailable_)
+                    ImGui::TextWrapped("%s", TX("Taille indisponible sur ce bureau. Vérifiez la disposition des écrans."));
+            }
+#endif
             if (arcade::Checkbox(TX("Cacher la souris pendant le jeu"), &cfg_.hide_cursor)) cfg_.save();
             arcade::explain(TX("Pas de pointeur de souris pendant la partie. Il revient quand ce lanceur\n"
                                   "s'ouvre (Échap) et disparaît de nouveau avec Reprendre."));
@@ -1179,7 +1213,7 @@ void Launcher::page_network(bool from_home, float u) {
 #ifdef _WIN32
     heading(TX("Joueurs sur ce PC"));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(760 * u, ImGui::GetContentRegionAvail().x));
-    ImGui::TextWrapped("%s", TX("Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."));
+    ImGui::TextWrapped("%s", TX("À l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Attribuez une fenêtre et une commande à chacun. Appuyez sur un bouton pour identifier la commande. Ctrl + F4 rappelle les numéros des fenêtres. Course de jour sur Beginner."));
     ImGui::PopTextWrapPos();
 #endif
     if (from_home) return; // manual cabinet wiring belongs to --arcade
@@ -1244,6 +1278,10 @@ void Launcher::page_controls(const Devices &devices, bool from_home, float u) {
             arcade::explain("%s", TX("À activer si la voiture tourne du mauvais côté."));
             if (arcade::SliderFloat(TX("Zone morte du volant (expérimental)"), &c.joy_deadzone, 0.0f, 0.4f, "%.2f")) cfg_.save();
             arcade::explain("%s", TX("Ignore les petits mouvements du volant près du centre."));
+            const std::string gas_zone = std::string(TX("Zone morte")) + " - " + TX("Accélérateur");
+            const std::string brake_zone = std::string(TX("Zone morte")) + " - " + TX("Frein");
+            if (arcade::SliderFloat(gas_zone.c_str(), &c.accelerator_deadzone, 0.0f, 0.4f, "%.2f")) cfg_.save();
+            if (arcade::SliderFloat(brake_zone.c_str(), &c.brake_deadzone, 0.0f, 0.4f, "%.2f")) cfg_.save();
             int wheel_sensitivity = int(c.wheel_sensitivity * 100.0f + 0.5f);
             if (arcade::SliderInt(TX("Sensibilité du volant"), &wheel_sensitivity, 25, 300, "%d%%")) {
                 c.wheel_sensitivity = float(wheel_sensitivity) / 100.0f;
@@ -1328,9 +1366,11 @@ void Launcher::page_controls(const Devices &devices, bool from_home, float u) {
                     if (ImGui::Button((jn + "###joy").c_str(), ImVec2(300 * u, 0))) capture_.start(a, BindingCapture::Joy, devices);
                     ImGui::SameLine();
                     if (ImGui::SmallButton(TX("effacer##joy"))) {
-                        c.bind[a].joy = JoyInput{};
+                        c.bind[a].replace_joy({});
                         cfg_.save();
                     }
+                    for (const JoyInput &extra : c.bind[a].extra)
+                        ImGui::TextWrapped("+ %s", extra.describe(devices).c_str());
                     ImGui::PopID();
                 }
                 ImGui::EndTable();

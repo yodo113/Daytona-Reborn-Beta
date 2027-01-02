@@ -7,6 +7,7 @@
 #include <process.h>
 #endif
 #include "app/config.h"
+#include "app/panorama.h"
 #include "app/dvc.h"
 #include "app/hdr_shadow.h"
 #include <cstdio>
@@ -23,7 +24,7 @@ int main() {
     // player, controls and vibrance settings written by the same serializer.
     {
         const char *keys[] = {
-            "fullscreen","skip_launcher","hide_cursor","hud_edges","stretch_backdrop","scenery_3d",
+            "fullscreen","window_borderless","skip_launcher","hide_cursor","hud_edges","stretch_backdrop","scenery_3d",
             "night_mode","glass_reflections","interpolate","cars_near_model","sun_shadows","sky_light",
             "rtx_dynamic_vibrance","magpie_preserve_color","magpie_pacing","hdr10","show_fps","mute",
             "race_announcements","pace_smooth","pace_sync_display","pace_vrr","player_enabled",
@@ -46,12 +47,17 @@ int main() {
             for (const char *key : keys) all << key << "=" << int(on) << "\n";
             std::istringstream source(all.str());
             disk.read(source);
+            disk.window_4k = on ? 3 : 0;
+            disk.local_duo="S.0K.1abababababababab";
+            disk.local_trio="M.2K.1abababababababab.0ffffffffffffffff";
             disk.native_vibrance = 60;
             disk.magpie_mode = on ? 1 : 0;
             disk.save();
             check(!disk.save_failed, "write complete settings");
             app::Config restart;
             restart.load();
+            check(restart.local_duo==disk.local_duo && restart.local_trio==disk.local_trio,"local controls persist separately");
+            check(restart.window_4k == (on ? 3 : 0) && restart.window_borderless == on, "window preferences restored");
             check(!restart.first_run && !restart.load_failed && restart.hdr10 == on &&
                   restart.native_vibrance == 60 && restart.magpie_mode == int(on), "restart with saved colour and HDR");
             std::ostringstream snapshot;
@@ -316,6 +322,35 @@ int main() {
             check(rect.x>=0 && rect.y>=0 && rect.x+rect.w<=w && rect.y+rect.h<=720,"player fits widescreen bounds");
         }
     }
+    {
+        using namespace app::panorama;
+        int w = 0, h = 0;
+        for (int n = 1; n <= 3; ++n) {
+            check(parse_size(std::to_string(n * 3840) + "x2160", w, h) && w == n * 3840 && h == 2160, "UHD spans");
+        }
+        check(parse_size("7680x4320", w, h), "legacy 8K window");
+        for (auto bad : {"0x1", "495x360", "11521x2160", "11520x4320", "9999999999999999x2160",
+                         "117x", "3840x2160z", "11520x-1", "7680x4321", "11520x2160x", "-1x2160"})
+            check(!parse_size(bad, w, h), "bad or oversized window");
+        app::Config malformed;
+        std::istringstream invalid("window_borderless=2\nwindow_4k=10\n");
+        malformed.read(invalid);
+        check(!malformed.window_borderless && !malformed.window_4k, "invalid preset is ignored");
+#ifdef _WIN32
+        SDL_Rect span{};
+        std::vector<SDL_Rect> displays{{0,0,3840,2160},{-3840,0,3840,2160},{3840,0,3840,2160}};
+        check(place(displays, 3, span) && span.x == -3840 && span.w == 11520 && span.h == 2160, "left of primary");
+        check(place(displays, 2, span) && span.x == 0 && span.w == 7680, "prefer current screen");
+        check(!place(displays, 4, span) && !place(displays, 0, span), "invalid display counts");
+        check(place({{0,-200,4096,2400}, {4096,0,3840,2160}}, 2, span) && span.y==0, "mixed heights");
+        check(place({{0,0,11520,2160}}, 3, span), "combined desktop");
+        check(!place({{0,0,3840,2160},{3850,0,3840,2160}}, 2, span), "gap");
+        check(!place({{0,0,3840,2160},{3840,1,3840,2160}}, 2, span), "missing scanline");
+        check(!place({{0,0,3440,1440},{3440,0,3840,2160}}, 2, span), "insufficient height");
+        check(!place({{0,0,3840,2160},{0,0,3840,2160}}, 2, span), "mirrored");
+        check(!place({{0,0,3840,2160}}, 3, span), "disconnected");
+#endif
+    }
     app::Config original;
     check(original.draw_budget == 0 && original.aspect_ratio() == 0, "new installs preserve original defaults");
     check(original.music_version == app::MusicVersion::Arcade && original.music_directory.empty(),
@@ -514,6 +549,38 @@ int main() {
         check(back.controls.bind[app::View1].joy.save() == "button:030000b70e0000002000000000007600:39",
               "wheel button binding survives save/load");
         check(back.input_log && back.wheel_model == "generic", "input trace and wheel model survive save/load");
+    }
+    {
+        app::Config wheelProfile;
+        std::istringstream oldZones("joy_deadzone=0.073\n");
+        wheelProfile.read(oldZones);
+        check(wheelProfile.controls.joy_deadzone == 0.073f && wheelProfile.controls.brake_deadzone == 0.073f &&
+              wheelProfile.controls.accelerator_deadzone == 0.073f, "legacy joystick zone migrates to both pedals");
+        std::istringstream mixed("brake_deadzone=0.13\njoy_deadzone=0\naccelerator_deadzone=0.07\n");
+        wheelProfile.read(mixed);
+        wheelProfile.wheel_model = "aaaa:thrustmaster-t598,bbbb:thrustmaster-t248";
+        std::istringstream buttons("gear_up.buttons=button:030000b70e0000002000000000007600:2,button:030000b70e0000002000000000007600:3\n"
+                                   "gear_up.joy=button:030000b70e0000002000000000007600:2\n");
+        wheelProfile.read(buttons);
+        std::ostringstream serialized;
+        wheelProfile.write(serialized);
+        app::Config back;
+        std::istringstream stream(serialized.str());
+        back.read(stream);
+        check(back.controls.joy_deadzone == 0 && back.controls.brake_deadzone == 0.13f &&
+              back.controls.accelerator_deadzone == 0.07f && back.wheel_model == wheelProfile.wheel_model,
+              "independent zones and manual device labels survive a reload");
+        const auto &up = back.controls.bind[app::GearUp];
+        check(up.joy.index == 2 && up.extra.size() == 1 && up.extra[0].index == 3,
+              "extra buttons reload, independent of order and without duplicates");
+        back.controls.set_defaults();
+        check(up.extra.empty(), "reset clears extra buttons");
+        std::istringstream reset(serialized.str());
+        back.read(reset);
+        std::istringstream malformed("brake_deadzone=NaN\njoy_deadzone=garbage\naccelerator_deadzone=inf\n");
+        back.read(malformed);
+        check(back.controls.joy_deadzone == 0 && back.controls.brake_deadzone == 0.13f &&
+              back.controls.accelerator_deadzone == 0.07f, "bad zones cannot poison controls");
     }
     return failures ? 1 : 0;
 }

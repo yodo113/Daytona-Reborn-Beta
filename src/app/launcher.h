@@ -141,6 +141,7 @@ private:
     Config &cfg_;
     bool focus_native_grade_ = false;
     int native_grade_ = -1; // -1 when the active display path cannot apply the grade.
+    bool window_unavailable_ = false;
     std::string hdr_status_;
     SDL_Window *window_;
     std::vector<rt::RomCheck> checks_;

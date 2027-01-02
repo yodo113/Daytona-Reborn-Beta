@@ -1,14 +1,27 @@
-[Support and Safe Mode · 0.18.5 beta](ASSISTANCE-WINDOWS.md)
+[Support and Safe Mode · 0.18.6 beta](ASSISTANCE-WINDOWS.md)
 
-# Daytona Reborn 0.18.5 beta for Windows
+# Daytona Reborn 0.18.6 beta for Windows
 
-Close the game and back up your profile before updating. From the [Windows release](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.18.5-beta), choose **Setup** for a first installation or **Update** for versions 0.15 through 0.18.4. Update looks for your existing ROM and asks for the install folder if needed. The new version uses the same player profile and keeps your added music. Your Dreamcast disc is reused too if it is still in the same place. Keep the previous installation until you have checked your saves and controls.
+Close the game and back up your profile before updating. From the [Windows release](https://github.com/yodo113/Daytona-Reborn-Beta/releases/tag/v0.18.6-beta), choose **Setup** for a first installation or **Update** for versions 0.15 through 0.18.5. Update looks for your existing ROM and asks for the install folder if needed. The new version uses the same player profile and keeps your added music. Your Dreamcast disc is reused too if it is still in the same place. Keep the previous installation until you have checked your saves and controls.
 
 Use the same version on all PCs for online play. Glass reflections are optional in Enhancements on Direct3D 12 and off by default.
 
+## Windows · Experimental panoramic window
+
+For local controller assignments, see the [0.18.6 testing guide](BETA-0.18.6.md). The following panoramic mode is for one driver.
+
+1. In Windows, select **Extend these displays** and arrange the screens from left to right. The window must fit on a continuous desktop area. Screen sizes can differ.
+2. Open **Settings → Picture and HUD → Display**, uncheck **Fullscreen** and enable **Borderless window** to remove the frame while staying on the extended desktop.
+3. **Window size** also sets the aspect ratio. Choose **4K** (3840 × 2160, 16:9), **2 × 4K** (7680 × 2160, 32:9) or **3 × 4K** (11520 × 2160, 48:9). If a size does not fit, pick a smaller one or resize the standard window with the frame visible.
+4. Use Direct3D 12 hardware rendering and native resolution to render at window resolution. These presets leave HDR and the renderer unchanged.
+
+**Ctrl + F11** toggles the frame in windowed mode. Hold **Shift** and drag to move the borderless window. **F11** toggles fullscreen. **Ctrl + Shift + F11** leaves fullscreen, restores a smaller framed window on the primary display and resets the aspect ratio to automatic.
+
+The frame choice and size preset are saved. Launching in windowed mode after a screen has been disconnected restores a standard window if the preset no longer fits. Manual positions and sizes are not saved. This is one flat panorama for one driver. Angled side views and adjustable FOV are separate projects.
+
 ## Import cars
 
-Open **Cars** on the home screen. Select **Saturn**, **Saturn CCE** or **Dreamcast**, then **Choose disc** and select your own image. All cars from that edition appear together. See the [beta guide](BETA-0.18.5.md) for tested formats and regions. Track selection is independent. If the import fails, keep the original file and check **garage-import.log**.
+Open **Cars** on the home screen. Select **Saturn**, **Saturn CCE** or **Dreamcast**, then **Choose disc** and select your own image. All cars from that edition appear together. See the [beta guide](BETA-0.18.6.md) for tested formats and regions. Track selection is independent. If the import fails, keep the original file and check **garage-import.log**.
 
 ## Choose three or eight tracks
 
@@ -28,7 +41,7 @@ Choose **No** for the three original tracks. Choose **Yes** for five more tracks
 3. When prompted, exit Daytona and wait for confirmation before opening it again. The game backs up the original executable as `daytona-arcade-backup.exe`. Your arcade ROM and profile stay in place.
 4. On relaunch, look for **5/5** and use **Verify tracks** to check the files. Choose a daytime solo race. If import fails, keep your files and check the log before trying again.
 
-After installation, open **Daytona Reborn 0.18.5** and use the track selector below **Play**. See the [local playlist guide](race-music.md) for music controls.
+After installation, open **Daytona Reborn 0.18.6** and use the track selector below **Play**. See the [local playlist guide](race-music.md) for music controls.
 
 [New features and local multiplayer](PROCHAINE-MISE-A-JOUR-WINDOWS.md)
 
@@ -49,7 +62,7 @@ Have your own *Daytona USA* Revision A ROM archive and an internet connection re
 
 Setup checks for **Git, CMake, Ninja and Python 3**, then for the **Visual Studio 2022 C++ Build Tools**, including **Clang and the Windows SDK**. The Build Tools provide the compiler without requiring the full Visual Studio IDE. On a clean PC, the SDK installs its components one at a time, which can take a while. Keep the setup window open. Setup reuses tools it already detects.
 
-Setup is faster since 0.18: on our test PC (Core i5-14500, tools already installed) it went from 11 min 23 s to 3 min 49 s, or 5 min 37 s with the Dreamcast tracks. The window shows the current step. A clean Windows system also has to install the tools, which can take hours: our test, made with an earlier version, took about four hours. Once setup creates the shortcut, open **Daytona Reborn 0.18.5** from the desktop.
+Setup is faster since 0.18: on our test PC (Core i5-14500, tools already installed) it went from 11 min 23 s to 3 min 49 s, or 5 min 37 s with the Dreamcast tracks. The window shows the current step. A clean Windows system also has to install the tools, which can take hours: our test, made with an earlier version, took about four hours. Once setup creates the shortcut, open **Daytona Reborn 0.18.6** from the desktop.
 
 Since 0.16.4, the setup window prints a line every minute while the Build Tools install, so you can see it is still working. Do not close it. If the install was cut short (window closed, PC shut down, internet lost), run Setup again: it resumes the unfinished Build Tools install. If Windows Installer is still busy from the interrupted install, Setup asks you to restart Windows and then resumes by itself after the restart.
 

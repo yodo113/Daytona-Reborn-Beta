@@ -467,6 +467,24 @@ msgstr ""
 "التصيير البرمجي يحسب المشهد ثلاثي الأبعاد بالمعالج كما في جهاز الأركيد.\n"
 "التصيير العتادي يستخدم بطاقة الرسوميات. لا يزال قيد التطوير مع فروق طفيفة على مستوى البكسل."
 
+msgid "Fenêtre sans bordure (Ctrl + F11)"
+msgstr "نافذة بلا حدود (Ctrl + F11)"
+
+msgid "Maj + glisser pour déplacer la fenêtre sans cadre. Ctrl + Maj + F11 pour revenir à une fenêtre normale."
+msgstr "اسحب مع الضغط على Shift لتحريك النافذة بلا حدود. اضغط على Ctrl + Shift + F11 لاستعادة النافذة العادية."
+
+msgid "Fenêtre standard"
+msgstr "نافذة عادية"
+
+msgid "Taille de la fenêtre"
+msgstr "حجم النافذة"
+
+msgid "Adapte le format à la fenêtre. Pour plusieurs écrans, étendez le bureau Windows."
+msgstr "يضبط نسبة العرض إلى الارتفاع حسب النافذة. لاستخدام عدة شاشات، وسّع سطح مكتب Windows."
+
+msgid "Taille indisponible sur ce bureau. Vérifiez la disposition des écrans."
+msgstr "هذا الحجم لا يناسب سطح المكتب. تحقق من ترتيب الشاشات."
+
 msgid "Plein écran"
 msgstr "ملء الشاشة"
 
@@ -1804,8 +1822,8 @@ msgstr "إيقاف مؤقت"
 msgid "VOL"
 msgstr "صوت"
 
-msgid "Sur l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Course de jour sur Beginner. À deux, vous pouvez brancher deux manettes sans volant. Sinon, J1 joue au clavier ou au volant et les autres ont chacun une manette."
-msgstr "اختر لاعبين أو ثلاثة من الشاشة الرئيسية ثم اضغط على زر اللعب. السباق نهاري على حلبة Beginner. يمكن للاعبين استخدام وحدتي تحكم دون توصيل مقود. في الحالات الأخرى يستخدم اللاعب الأول لوحة المفاتيح أو المقود ويستخدم كل لاعب آخر وحدة تحكم."
+msgid "À l'accueil, choisissez 2 ou 3 joueurs puis Jouer. Attribuez une fenêtre et une commande à chacun. Appuyez sur un bouton pour identifier la commande. Ctrl + F4 rappelle les numéros des fenêtres. Course de jour sur Beginner."
+msgstr "اختر لاعبين أو ثلاثة في الشاشة الرئيسية ثم اضغط على زر اللعب. خصص نافذة ووحدة تحكم لكل لاعب. اضغط على زر للتعرف على وحدة التحكم. لعرض أرقام النوافذ اضغط على Ctrl + F4. السباق نهاري على حلبة Beginner."
 
 msgid "Annonces de course"
 msgstr "إعلانات السباق"
@@ -1989,3 +2007,69 @@ msgstr "تعذر الاستيراد. تحقق من القرص وراجع garage-
 
 msgid "Les outils de conversion peuvent être téléchargés au premier import."
 msgstr "قد يتم تنزيل أدوات التحويل عند الاستيراد لأول مرة."
+
+msgid "Fenêtre %d"
+msgstr "نافذة %d"
+
+msgid "Écran %d"
+msgstr "شاشة %d"
+
+msgid "Commande déconnectée"
+msgstr "انقطع اتصال وحدة التحكم"
+
+msgid "Joueurs et commandes"
+msgstr "اللاعبون وأجهزة التحكم"
+
+msgid "Écran partagé"
+msgstr "شاشة منقسمة"
+
+msgid "Un écran par joueur"
+msgstr "شاشة لكل لاعب"
+
+msgid "Appuyez sur un bouton pour repérer votre commande."
+msgstr "اضغط على زر للتعرف على وحدة التحكم."
+
+msgid "Gauche"
+msgstr "يسار"
+
+msgid "Droite"
+msgstr "يمين"
+
+msgid "Centre"
+msgstr "وسط"
+
+msgid "Joueur %d"
+msgstr "اللاعب %d"
+
+msgid "Choisir une commande"
+msgstr "اختر وحدة تحكم"
+
+msgid "Configurez la direction dans Volants avant de jouer."
+msgstr "اضبط التوجيه في إعدادات المقود قبل اللعب."
+
+msgid "Choisissez une commande distincte pour chaque joueur."
+msgstr "اختر وحدة تحكم مختلفة لكل لاعب."
+
+msgid "Ctrl + F4 affiche les numéros dans toutes les fenêtres."
+msgstr "اضغط Ctrl + F4 لعرض الأرقام في جميع النوافذ."
+
+msgid "Lancer la course"
+msgstr "ابدأ السباق"
+
+msgid "DEUX JOUEURS"
+msgstr "لاعبان"
+
+msgid "Choisissez Jouer pour attribuer les deux fenêtres et les commandes. Un écran partagé ou deux écrans."
+msgstr "اختر اللعب لتعيين النوافذ وأجهزة التحكم. شاشة مشتركة أو شاشتان."
+
+msgid "Choisissez Jouer pour attribuer les trois fenêtres et les commandes. Un écran partagé ou trois écrans."
+msgstr "اختر اللعب لتعيين النوافذ وأجهزة التحكم. شاشة مشتركة أو ثلاث شاشات."
+
+msgid "Non attribué"
+msgstr "غير مخصص"
+
+msgid "Deux commandes impossibles à distinguer. Vérifiez les ports USB."
+msgstr "تعذر التمييز بين الجهازين. تحقق من منافذ USB."
+
+msgid "Impossible d’ouvrir la ROM arcade. Vérifiez son emplacement dans les réglages du jeu."
+msgstr "تعذر فتح ملف ROM الخاص بنسخة الأركيد. تحقق من مساره في إعدادات اللعبة."
