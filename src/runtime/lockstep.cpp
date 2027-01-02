@@ -74,7 +74,15 @@ bool Lockstep::apply() {
             free_calls_.push_back(fn);
             call();
 #else
-            calls_[fn]();
+            if (free_run_) {
+                // The live board continually reschedules its probe. Move the
+                // executing callback off the vector before any nested add.
+                auto call = std::move(calls_[fn]);
+                calls_[fn] = nullptr;
+                call();
+            } else {
+                calls_[fn]();
+            }
 #endif
         } else if (e.kind == Event::Line) {
             ++next_;
@@ -120,8 +128,12 @@ void Lockstep::add_callback(uint64_t at, std::function<void()> fn) {
         calls_.push_back(std::move(fn));
     }
 #else
-    e.fn = calls_.size();
-    calls_.push_back(std::move(fn));
+    // Live mode normally has one probe and occasionally a UART callback.
+    // Never recycle an index that belongs to a pending callback.
+    auto slot = free_run_ ? std::find(calls_.begin(), calls_.end(), nullptr) : calls_.end();
+    e.fn = size_t(slot - calls_.begin());
+    if (slot == calls_.end()) calls_.push_back(std::move(fn));
+    else *slot = std::move(fn);
 #endif
     // Before the first event at the same count or later (the log is in count order).
     auto it = log_.begin() + long(next_);

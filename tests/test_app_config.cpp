@@ -1,18 +1,197 @@
 #include "runtime/race_announcements.h"
 // Persisted scenery settings round-trip through the same format as launcher.ini.
-// Streams keep tests isolated from the user's live profile.
+// Use streams for individual keys, then exercise the Windows writer on a disposable profile.
+#ifdef _WIN32
+#include <chrono>
+#include <filesystem>
+#include <process.h>
+#endif
 #include "app/config.h"
 #include "app/dvc.h"
 #include "app/hdr_shadow.h"
 #include <cstdio>
 #include <cmath>
 #include <sstream>
+#include "app/magpie.h"
 
 int main() {
     int failures = 0;
     auto check = [&](bool value, const char *message) {
         if (!value) { ++failures; std::fprintf(stderr, "FAIL: %s\n", message); }
     };
+    // Off must survive even when a future default is on. Include the separate
+    // player, controls and vibrance settings written by the same serializer.
+    {
+        const char *keys[] = {
+            "fullscreen","skip_launcher","hide_cursor","hud_edges","stretch_backdrop","scenery_3d",
+            "night_mode","glass_reflections","interpolate","cars_near_model","sun_shadows","sky_light",
+            "rtx_dynamic_vibrance","magpie_preserve_color","magpie_pacing","hdr10","show_fps","mute",
+            "race_announcements","pace_smooth","pace_sync_display","pace_vrr","player_enabled",
+            "player_hide_cassette","player_visible","native_audio","steer_invert","link","link_framesync",
+            "ffb_invert","ffb_log","input_log","ffb_centring_override","legacy_logitech_wheels"
+        };
+#ifdef _WIN32
+        namespace fs = std::filesystem;
+        const auto previous = app::Config::profile;
+        app::Config::profile = "qa-disk-" + std::to_string(_getpid()) + "-" +
+            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+        const auto file = fs::u8path(app::Config::path());
+        if (!file.has_parent_path() || !file.parent_path().filename().string().ends_with(app::Config::profile)
+            || fs::exists(file)) return 1;
+        app::Config disk;
+        disk.load();
+        check(disk.first_run && !disk.hdr10 && !disk.save_failed, "fresh profile does not enable HDR");
+        for (const auto on : {true, false}) {
+            std::ostringstream all;
+            for (const char *key : keys) all << key << "=" << int(on) << "\n";
+            std::istringstream source(all.str());
+            disk.read(source);
+            disk.native_vibrance = 60;
+            disk.magpie_mode = on ? 1 : 0;
+            disk.save();
+            check(!disk.save_failed, "write complete settings");
+            app::Config restart;
+            restart.load();
+            check(!restart.first_run && !restart.load_failed && restart.hdr10 == on &&
+                  restart.native_vibrance == 60 && restart.magpie_mode == int(on), "restart with saved colour and HDR");
+            std::ostringstream snapshot;
+            restart.write(snapshot);
+            for (const char *key : keys)
+                check(snapshot.str().find(std::string("\n") + key + (on ? "=1\n" : "=0\n")) !=
+                      std::string::npos, key);
+        }
+        disk.apply_night_graphics();
+        disk.save();
+        app::Config day;
+        day.load();
+        check(!day.hdr10 && !day.interpolate && !day.scenery_3d, "night overrides stay temporary");
+        fs::permissions(file, fs::perms::owner_read, fs::perm_options::replace);
+        day.hdr10 = true;
+        day.save();
+        check(day.save_failed, "read-only profile reports failure");
+        fs::permissions(file, fs::perms::owner_write, fs::perm_options::add);
+        app::Config after_failure;
+        after_failure.load();
+        check(!after_failure.first_run && !after_failure.hdr10 && after_failure.native_vibrance == 60,
+              "failed replacement kept previous file");
+        day.hdr10 = false;
+        day.native_vibrance = 0;
+        day.save();
+        after_failure.load();
+        check(!day.save_failed && after_failure.native_vibrance == 0, "writable again, colour can be disabled");
+        fs::remove(file);
+        check(fs::is_empty(file.parent_path()), "no temporary settings left behind");
+        fs::remove(file.parent_path());
+        app::Config::profile = previous;
+#endif
+        for(const auto *key:keys) {
+            const std::string k=std::string(key)+"=";
+            app::Config current;
+            for(const auto *v: {"1","0","1","0"}) {
+                std::istringstream one(k+v+"\n");
+                current.read(one);
+                std::ostringstream saved; current.write(saved);
+                app::Config next;
+                std::istringstream prior(k+(v[0]=='1' ? "0\n" : "1\n"));next.read(prior);
+                std::istringstream again(saved.str());next.read(again);
+                std::ostringstream actual;next.write(actual);
+                auto exact=[&](const std::string &text){
+                    const auto pos=text.find("\n"+k);
+                    return pos!=std::string::npos && text.find("\n"+k+v+"\n")==pos &&
+                           text.find("\n"+k,pos+1)==std::string::npos;
+                };
+                check(exact(saved.str()) && exact(actual.str()),key);
+                current=next;
+            }
+        }
+    }
+    {
+        app::Config c;
+        check(c.magpie_mode==0, "original output by default");
+        for(int mode : {0,1,2}) {
+            app::Config source;
+            source.magpie_mode=mode;
+            source.native_vibrance=60;
+            std::ostringstream written;source.write(written);
+            app::Config persisted;std::istringstream saved(written.str());persisted.read(saved);
+            check(persisted.native_vibrance==60 && persisted.magpie_mode==mode, "native grade independent of Magpie");
+        }
+        for(auto token : {"0","101","-5","60.0","60%",""}) {
+            std::istringstream input(std::string("magpie_vibrance=")+token+"\n");
+            app::Config read;read.native_vibrance=60;read.read(input);
+            check(read.native_vibrance==0, "zero or invalid native grade bypass");
+        }
+        for (bool preserve : {true,false}) {
+            app::Config c1,c2;
+            c1.magpie_mode=1;c1.native_vibrance=60;c1.magpie_preserve_color=preserve;
+            std::ostringstream out;c1.write(out);
+            std::istringstream saved(out.str());c2.read(saved);
+            check(c2.magpie_preserve_color==preserve && c2.native_vibrance==60 && c2.magpie_mode==1,
+                  "compensation persists independently of native vibrance");
+            std::istringstream old("magpie_vibrance=60\nmagpie_mode=original\n");
+            c2.read(old);check(c2.magpie_preserve_color && c2.magpie_mode==0 && c2.native_vibrance==60,
+                  "old profile retains native level without launching Magpie");
+        }
+        using Gate = app::magpie::FeedPacer;
+        using State = app::magpie::Status;
+        check(c.magpie_pacing && Gate::enabled(true, 1, State::Output, true), "Performance feed pacing");
+        check(!Gate::enabled(false, 1, State::Output, true) && !Gate::enabled(true, 2, State::Output, true)
+            && !Gate::enabled(true, 1, State::Starting, true) && !Gate::enabled(true, 1, State::Output, false)
+            && !Gate::enabled(true, 0, State::Output, true), "unrestricted when inactive or outside solo");
+        Gate gate;
+        uint64_t clock=1, waited=0;
+        auto advance=[&](bool active){waited=0; gate.tick(active,[&]{return clock;},[&](uint64_t delay){waited=delay;clock+=delay;});};
+        advance(true);
+        check(!waited,"no initial wait");
+        clock+=3'000'000;advance(true);
+        check(waited==Gate::interval-3'000'000, "sleep only the remaining time");
+        clock+=100'000'000;advance(true);check(!waited,"late frame");
+        advance(true);check(waited==Gate::interval,"no catch-up burst");
+        advance(false);advance(true);check(!waited,"reset on disable");
+        for (auto strength : {50,55,60}) {
+            c.magpie_mode=1;c.magpie_pacing=false;c.native_vibrance=strength;
+            std::ostringstream encoded;c.write(encoded);
+            std::istringstream saved(encoded.str());app::Config next;next.read(saved);
+            check(next.magpie_mode==1 && !next.magpie_pacing && next.native_vibrance==strength,"pacing independent of colour");
+        }
+        std::istringstream legacy_pace("magpie_mode=performance\n");
+        c.read(legacy_pace);check(c.magpie_pacing,"old performance profile");
+        c.apply_display_preset(true);
+        c.hdr10=false;
+        for(int restart=0;restart<3;++restart) {
+            std::ostringstream out;
+            c.write(out);
+            std::istringstream in(out.str());
+            c.hdr10=true;
+            c.read(in);
+            check(!c.hdr10 && c.interpolate, "HDR off survives a restart with enhanced graphics");
+        }
+        c.hdr10=true;
+        std::istringstream legacy("gpu=direct3d12\n");
+        c.read(legacy);
+        check(!c.hdr10, "a missing HDR key cannot retain the previous profile's HDR");
+        for (int value : {1,2,0}) {
+            c.magpie_mode=value;
+            c.native_vibrance=25;
+            c.hdr10=true;
+            std::ostringstream data;
+            c.write(data);
+            app::Config next;
+            std::istringstream saved(data.str());
+            next.read(saved);
+            check(next.magpie_mode==value && next.native_vibrance==25 && next.hdr10, "Magpie mode and HDR round trip independently");
+        }
+        c.magpie_mode=1;
+        c.apply_display_preset(false);
+        c.apply_display_preset(true);
+        check(c.magpie_mode==0 && c.native_vibrance==0, "the basic preset clears the filter, no automatic opt-in");
+        for (auto profile : {"magpie_mode=unknown\nmagpie_vibrance=110\n", "fullscreen=1\n"}) {
+            c.magpie_mode=2;
+            std::istringstream input(profile);
+            c.read(input);
+            check(c.magpie_mode==0 && c.native_vibrance==0, "old and invalid profiles keep original rendering");
+        }
+    }
     {
         app::Config c;
         check(!c.glass_reflections, "glass defaults off");

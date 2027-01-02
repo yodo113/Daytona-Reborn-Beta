@@ -2,6 +2,7 @@
 #include "nightona.h"
 #include "nightona_canyon.h"
 #include "nightona_expert.h"
+#include "approach_lenses.h"
 #include "nightona_gen.h"
 #include "glazing_gen.h"
 #include "night_glow_mode.h"
@@ -33,6 +34,10 @@
 #include "app/rua.h"
 #include <cstdio>
 #include "couverture-memoire.h"
+#include "magic_light.h"
+#include "garage_paint.h"
+#include "magic_shaders.h"
+#include "night_detail_gen.h"
 
 // Cerisiers en profondeur reelle (vraie_profondeur.hlsl) : profondeur inversee
 // kTrueNear / z, la meme que ps_true_depth ; les cerisiers gagnent a egalite
@@ -264,8 +269,8 @@ bool GpuRenderer::make_scene_pipes(bool night) {
     SDL_GPUShader *ps_poly = nullptr;
     if (glass_ && use_dxil && wall_mips::buffer) {
         const bool lamps = night && app::night_glow_mode() == app::GlowMode::SoftHaloAndLamps;
-        const auto *code = night ? (lamps ? glass_lamps : glass_night) : glass_day;
-        const size_t bytes = night ? (lamps ? sizeof glass_lamps : sizeof glass_night) : sizeof glass_day;
+        const auto *code = night ? (lamps ? mf_glass_lamps : mf_glass_night) : magic_day;
+        const size_t bytes = night ? (lamps ? sizeof mf_glass_lamps : sizeof mf_glass_night) : sizeof magic_day;
         ps_poly = shader(nullptr, 0, code, bytes, nullptr, "ps_poly", SDL_GPU_SHADERSTAGE_FRAGMENT, night ? 2 : 1, 0, 6);
         if (!ps_poly) {
             if (vs_poly) SDL_ReleaseGPUShader(dev_,vs_poly);
@@ -273,12 +278,12 @@ bool GpuRenderer::make_scene_pipes(bool night) {
         }
     }
     if (!ps_poly && night && app::night_glow_mode() == app::GlowMode::SoftHaloAndLamps) {
-        ps_poly = polygon_shader(k_lamps_ps_poly_dxil, sizeof k_lamps_ps_poly_dxil);
+        ps_poly = polygon_shader(mf_lamps, sizeof mf_lamps);
         std::printf("daytona: soft lamps %s\n", ps_poly ? "active" : "unavailable, using reference");
     }
     if (!ps_poly) {
-        if (night) ps_poly = polygon_shader(night_ps_poly, sizeof night_ps_poly);
-        else if (wall_mips::buffer) ps_poly = polygon_shader(paint_ps, sizeof paint_ps);
+        if (night) ps_poly = polygon_shader(mf_night, sizeof mf_night);
+        else if (wall_mips::buffer) ps_poly = polygon_shader(magic_plain, sizeof magic_plain);
         else ps_poly = polygon_shader(filtered_dxil, sizeof filtered_dxil);
     }
     SDL_GPUShader *vs_quad = shader(k_vs_quad_spv, sizeof k_vs_quad_spv, k_vs_quad_dxil, sizeof k_vs_quad_dxil,
@@ -642,9 +647,9 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     if(lit_course || lit_canyon || lit_expert) {
         const auto *cam=lit_expert?expert_camera:lit_canyon?nightona::canyon::camera(polys):nightona::course_camera(polys);
         if(cam){
-            if(lit_expert)nightona::pit_approach(fixtures,*cam,service_light_,nightona::seaside_lane,.84f);
-            else if(lit_canyon)nightona::pit_approach(fixtures,*cam,service_light_,nightona::canyon_lane,.38f);
-            else nightona::pit_approach(fixtures,*cam,service_light_,nightona::speedway_lane,1.f);
+            if(lit_expert)nightona::lit_approach(fixtures,*cam,service_light_,nightona::seaside_lane,.84f);
+            else if(lit_canyon)nightona::lit_approach(fixtures,*cam,service_light_,nightona::canyon_lane,.38f);
+            else nightona::lit_approach(fixtures,*cam,service_light_,nightona::speedway_lane,1.f);
             nightona::pit_fixtures(fixtures,*cam,nightona::service_bays[lit_expert?2:lit_canyon?1:0],polys,service_light_);
         }
     }
@@ -860,6 +865,8 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             material.info[0] = 1u << 24;
             material.info[1] = poly.local_texture==246 ? 245u+(poly.local_solid_palette&255u) : poly.local_texture-1u;
             material.info[2] = poly.luma;
+            if (garage_paint::applies(garage_shell_,poly))
+                material.info[3]=0x4d414743u; // Same directional paint shader day and night.
             if(poly.local_texture>=241) material.info[2] |= poly.local_solid_palette&0xff00u;
         }
 
@@ -961,6 +968,12 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             if (int accent=nightona::accent(poly))
                 for (int k=0;k<poly.num_vertices;++k) v[k].a = -float(accent);
         }
+        // Both layers of the three-level curved hospitality glazing.
+        if(lit_course && poly.window==1 && !poly.mobile_key.part && (oba>>16)==0x92 &&
+           ((poly.texheader[2]==0x0f12 && poly.texheader[3]==0xb00) ||
+            (poly.texheader[2]==0x1b98 && poly.texheader[3]==0x2480))) {
+            for(int k=0;k<poly.num_vertices;++k) v[k].a=-56.f;
+        }
         if (lit_canyon || lit_expert) {
             const bool hud=rt::Geo::hud_overlay_address(poly.object_oba);
             int tag=hud ? 16 : 0;
@@ -969,6 +982,14 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
             if (!tag && lit_canyon) tag=nightona::canyon::boat(poly,canyon_boats);
             if (!tag && texture_slot==1.f && !(material.info[0]&((1u<<29)|(1u<<30))))
                 tag=lit_expert ? nightona::expert::material(poly) : nightona::canyon::material(poly);
+            if(lit_canyon && tag==26 && poly.num_vertices>=3) {
+                const auto &a=poly.v[0],&b=poly.v[1],&c=poly.v[2];
+                const float bx=b.ox-a.ox,by=b.oy-a.oy,bz=b.oz-a.oz;
+                const float cx=c.ox-a.ox,cy=c.oy-a.oy,cz=c.oz-a.oz;
+                const float nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx;
+                // The track atlas includes steep and banked sections.
+                if(poly.texheader[2]==0x1c00 || ny*ny>=nx*nx+nz*nz) tag=0;
+            }
             if (tag) {
                 float marker=float(tag);
                 if (tag==33 && expert_camera) marker+=nightona::expert::crowd_phase(poly,*expert_camera);
@@ -1206,7 +1227,19 @@ void GpuRenderer::build(const rt::Video &video, int w, int h, int scale, bool sh
     }
     if (casters_ && main_camera_ != ~0u) {
         const auto &main_key = cameras_[main_camera_].first;
+        // The back-face stream still comes from the arcade board. When the
+        // imported exterior has replaced that body the visible mesh already
+        // supplies both sides to DXR. Never reinsert the invisible Hornet.
+        const bool importedExterior = garage_shell_.current>0 && garage_shell_.car &&
+            &polys == &garage_shell_.scene && std::any_of(polys.begin(),polys.end(),[](const auto& q) {
+                return q.window==1 && !q.mobile_key.slot && q.mobile_key.part==0x7d68 &&
+                  q.local_solid_palette==1+garage::Body && q.local_texture>=31 && q.local_texture<=94 && !garage::cockpit(q);
+            });
         for (const rt::GeoPoly &poly : *casters_) {
+            if (importedExterior && poly.window==1 && !poly.mobile_key.slot &&
+                (poly.mobile_key.part==0x7d68 || poly.mobile_key.part==0x7d94)) {
+                continue;
+            }
             if (painted_vehicle_shadow(poly)) continue;
             if (cherry_grove_.replaces(poly)) continue;
             if (poly.num_vertices < 3) continue;
@@ -1342,6 +1375,7 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
     if(garage_shell_.current!=garage::chosen) {
         garage::Shell candidate;
         candidate.select(garage::chosen);
+        garage_paint::prepare(candidate);
         if(candidate.car) {
             SDL_GPUBufferCreateInfo info{};
             info.usage=SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;
@@ -1360,7 +1394,10 @@ bool GpuRenderer::render(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, int 
         garage_shell_=std::move(candidate);
     }
     const auto *replacement = opponent_atlas_ && !opponent_bodies_.atlas().empty() ? opponent_bodies_.replace(original) : nullptr;
-    const auto &shown=garage_shell_.draw(replacement?*replacement:original,glass_,rear_material);
+    const auto &view=replacement?*replacement:original;
+    const auto &shown=garage_shell_.draw(view,glass_,rear_material);
+    if(&shown==&garage_shell_.scene && garage_shell_.current==21)
+        magic_light::apply(garage_shell_,view);
     static auto *garage_trace=[]() -> std::FILE* {
         auto *name=std::getenv("M2_GARAGE_TRACE");
         return name && *name ? std::fopen(name,"w") : nullptr;

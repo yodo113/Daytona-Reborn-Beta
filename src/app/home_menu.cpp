@@ -353,8 +353,10 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
     dark_ = at_night ? std::min(1.f, dark_ + fade * .3f) : std::max(0.f, dark_ - fade * .3f);
     map_shown_ = relief ? std::min(1.f, map_shown_ + fade) : std::max(0.f, map_shown_ - fade);
     const int chips_shown = loading || !(quick_.shadows || quick_.smooth) ? 0 : (quick_.shadows != nullptr) + (quick_.sky != nullptr) + (quick_.smooth != nullptr);
-    const bool chips_stacked = w - edge - 60 * s < 820 * s; // the quick switches below, as they are drawn there
-    const float stage_top = 176 * s, stage_bottom = h - (!chips_shown ? 40 : chips_stacked ? 138 + 84 * chips_shown : 262) * s;
+    const bool chips_stacked = w - edge - 56 * s < 820 * s;
+    const bool show_grade = chips_shown && !local_seat && quick_.native_level;
+    const float grade_space = show_grade ? (chips_stacked ? 166 : 122) * s : 0;
+    const float stage_top = 176 * s, stage_bottom = h - (!chips_shown ? 40 : chips_stacked ? 138 + 84 * chips_shown : 262) * s - grade_space;
     draw->PushClipRect(px(edge, 160 * s), px(w, h), true);
     const bool manual_gears = players_ == 1 && !local_seat && transmission_ == rt::RaceTransmission::Manual;
     cars_shown_ = gears || !live_ ? std::min(1.f, cars_shown_ + fade) : std::max(0.f, cars_shown_ - fade);
@@ -669,6 +671,41 @@ HomeMenu::Action HomeMenu::draw(bool has_race, bool loading, bool night, const c
             ImGui::EndDisabled();
             ImGui::PopID();
             ++i;
+        }
+        // Immediate colour controls are separate from the next-launch switches.
+        if (show_grade) {
+            const float top = y0 - grade_space;
+            const float pane_h = grade_space - 14 * s;
+            const float margin = 21 * s;
+            const float preset_w = stacked ? (bw - 3 * margin) * .40f : 158 * s;
+            const float adjust_w = stacked ? bw - preset_w - 3 * margin : 208 * s;
+            const float preset_x = x0 + bw - 2 * margin - adjust_w - preset_w;
+            const float button_y = top + (stacked ? 62 : 17) * s;
+            const float label_w = stacked ? bw - margin * 2 : preset_x - x0 - 2 * margin;
+            const float left_x = view->Pos.x + x0 + margin;
+            const int level = *quick_.native_level;
+            const bool active = level > 0 && quick_.applied_level == level;
+            const std::string status = quick_.applied_level < 0 ? TX("Indisponible") :
+                !level ? TX("Désactivé") : active ? std::to_string(level) + " %" :
+                std::string(TX("Pause")) + " · " + std::to_string(level) + " %";
+            draw->AddRectFilled(px(x0, top), px(x0 + bw, top + pane_h), tint(kWell), 26 * s);
+            draw->AddRect(px(x0, top), px(x0 + bw, top + pane_h), tint(kWellEdge), 26 * s, 0, 4 * s);
+            label(draw, display_, 31 * s, left_x, view->Pos.y + top + (stacked ? 32 : 36) * s, tint(kWhite),
+                  TX("Éclat color natif"), stacked ? label_w * .60f : label_w);
+            label(draw, body_, 28 * s, left_x + (stacked ? label_w * .63f : 0),
+                  view->Pos.y + top + (stacked ? 32 : 75) * s, tint(active ? kYellow : kPale),
+                  status.c_str(), stacked ? label_w * .37f : label_w);
+            ImGui::PushID("native-quick");
+            ImGui::BeginDisabled(quick_.applied_level < 0);
+            if (button("60 %", preset_x, button_y, preset_w, 72 * s,
+                       active && level == 60 ? kGreenPaint : kYellowPaint, 34)) {
+                *quick_.native_level = 60;
+                quick_changed_ = true;
+            }
+            ImGui::EndDisabled();
+            if (button(TX("Ajuster"), preset_x + preset_w + margin, button_y, adjust_w, 72 * s, kWhitePaint, 31))
+                action = AdjustGrade;
+            ImGui::PopID();
         }
     }
 #ifndef M2_MOBILE

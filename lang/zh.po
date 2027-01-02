@@ -273,6 +273,85 @@ msgstr "所有文件"
 msgid "Jeu"
 msgstr "游戏"
 
+msgid "Original"
+msgstr "原始"
+
+msgid "Neuronal Performance"
+msgstr "神经渲染·性能"
+
+msgid "Neuronal Qualité"
+msgstr "神经渲染·质量"
+
+msgid "Stabiliser le débit (82 FPS avant Magpie)"
+msgstr "稳定帧率（Magpie 处理前限制为 82 FPS）"
+
+msgid "Préserver les couleurs de Daytona"
+msgstr "保留 Daytona 原色"
+
+msgid "Magpie conserve les couleurs natives et limite les variations de luminosité sur les grandes surfaces. Ce choix relance Magpie."
+msgstr "Magpie 保留原始颜色，并限制大面积亮度变化。更改此选项将重启 Magpie。"
+
+msgid "Éclat color natif"
+msgstr "原生色彩增强"
+
+msgid "Ajuster"
+msgstr "调整"
+
+msgid "Indisponible"
+msgstr "不可用"
+
+msgid "Réglages enregistrés"
+msgstr "设置已保存"
+
+msgid "Réglages non enregistrés. Vérifiez l’accès au profil."
+msgstr "未能保存设置。请检查配置文件的访问权限。"
+
+msgid "Dans Daytona, avant Magpie. 0 désactive l’effet. 60 conseillé. Direct3D 12."
+msgstr "在 Daytona 中先于 Magpie 应用。设为 0 可关闭，推荐 60。需使用 Direct3D 12。"
+
+msgid "Filtre NVIDIA actif. Éclat natif en pause."
+msgstr "已开启 NVIDIA 滤镜，原生动态鲜艳度已暂停。"
+
+msgid "Éclat natif indisponible dans ce mode."
+msgstr "此模式不支持原生动态鲜艳度。"
+
+msgid "J’ai vérifié que l’éclat Alt + F3 est coupé pour cette session."
+msgstr "已确认本次会话中 Alt + F3 的鲜艳度滤镜已关闭。"
+
+msgid "Rendu neuronal Magpie"
+msgstr "Magpie 神经渲染"
+
+msgid ""
+"Option expérimentale pour PC puissants. Module externe Magpie non signé.\n"
+"Performance traite la moitié de chaque dimension. Qualité traite toute l’image."
+msgstr ""
+"高性能电脑专用实验功能。外部模块 Magpie 未签名。\n"
+"性能模式将宽高各减半，质量模式以原始尺寸处理。"
+
+msgid "Forte charge GPU. 60 FPS non garantis. Le compteur du jeu précède le filtre."
+msgstr "GPU 负载高，无法保证 60 FPS。游戏帧率计显示滤镜处理前的帧率。"
+
+msgid "Rendu original actif."
+msgstr "正在使用原始渲染。"
+
+msgid "Module Magpie-Daytona absent ou incomplet. Rendu original."
+msgstr "Magpie-Daytona 缺失或不完整。使用原始渲染。"
+
+msgid "Ce mode nécessite Direct3D 12 et un GPU RTX compatible. Rendu original."
+msgstr "需要 Direct3D 12 和兼容的 RTX 显卡。使用原始渲染。"
+
+msgid "Magpie est déjà ouvert. Rendu original."
+msgstr "Magpie 已运行。使用原始渲染。"
+
+msgid "Démarrage de Magpie…"
+msgstr "正在启动 Magpie…"
+
+msgid "Sortie Magpie détectée. Choisissez Original pour arrêter le filtre."
+msgstr "已检测到 Magpie 输出。选择原始可停止滤镜。"
+
+msgid "Magpie indisponible. Sélectionnez Original pour désactiver le filtre."
+msgstr "Magpie 不可用。选择原始可禁用滤镜。"
+
 msgid "Image et HUD"
 msgstr "画面与 HUD"
 

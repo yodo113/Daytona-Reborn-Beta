@@ -168,7 +168,7 @@ partial class Assist : Window {
  gpu=String.Join(" • ",health.Cards.Select(c=>c.Model));suggest=Core.Recommend(gpu,health.Ram);
  Hw.Text=health.Cpu+"    /    "+(health.Ram>0?health.Ram+" GB":"—")+"    /    "+(gpu==""?"GPU —":gpu)+"    /    Windows "+health.Build+"    /    "+T("display")+" "+health.Screens;
  }
- for(int i=0;i<Tabs.Length;i++){int n=i;var b=Btn(T(Tabs[n]),()=>{tab=n;Draw();view.ScrollToTop();},tab==i);b.Margin=new Thickness(0,0,7,4);Nav.Children.Add(b);}
+ for(int i=0;i<Tabs.Length;i++){int n=i;var b=Btn(T(Tabs[n]),()=>{tab=n;Draw();view.ScrollToTop();if(n==2&&!demo&&loaded&&!scanning&&!hdrReading)RefreshHdr();},tab==i);b.Margin=new Thickness(0,0,7,4);Nav.Children.Add(b);}
  if(tab==0){
  Banner(true);
  Heading(T("safe").ToUpperInvariant()+"    /    \u200E960 × 540   ·   SDR\u200E");
@@ -198,6 +198,8 @@ partial class Assist : Window {
  }
  void Compatibility(){
  Row("Daytona Reborn",T("updates"),"",Btn(T("updates"),Updates));
+ if(hdr!=null)Row("HDR   ·   "+(hdr.Live?T("hdrCount")+"   ·   "+hdr.Confirmed:T("hdrNoData")),
+    T("hdrSaved")+"   ·   "+HdrValue(hdr.Saved),"",Btn(T("gfx"),()=>{tab=2;Draw();view.ScrollToTop();RefreshHdr();}),hdr.Confirmed>1);
  DrawDV();
  Troubleshoot();
  Heading(T("local").ToUpperInvariant());
@@ -222,10 +224,54 @@ partial class Assist : Window {
  var b=Btn(T(ok?"details":"install"),()=>Package(n),!ok&&n==4);
  Row(ToolNames[n],role,T(ok?"ok":"check"),b,!ok);
  }
+ HdrSnapshot hdr;
+ bool hdrReading;
+ bool HasNv(){return health!=null && health.Cards.Any(c=>c.Model.IndexOf("NVIDIA",StringComparison.OrdinalIgnoreCase)>=0);}
+ string HdrValue(bool? value){return T(value==true?"hdrOn":value==false?"hdrOff":"check");}
+ void DrawHdr(){
+    var s=hdr;
+    if(s==null){Note(T("busy"));return;}
+    var refresh=Btn(T("scan"),RefreshHdr);
+    refresh.IsEnabled=!scanning&&!hdrReading;
+    var count=s.Live?T("hdrCount")+"   ·   "+s.Confirmed:T("hdrNoData");
+    bool alert=s.Confirmed>1;
+    Row(count,T("hdrGuide"),hdrReading?T("busy"):s.CheckedAt.ToString("HH:mm:ss"),refresh,alert);
+    var displays=s.Displays.Count>0?String.Join("    ",s.Displays):T("check");
+    Row("Windows HDR   ·   "+displays,"Auto HDR   ·   "+HdrValue(s.Auto)+"   ·   "+T("hdrPolicy"),"");
+    string live=s.Live?"HDR10   ·   "+HdrValue(s.Native):T("hdrNoData");
+    if(s.Live && HasNv()){
+        string target=s.HasMagpie && s.Rtx.HasValue?(s.ViaMagpie?" (Magpie)":" (Daytona)"):"";
+        live+="     /     RTX HDR"+target+"   ·   "+HdrValue(s.Rtx);
+    }
+    if(s.Forced)live+="\n"+T("hdrForced");
+    var btn=!active && !s.Live && s.Fingerprint!=null && s.Saved==true ? Btn(T("hdrCut"),DisableHdr) : null;
+    Row("Daytona   ·   "+T("hdrSaved")+"   ·   "+HdrValue(s.Saved),live,"",btn,alert||s.Forced);
+    if(alert)Note(T("warnHdr"));
+ }
+ void RefreshHdr(){
+    if(hdrReading||scanning)return;
+    bool nv=HasNv();
+    hdrReading=true;Draw();
+    Task.Run(()=>{
+        var snap=HdrSnapshot.Read(Core.MainIni,nv);
+        Dispatcher.BeginInvoke(new Action(()=>{hdr=snap;hdrReading=false;Draw();StatusNow();}));
+    });
+ }
+ void DisableHdr(){
+    if(active||scanning||hdrReading||Core.Busy()){Msg(T("run"),true);return;}
+    if(hdr==null||hdr.Fingerprint==null||hdr.Saved!=true)return;
+    string expected=hdr.Fingerprint;
+    if(!Confirm(T("hdrCut")+" ?\n\n"+T("hdrConfirm")+"\n\n"+Core.MainIni))return;
+    try{HdrSnapshot.Disable(Core.MainIni,expected);}
+    catch(IOException){Msg(T("changed"),true);return;}
+    readyHash=null;
+    hdr=HdrSnapshot.Read(Core.MainIni,false);
+    Draw();Msg(T("done")+"   ·   HDR10   ·   "+HdrValue(hdr.Saved));
+ }
  void GraphicsPage(){
  Heading(T("gfx").ToUpperInvariant()+"    /    "+T("edition"));
+ DrawHdr();
  Row(T("frame"),T("mid")+"   ·   "+T("high"),T("built"));
- Row("HDR10",T("warnHdr"),"",null,true);
  Row("RTX Dynamic Vibrance",T("adjust")+" "+T("filter")+" "+T("warnNv"),gpu.IndexOf("nvidia",StringComparison.OrdinalIgnoreCase)>=0?T("check"):"—",null,true);
  Row("DLSS 3 / 4   ·   Frame Generation ×2",T("fg"),T("separate"),null,true);
  Row("DLSS   ·   Super Resolution / Neural Rendering",T("sr"),T("separate"),null,true);
@@ -260,8 +306,8 @@ partial class Assist : Window {
  }
  string Backup(){try{return Core.LastBackup(Core.MainIni);}catch{return null;}}
  void Scan(){
- if(scanning||active||probing){StatusNow();return;}scanning=true;StatusNow();
- Task.Run(()=>{try{var snapshot=Health.Read();var findings=Support.Read();int nv=DriverDv.Read(snapshot);Dispatcher.BeginInvoke(new Action(()=>{support=findings;health=snapshot;dvState=nv;dxResults=vkResults=null;query=null;tickets=null;times=null;onlineUsed=dxRequested=false;scanning=false;Draw();StatusNow();}));}
+ if(scanning||active||probing||hdrReading){StatusNow();return;}scanning=true;StatusNow();
+ Task.Run(()=>{try{var snapshot=Health.Read();var findings=Support.Read();var color=HdrSnapshot.Read(Core.MainIni,snapshot.Cards.Any(c=>c.Model.IndexOf("NVIDIA",StringComparison.OrdinalIgnoreCase)>=0));int nv=DriverDv.Read(snapshot);Dispatcher.BeginInvoke(new Action(()=>{support=findings;health=snapshot;hdr=color;dvState=nv;dxResults=vkResults=null;query=null;tickets=null;times=null;onlineUsed=dxRequested=false;scanning=false;Draw();StatusNow();}));}
  catch(Exception ex){Dispatcher.BeginInvoke(new Action(()=>{scanning=false;Msg(T("failed")+" · "+ex.GetType().Name,true);}));}});
  }
  bool Dialog(string msg,bool ask){
@@ -323,7 +369,7 @@ partial class Assist : Window {
  using(Process.Start(psi)){}Msg(T("normal"));
  }
  void Apply(bool restore){
- if(active||Core.Busy()){Msg(T("run"),true);return;}
+ if(active||hdrReading||Core.Busy()){Msg(T("run"),true);return;}
  string src=restore?Backup():file;
  if(src==null||!File.Exists(src)||!File.Exists(Core.MainIni)){Msg(T("changed"),true);return;}
  string old=Core.Hash(Core.MainIni),now=Core.Hash(src);
@@ -332,7 +378,7 @@ partial class Assist : Window {
  if(!Confirm(T(restore?"restore":"apply")+"\n\n"+summary+"\n\n"+T("confirm")+" "+T("sound")))return;
  if(Core.Busy()||old!=Core.Hash(Core.MainIni)||now!=Core.Hash(src)){Msg(T("changed"),true);return;}
  try{Core.ReplaceVideo(Core.MainIni,src,restore);}catch(IOException){Msg(T("changed"),true);return;}
- readyHash=null;Draw();Msg(T("done")+"   ·   "+T("sound"));
+ readyHash=null;hdr=HdrSnapshot.Read(Core.MainIni,false);Draw();Msg(T("done")+"   ·   "+T("sound"));
  }
  [STAThread] static int Main(){
  try{

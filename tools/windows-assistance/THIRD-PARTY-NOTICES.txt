@@ -1,4 +1,4 @@
-Windows support tools included with Daytona Reborn 0.18.4
+Windows support tools included with Daytona Reborn 0.18.5
 
 Daytona-DV uses NVIDIA NVAPI headers at 51e5aae4bc40c3ccd3fb7d4dfd94256e7bfc496e
 https://github.com/NVIDIA/nvapi

@@ -5,7 +5,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cmath>
+#ifdef _WIN32
+#include <filesystem>
+#include <process.h>
+#endif
 
 #include <SDL3/SDL.h>
 
@@ -27,16 +30,36 @@ std::string Config::pref_dir() {
 std::string Config::path() { return pref_dir() + "launcher.ini"; }
 
 void Config::load() {
+    load_failed = save_failed = false;
+#ifdef _WIN32
+    const auto file = std::filesystem::u8path(path());
+    std::ifstream f(file);
+    if (!f) {
+        std::error_code ec;
+        const bool existing = std::filesystem::exists(file, ec);
+        if (existing || ec) {
+            // Never replace an unreadable configuration with first-run defaults.
+            save_failed = true;
+            load_failed = true;
+            return;
+        }
+    }
+#else
     std::ifstream f(path());
+#endif
     if (!f) {
         first_run = true;
 #if defined(_WIN32) && !defined(M2_MOBILE)
         apply_display_preset(true);
+        // A new Windows profile has no explicit HDR preference. The display's
+        // HDR signal alone is not a request for native HDR in this game.
+        hdr10 = false;
         save(); // recorded now: an update finds a profile and keeps it
 #endif
         return;
     }
     read(f);
+    if (f.bad()) load_failed = save_failed = true;
 }
 
 void Config::apply_display_preset(bool performance) {
@@ -53,6 +76,7 @@ void Config::apply_display_preset(bool performance) {
         draw_distance = 2;   // the farthest scenery: a new player's preset left the game's own short range
     } else {
         renderer = "software";
+        magpie_mode = native_vibrance = 0;
         gpu.clear();
         interpolate = false;
         hdr10 = false;
@@ -75,6 +99,10 @@ void Config::read(std::istream &f) {
     vibrance::enabled=false;
     vibrance::intensity=25;
     hdr_shadow::depth = 0;
+    magpie_mode = native_vibrance = 0;
+    magpie_pacing = true;
+    magpie_preserve_color = true;
+    hdr10 = false;
     bool distance_recorded = false;
     std::string line;
     while (std::getline(f, line)) {
@@ -121,6 +149,15 @@ void Config::read(std::istream &f) {
         else if (k == "rtx_dynamic_vibrance") vibrance::enabled=(v=="1");
         else if (k == "rtx_vibrance_intensity") vibrance::intensity=std::clamp(std::atoi(v.c_str()),0,100);
         else if (k == "hdr_shadow_depth") hdr_shadow::depth = std::clamp(std::atoi(v.c_str()), 0, 50);
+        else if (k == "magpie_vibrance") {
+            int n=0;
+            if (!v.empty() && v.size()<=3 && v.find_first_not_of("0123456789")==std::string::npos)
+                n=std::atoi(v.c_str());
+            native_vibrance = n<=100 ? n : 0;
+        }
+        else if (k == "magpie_preserve_color") magpie_preserve_color = v != "0";
+        else if (k == "magpie_pacing") magpie_pacing = v == "1";
+        else if (k == "magpie_mode") magpie_mode = v == "performance" ? 1 : v == "quality" ? 2 : 0;
         else if (k == "hdr10") hdr10 = v == "1";
         else if (k == "sky_light") sky_light = v == "1";
         else if (k == "sun_height") {
@@ -242,19 +279,42 @@ void Config::apply_night_graphics() {
 }
 
 void Config::save() const {
+    ++save_serial;
+    save_failed = true;
+    if (load_failed) return;
+#ifdef _WIN32
+    const auto file = std::filesystem::u8path(path());
+    if (!file.has_parent_path()) return;
+    auto pending = file;
+    pending += ".tmp-" + std::to_string(_getpid());
+    std::ofstream f(pending);
+#else
     std::ofstream f(path());
-    if (!before_night) {
-        write(f);
+#endif
+    if (!f) return;
+    if (!before_night) write(f);
+    else {
+        Config disk = *this;
+        if (renderer == "hardware") disk.renderer = before_night->renderer;
+        if (gpu == "direct3d12") disk.gpu = before_night->gpu;
+        if (draw_mode == 0) disk.draw_mode = before_night->draw_mode;
+        if (supersampling == kNativeDirect) disk.supersampling = before_night->supersampling;
+        if (interpolate) disk.interpolate = before_night->interpolate;
+        if (scenery_3d) disk.scenery_3d = before_night->scenery;
+        disk.write(f);
+    }
+    f.close();
+#ifdef _WIN32
+    std::error_code ec;
+    if (f) std::filesystem::rename(pending, file, ec);
+    if (!f || ec) {
+        std::filesystem::remove(pending, ec);
         return;
     }
-    Config disk = *this;
-    if (renderer == "hardware") disk.renderer = before_night->renderer;
-    if (gpu == "direct3d12") disk.gpu = before_night->gpu;
-    if (draw_mode == 0) disk.draw_mode = before_night->draw_mode;
-    if (supersampling == kNativeDirect) disk.supersampling = before_night->supersampling;
-    if (interpolate) disk.interpolate = before_night->interpolate;
-    if (scenery_3d) disk.scenery_3d = before_night->scenery;
-    disk.write(f);
+#else
+    if (!f) return;
+#endif
+    save_failed = false;
 }
 
 void Config::write(std::ostream &f) const {
@@ -291,6 +351,10 @@ void Config::write(std::ostream &f) const {
     f << "rtx_dynamic_vibrance=" << int(vibrance::enabled) << "\n";
     f << "rtx_vibrance_intensity=" << vibrance::intensity << "\n";
     f << "hdr_shadow_depth=" << hdr_shadow::depth << "\n";
+    f << "magpie_vibrance=" << native_vibrance << "\n";
+    f << "magpie_preserve_color=" << (magpie_preserve_color ? 1 : 0) << "\n";
+    f << "magpie_pacing=" << (magpie_pacing ? 1 : 0) << "\n";
+    f << "magpie_mode=" << (magpie_mode == 1 ? "performance" : magpie_mode == 2 ? "quality" : "original") << "\n";
     f << "hdr10=" << (hdr10 ? 1 : 0) << "\n";
     f << "sun_height=" << sun_height << "\n";
     f << "sky_light=" << (sky_light ? 1 : 0) << "\n";

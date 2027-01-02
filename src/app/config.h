@@ -79,6 +79,10 @@ struct Config {
     bool cars_near_model = false; // every opponent drawn with its near model (next start)
     // HDR10 output (Direct3D 12, a display set to HDR in Windows), as --hdr10 (next start)
     bool hdr10 = false;
+    bool magpie_preserve_color = true; // Only affects the external neural profile.
+    bool magpie_pacing = true; // Only used by the optional Performance mode in a solo race.
+    int native_vibrance = 0; // Native colour. Keep the legacy INI key for rollback and video profiles.
+    int magpie_mode = 0; // Optional Windows post-processing. Original / Performance / Quality.
     bool sun_shadows = false;  // ray-traced sun shadows (Direct3D 12, ray tracing tier 1.1; next start)
     bool sky_light = false;    // with the shadows: the sky's light, hidden under and between things (next start)
     int sun_height = 0;        // the shadows' sun above the horizon, degrees (10..80); 0 = the game's own
@@ -161,6 +165,9 @@ struct Config {
     bool first_run = false;
     void load();
     void save() const;
+    bool load_failed = false;
+    mutable bool save_failed = false;
+    mutable unsigned save_serial = 0; // UI feedback only, never serialized.
     void read(std::istream &input);
     void write(std::ostream &output) const;
 };

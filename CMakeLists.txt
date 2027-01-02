@@ -437,6 +437,8 @@ if(EXISTS ${GEN_DIR}/gen_table.cpp AND EXISTS ${TGP_GEN} AND EXISTS ${SND_GEN})
         if(WIN32)
             find_package(Python3 REQUIRED COMPONENTS Interpreter)
             if(M2_ROMSET STREQUAL "daytona")
+                target_sources(daytona_app PRIVATE src/app/magpie.cpp)
+                target_compile_definitions(daytona_app PRIVATE M2_MAGPIE)
                 # Keep the filter query windowless and retain its process exit status.
                 get_filename_component(nvapp_python_dir "${Python3_EXECUTABLE}" DIRECTORY)
                 set(nvapp_python "${Python3_EXECUTABLE}")

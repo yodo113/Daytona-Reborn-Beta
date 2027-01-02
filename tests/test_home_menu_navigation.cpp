@@ -114,6 +114,45 @@ int main(int argc, char **argv) try {
     auto *pad = SDL_OpenGamepad(id);
     require(pad, SDL_GetError());
 #ifdef _WIN32
+    if (!deck) {
+        Screen g(window,nullptr);
+        app::HomeMenu::Quick quick;
+        quick.smooth=&g.config.interpolate;
+        quick.native_level=&g.config.native_vibrance;
+        quick.applied_level=0;
+        g.menu.set_quick(quick);
+        for(int i=0;i<4;++i)g.frame();
+        auto click=[&](float x,float y) {
+            auto &io=ImGui::GetIO();
+            io.AddMousePosEvent(x,y);
+            g.frame(); g.frame();
+            io.AddMouseButtonEvent(0,true);g.frame();
+            io.AddMousePosEvent(x,y);io.AddMouseButtonEvent(0,false);
+            const auto result=g.frame();
+            g.frame();
+            return result;
+        };
+        for(int mode: {0,1,2}) {
+            g.config.magpie_mode=mode;
+            g.config.hdr10=mode==1;
+            g.config.native_vibrance=0;
+            require(click(1040,515)==app::HomeMenu::Stay && g.menu.quick_changed(),"native preset unavailable");
+            require(g.config.native_vibrance==60 && g.config.hdr10==(mode==1) && g.config.magpie_mode==mode,
+                    "native preset changed another effect");
+            require(click(1040,515)==app::HomeMenu::Stay && g.config.native_vibrance==60,"native preset stacked");
+            g.menu.quick_changed();
+            g.config.native_vibrance=85;
+            require(click(1177,515)==app::HomeMenu::AdjustGrade && !g.menu.quick_changed() && g.config.native_vibrance==85,
+                    "adjust must only open the native slider");
+        }
+        quick.applied_level=-1;
+        g.menu.set_quick(quick);
+        require(click(1040,515)==app::HomeMenu::Stay && g.config.native_vibrance==85,"unavailable preset");
+        quick.applied_level=0;g.menu.set_quick(quick);
+        g.loading=true;
+        require(click(1040,515)==app::HomeMenu::Stay && g.config.native_vibrance==85,"preset during loading");
+        std::puts("home grade preset, no stacking, adjust, modes, disabled and loading passed");
+    }
     if (argc==2 && std::string_view(argv[1])=="--garage") {
         Screen g(window,nullptr);
         g.config.renderer="hardware";

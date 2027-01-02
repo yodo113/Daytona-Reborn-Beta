@@ -40,6 +40,10 @@
 #include "app/gpu/night_glow.h"
 #include "app/gpu/nightona.h"
 #include "app/hdr_shadow.h"
+#ifdef M2_MAGPIE
+#include "app/magpie.h"
+#include "app/nvidia_vibrance.h"
+#endif
 #endif
 #include "app/startup_error.h"
 #include "app/ffb.h"
@@ -705,6 +709,11 @@ int main(int argc, char **argv) {
     }
 
 #ifndef M2_MOBILE
+#ifdef _WIN32
+    // Keep a command-line request distinct from the saved player setting.
+    std::printf("daytona: hdr-profile pid=%lu saved=%d cli=%d\n",
+                GetCurrentProcessId(), int(cfg.hdr10), int(hdr10));
+#endif
     // The launcher's "Affichage HDR10" (hdr10=1), as --hdr10; captures stay SDR.
     if (cfg.hdr10 && cfg.uses_hardware_renderer() && !raster_capture && !capture_home) hdr10 = true;
     if (raster_capture && (!cfg.uses_hardware_renderer() || !start_solo || !max_frames ||
@@ -921,10 +930,16 @@ int main(int argc, char **argv) {
     const char *gpu_driver = SDL_GetGPUDeviceDriver(dev);
     // The same curve without HDR10: a last pass into the SDR swapchain.
     app::Hdr10Present sdr_curve(dev, 0.0f, display_gamma, true, display_saturation);
-#ifndef M2_NVAPP_SCRIPT
+#if !defined(M2_NVAPP_SCRIPT)
     vibrance::open(dev,std::filesystem::u8path(app::Config::pref_dir()));
 #endif
-    const bool sdr_curve_ready = (display_adjusted || vibrance::available) && gpu_driver && std::strcmp(gpu_driver, "direct3d12") == 0 &&
+    // The native slider must work immediately, including when the user starts at 0.
+#ifdef M2_MAGPIE
+    constexpr bool native_curve = true;
+#else
+    constexpr bool native_curve = false;
+#endif
+    const bool sdr_curve_available = (native_curve || display_adjusted || vibrance::available) && gpu_driver && std::strcmp(gpu_driver, "direct3d12") == 0 &&
                                  SDL_GetGPUSwapchainTextureFormat(dev, window) == app::Hdr10Present::scene_format &&
                                  sdr_curve.init();
     // M2_MIRE=FILE.bmp: show a colour test pattern instead of the game, through
@@ -937,7 +952,7 @@ int main(int argc, char **argv) {
     }
     if (display_adjusted)
         std::printf("daytona: display curve gamma %.2f (0 = sRGB), saturation %.2f (%s)\n", display_gamma,
-                    display_saturation, sdr_curve_ready ? "SDR pass ready" : "SDR pass unavailable; HDR10 only");
+                    display_saturation, sdr_curve_available ? "SDR pass ready" : "SDR pass unavailable; HDR10 only");
     // HDR10 follows the launcher's box while the game runs (Direct3D 12 only).
     const bool hdr_capable = !capture_home && !raster_capture && gpu_driver &&
                              std::strcmp(gpu_driver, "direct3d12") == 0;
@@ -1019,6 +1034,9 @@ int main(int argc, char **argv) {
         SDL_SyncWindow(window);
         if (!update_hdr_output("HDR10 startup")) return fail("restore SDR swapchain");
         std::printf("daytona: HDR10 paper white %.5g cd/m2\n", paper_white);
+    } else if (!capture_home && !raster_capture) {
+        std::printf("daytona: HDR10 startup, active output SDR (%s)\n",
+                    hdr10 ? "needs Direct3D 12" : "not requested");
     }
 #endif
 
@@ -1724,7 +1742,53 @@ int main(int argc, char **argv) {
     app::FrameCounter frame_counter;
     unsigned long long counted_frame = 0;
 #endif
+#ifdef M2_MAGPIE
+    // A recovery profile must remain usable even if the saved filter is broken.
+    // A direct race launch can block event processing during the initial track
+    // upload. Let the game present the first playable frame before capture.
+    app::magpie::FeedPacer magpie_feed;
+    bool magpie_ready = !start_solo;
+    int native_grade = 0;
+    const bool allow_magpie = pc_home && !pair.seat && !capture_home && !raster_capture && !cfg.session_software &&
+                              !app::Config::profile.starts_with("assistance-") &&
+                              !app::Config::profile.starts_with("qa-assistance-");
+    if (capture_home && std::getenv("RUA_DISPLAY_PREVIEW")) {
+        launcher.open(app::Launcher::PageDisplay);
+        in_launcher = settings = true;
+    }
+#endif
     while (running) {
+#ifdef M2_MAGPIE
+        if (pc_race) magpie_ready=true;
+        int magpie_mode = allow_magpie && magpie_ready ? cfg.magpie_mode : 0;
+        // One colour owner. Render locally even when Magpie is absent. A confirmed
+        // external filter wins, and a pending query never enables the local pass.
+        const bool native_path = allow_magpie && (hdr_active || sdr_curve_available);
+        const bool want_color = native_path && cfg.native_vibrance > 0;
+        const bool focused = (SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS)!=0;
+        const bool color_ok = app::nvfilter::local_allowed(want_color && focused);
+        const bool wait_for_grade = !focused || app::nvfilter::ui.child ||
+            (!app::nvfilter::local_confirmed && app::nvfilter::ui.local_probe_pending());
+        if (app::magpie::status()==app::magpie::Status::Original && want_color && wait_for_grade)
+            magpie_mode=0;
+        const int next_grade = color_ok ? cfg.native_vibrance : 0;
+        if (next_grade != native_grade) {
+            native_grade = next_grade;
+            hdr_present.set_native_grade(native_grade);
+            sdr_curve.set_native_grade(native_grade);
+            std::printf("daytona: native grade=%d HDR=%d NVIDIA status=%d\n",
+                        native_grade, int(hdr_active), app::nvfilter::ui.observed);
+        }
+        launcher.set_native_grade(native_path ? native_grade : -1);
+        app::magpie::update(magpie_mode, cfg.magpie_preserve_color, dev, window, cfg.uses_hardware_renderer());
+#endif
+#ifndef M2_MOBILE
+        const bool sdr_curve_ready = sdr_curve_available && (display_adjusted || vibrance::available
+#ifdef M2_MAGPIE
+                                                             || native_grade > 0
+#endif
+                                                             );
+#endif
         gpu.set_glass_levels(cfg.glass_cabin, cfg.glass_opacity);
 #ifdef M2_DISC_SCRIPT
         app::course_import::poll(window);
@@ -2051,6 +2115,14 @@ int main(int argc, char **argv) {
             }
             cfg.controls.trace_frame = game ? game->frames() : 0;
         }
+#ifdef M2_MAGPIE
+        // Sleep before pumping events to sample the most recent steering.
+        const bool pace_magpie = app::magpie::FeedPacer::enabled(
+            cfg.magpie_pacing, magpie_mode, app::magpie::status(),
+            game && (solo || pc_race) && !in_launcher && !hub_in_game && !pair.seat);
+        magpie_feed.tick(pace_magpie, [] { return SDL_GetTicksNS(); },
+                         [](uint64_t ns) { SDL_DelayPrecise(ns); });
+#endif
         const double refresh = display_refresh();
         pair.pace(refresh, interpolate_poses);
         pair.pass_start=SDL_GetTicksNS();
@@ -2370,7 +2442,14 @@ int main(int argc, char **argv) {
 #else
             game->set_aspect(cfg.arcade_43() ? 0.0 : cfg.aspect_ratio());
 #endif
-            game->board().video().set_hud_layout(cfg.hud_layout, (cfg.hud_layout.custom() || cfg.hud_edges) && rt::PcSolo::in_race(game->board()));
+            // The in-race counter ends before the car coasts past the flag.
+            // Use the same HUD anchors through the two finish phases, then
+            // let the cabinet draw its score page and menus normally.
+            const auto hud_phase=game->board().read_byte(0x5010a0);
+            const bool showing_race_hud = rt::PcSolo::in_race(game->board()) ||
+                (pc_race && (hud_phase==23 || hud_phase==24));
+            game->board().video().set_hud_layout(cfg.hud_layout,
+                (cfg.hud_layout.custom() || cfg.hud_edges) && showing_race_hud);
             game->set_hud_edges(cfg.hud_edges);
             // shadows: a screen height above the top edge stays in the scene
             // (gantry, arch overhead), hidden by the clip rectangle
@@ -3120,6 +3199,12 @@ int main(int argc, char **argv) {
 #endif
                     quick.smooth = &cfg.interpolate;
                     quick.ready = cfg.uses_hardware_renderer() && cfg.draw_mode == 0;
+#ifdef M2_MAGPIE
+                    if (!pair.seat) {
+                        quick.native_level = &cfg.native_vibrance;
+                        quick.applied_level = native_path ? native_grade : -1;
+                    }
+#endif
                     home_menu.set_quick(quick);
                 }
                 home_menu.set_game_length(cfg.game_length);
@@ -3185,6 +3270,10 @@ int main(int argc, char **argv) {
                     break;
                 }
                 case app::HomeMenu::Resume: if (pair.seat) local_menu = false; else in_launcher = false; break;
+                case app::HomeMenu::AdjustGrade:
+                    launcher.open_native_grade();
+                    settings = true;
+                    break;
                 case app::HomeMenu::Settings:
                     if (launcher.page() == app::Launcher::PageWheels || (launcher.page() == app::Launcher::PageNetwork && !hub)) launcher.open(app::Launcher::PageGame);
                     settings = true;
@@ -3266,6 +3355,31 @@ int main(int argc, char **argv) {
                 ImGui::GetForegroundDrawList()->AddRectFilled(view->Pos,
                     {view->Pos.x + view->Size.x, view->Pos.y + view->Size.y},
                     IM_COL32(0, 0, 0, int(255 * (1 - reveal))));
+            }
+#endif
+#if defined(_WIN32) && !defined(M2_MOBILE)
+            if (draw_home || in_launcher) {
+                static unsigned last_save = cfg.save_serial;
+                static double saved_until = 0;
+                if (last_save != cfg.save_serial) {
+                    last_save = cfg.save_serial;
+                    saved_until = ImGui::GetTime() + 1.25;
+                }
+                if (cfg.save_failed || ImGui::GetTime() < saved_until) {
+                    const auto *vp = ImGui::GetMainViewport();
+                    const float s = std::min(vp->Size.x / 1300.f, vp->Size.y / 1080.f);
+                    const char *notice = cfg.save_failed ? TX("Réglages non enregistrés. Vérifiez l’accès au profil.") :
+                                                         TX("Réglages enregistrés");
+                    ImGui::PushFont(home_menu.body_font(), 27 * s);
+                    const auto span = ImGui::CalcTextSize(notice);
+                    const auto origin = ImVec2(vp->Pos.x + (vp->Size.x - span.x) * .5f, vp->Pos.y + 10 * s);
+                    auto *dl = ImGui::GetForegroundDrawList();
+                    dl->AddRectFilled({origin.x-16*s, origin.y-6*s},
+                                      {origin.x+span.x+16*s, origin.y+span.y+6*s},
+                                      cfg.save_failed ? IM_COL32(153,25,25,255) : IM_COL32(4,79,57,244), 10*s);
+                    dl->AddText(origin, IM_COL32_WHITE, notice);
+                    ImGui::PopFont();
+                }
             }
 #endif
             sync_native_audio();
@@ -3576,6 +3690,9 @@ int main(int argc, char **argv) {
         }
         hardware_trace.reset();
     }
+#ifdef M2_MAGPIE
+    app::magpie::close();
+#endif
     vibrance::close();
     hdr_present.reset();
     sdr_curve.reset(); // before the device goes

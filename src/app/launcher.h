@@ -51,6 +51,11 @@ public:
     // capture; East is being tested on the Wheels page): do not leave on it.
     bool keeps_back(const SDL_Event &e) const;
     void open(Page page); // shows that page (the home's Wheels button)
+    void open_native_grade() {
+        open(PageDisplay);
+        page_changed_ = true; // Also reset an already open, scrolled display tab.
+        focus_native_grade_ = true;
+    }
     void open_invitation_lobby();
     bool in_invitation_lobby() const { return invitation_lobby_; }
 #ifndef M2_MOBILE
@@ -105,6 +110,7 @@ public:
         return r;
     }
     void set_pacing_status(const std::string &s) { pacing_status_ = s; } // frame pacing now, for the Game tab
+    void set_native_grade(int grade) { native_grade_ = grade; }
     void set_hdr_status(const std::string &s) { hdr_status_ = s; } // HDR10 or SDR (why), under the box
 
 private:
@@ -133,6 +139,8 @@ private:
     int hud_selected_ = 0;
     ImVec2 hud_grab_{};
     Config &cfg_;
+    bool focus_native_grade_ = false;
+    int native_grade_ = -1; // -1 when the active display path cannot apply the grade.
     std::string hdr_status_;
     SDL_Window *window_;
     std::vector<rt::RomCheck> checks_;

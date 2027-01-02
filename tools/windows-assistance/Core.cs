@@ -34,8 +34,8 @@ class Core {
  public static string Expected {get{return Reference("daytona.exe");}}
  public static readonly string[] VC={"MSVCP140.dll","MSVCP140_2.dll","VCRUNTIME140.dll","VCRUNTIME140_1.dll"};
  public static readonly string[] Names={"Sans échec","Léger","Équilibré","Élevé","Sans échec · Vulkan"};
- public static readonly string[] Desc={"Fenêtre 960 × 540 · Jour, SDR, sans lissage ni ombres. Vos réglages vidéo sont ignorés.","Fenêtre 1280 × 720 · Rendu à la définition arcade, sans lissage, HDR ou ombres DXR.","Définition de la fenêtre · Lissage, décor 3D, reflets et cage. SDR, sans ombres DXR.","Plein écran · Lissage et reflets. HDR10 et ombres DXR demandés si disponibles.","Autre pilote graphique · Fenêtre 960 × 540, de jour et sans HDR."};
- static readonly string[] keys="gpu renderer fullscreen fullscreen_mode aspect hdr10 draw_mode supersampling draw_distance draw_distance_chosen night_mode interpolate scenery_3d glass_reflections glass_cabin glass_opacity sun_shadows sky_light cars_near_model pace_sync_display pace_smooth pace_vrr stretch_backdrop".Split(' ');
+ public static readonly string[] Desc={"Fenêtre 960 × 540 · Jour, SDR, sans lissage ni ombres. Vos réglages vidéo sont ignorés.","Fenêtre 1280 × 720 · Rendu à la définition arcade, sans lissage, HDR ou ombres DXR.","Définition de la fenêtre · Lissage, décor 3D, reflets et cage. SDR, sans ombres DXR.","Plein écran · Lissage et reflets. Ombres DXR si disponibles. Choix HDR10 conservé.","Autre pilote graphique · Fenêtre 960 × 540, de jour et sans HDR."};
+ static readonly string[] keys="gpu renderer magpie_mode magpie_vibrance fullscreen fullscreen_mode aspect hdr10 draw_mode supersampling draw_distance draw_distance_chosen night_mode interpolate scenery_3d glass_reflections glass_cabin glass_opacity sun_shadows sky_light cars_near_model pace_sync_display pace_smooth pace_vrr stretch_backdrop".Split(' ');
  static readonly Dictionary<string,string> allowed=new Dictionary<string,string>{
  {"gpu","vulkan direct3d12"},{"renderer","hardware software"},{"fullscreen_mode",""},{"aspect","4:3 16:9 16:10 21:9 32:9 auto"},{"supersampling","native native-direct 1 2 3 4"},{"draw_distance","-2 -1 0 1 2"},{"draw_mode","0 1 2"}};
  public static readonly string[] Tools={"Kitware.CMake","Git.Git","Ninja-build.Ninja","Python.Python.3.12","Microsoft.VCRedist.2015+.x64","Microsoft.VisualStudio.Locator"};
@@ -95,9 +95,13 @@ class Core {
  if(mode<0||mode>4)throw new ArgumentOutOfRangeException();
  bool safe=mode==0||mode==4, mid=mode==2||mode==3,hi=mode==3;
  var d=keys.ToDictionary(k=>k,k=>"0");
+ d["magpie_mode"]="original";
  d["gpu"]=mode==4?"vulkan":"direct3d12"; d["renderer"]="hardware";d["fullscreen_mode"]="";d["aspect"]=hi?"":"16:9";
  d["fullscreen"]=B(hi); d["draw_distance_chosen"]="1"; d["draw_distance"]=hi?"2":mid?"1":"0";
- d["hdr10"]=d["sun_shadows"]=d["sky_light"]=B(hi);
+ // An enhanced preset must not silently re-enable a disabled native output.
+ string savedHdr;
+ d["hdr10"]=B(hi && Values(old).TryGetValue("hdr10",out savedHdr) && savedHdr=="1");
+ d["sun_shadows"]=d["sky_light"]=B(hi);
  d["interpolate"]=d["glass_reflections"]=d["scenery_3d"]=d["cars_near_model"]=B(mid);
  d["supersampling"]=mid?"native-direct":"1"; d["glass_cabin"]=mid?"80":"0"; d["glass_opacity"]="50";
  string[] bare={"language=fr","mute=1","volume=0","music_volume=0","skip_launcher=0","show_fps=1"};
@@ -114,7 +118,8 @@ class Core {
  if(!video.ContainsKey("gpu")||!video.ContainsKey("renderer")||!video.ContainsKey("fullscreen")||!video.ContainsKey("hdr10"))throw new IOException("Réglages vidéo incomplets.");
  foreach(var k in keys){string value;if(!video.TryGetValue(k,out value))continue;
  if(k=="fullscreen_mode"){video[k]="";continue;}
- if(k=="glass_cabin"||k=="glass_opacity"){int n;if(int.TryParse(value,out n)&&n>=0&&n<=100)continue;}
+ if(k=="magpie_mode"&&(value=="original"||value=="quality"||value=="performance"))continue;
+ if(k=="magpie_vibrance"||k=="glass_cabin"||k=="glass_opacity"){int n;if(int.TryParse(value,out n)&&n>=0&&n<=100)continue;}
  else if(k=="aspect"&&value=="")continue;
  else if((allowed.ContainsKey(k)?allowed[k]:"0 1").Split(' ').Contains(value))continue;
  throw new IOException("Valeur vidéo non reconnue pour "+k+". Aucun changement.");

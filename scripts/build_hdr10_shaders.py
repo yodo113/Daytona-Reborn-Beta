@@ -58,7 +58,7 @@ def main():
             if not compile_shader(args.dxc, [], profile, entry, source, binary):
                 raise SystemExit(f"build_hdr10_shaders: DXIL failed for {entry}")
             append_array(output, f"k_{entry}_dxil", binary.read_bytes())
-    (gpu / "hdr10_shaders_gen.h").write_text("\n".join(output), encoding="utf-8")
+    (gpu / "hdr10_shaders_gen.h").write_bytes("\n".join(output).encode("utf-8"))
 
 
 if __name__ == "__main__":

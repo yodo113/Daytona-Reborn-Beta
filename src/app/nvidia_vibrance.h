@@ -6,12 +6,21 @@
 #include <string>
 
 // The NVIDIA App controls its own per-game filter. Do not save its status
-// in launcher.ini, install a driver profile, or use the legacy NGX pass.
+// in launcher.ini or install a driver profile. The native Daytona
+// grade has a separate preference and never writes to the NVIDIA App.
 namespace app::nvfilter {
 enum Result : int {
     Unknown = 0, On = 40, Off, Absent, Focus, Unsupported, Refused, Uncertain, Untrusted,
     Throttled, WaitBase = 10000 // scripts/nvidia_vibrance.py
 };
+// One explicit session-only confirmation is possible when the overlay
+// cannot identify this process. Never override a positive or pending read.
+constexpr bool can_confirm(int status) {
+    return status == Focus || status == Unsupported || status == Uncertain || status == Throttled;
+}
+constexpr bool allow_local_color(int status, bool pending, bool confirmed=false) {
+    return !pending && (status == Off || status == Absent || (confirmed && can_confirm(status)));
+}
 struct Control {
     SDL_Process *child = nullptr;
     int observed = Unknown;
@@ -43,6 +52,20 @@ struct Control {
 
     bool readable(Uint64 now) const {
         return !child && !remaining(now) && observed != Untrusted && observed != Absent;
+    }
+
+    // A new process can be reported as unknown while the overlay attaches.
+    // One more read is safe. Never infer Off, repeat writes or skip backoff.
+    bool local_probe_pending() const {
+        return !retry_used && (observed == Uncertain || observed == Focus);
+    }
+    bool retry_local_probe(Uint64 now) const {
+        return local_probe_pending() && now >= started + 1500 && readable(now);
+    }
+    bool needs_focus_check(Uint64 now) const {
+        // Startup overlays may briefly take focus. Don't discard a fresh
+        // per-process result or query a different process during startup.
+        return readable(now) && (!known() || now >= refresh_at);
     }
 
     bool should_read(int frame, bool active, Uint64 now) {
@@ -84,6 +107,24 @@ struct Control {
     bool known() const { return observed == On || observed == Off; }
 };
 inline Control ui;
+#ifdef M2_MAGPIE
+// A read-only probe on entry and on returning from another window. Never enable
+// a second layer over a known NVIDIA filter. Never persist a manual assertion.
+inline bool local_confirmed=false;
+inline bool local_allowed(bool requested) {
+    static bool was_requested=false;
+    const auto now=SDL_GetTicks();
+    ui.poll();
+    if (requested && !was_requested && ui.needs_focus_check(now))
+        ui.run("status");
+    else if (requested && ((ui.retry_pending && ui.readable(now)) ||
+                           (!local_confirmed && ui.retry_local_probe(now))))
+        ui.run("status",true);
+    was_requested=requested;
+    if (ui.observed==On || ui.observed==Untrusted || ui.observed==Refused) local_confirmed=false;
+    return requested && allow_local_color(ui.observed, ui.child != nullptr, local_confirmed);
+}
+#endif
 
 inline const char *notice(int code) {
     switch (code) {

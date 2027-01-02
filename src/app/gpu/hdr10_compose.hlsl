@@ -3,6 +3,9 @@
 // Sample returns the stored code divided by 255, and this shader decodes sRGB.
 // Register layout matches the lens pass in home.hlsl.
 
+// Share the measured scRGB formula with the original reference, at build time only.
+#include "../../../scripts/DaytonaGrade.hlsli"
+
 struct Quad {
     float4 position : SV_Position;
     float2 uv : TEXCOORD0;
@@ -34,6 +37,8 @@ cbuffer Hdr10Settings : register(b0, space3) {
     // from the grey of the same luminance (BT.709 weights), not clipped here.
     float display_saturation;
     float shadow_depth;
+    float native_grade;
+    float3 padding;
 };
 
 float3 saturate_light(float3 light) {
@@ -81,12 +86,20 @@ float hdr10_pq(float linear_sdr) {
 
 float4 ps_hdr10(Quad i) : SV_Target {
     const float4 texel = scene.Sample(source, i.uv);
-    const float3 container = bt709_to_bt2020(saturate_light(
-        float3(level_to_linear(texel.r), level_to_linear(texel.g), level_to_linear(texel.b))));
+    const float3 sceneLight = saturate_light(
+        float3(level_to_linear(texel.r), level_to_linear(texel.g), level_to_linear(texel.b)));
+    const float3 container = bt709_to_bt2020(sceneLight);
     // Keep absolute black and the hue of each colour. Ease out by 18% grey.
     float luminance = dot(container, float3(0.2627, 0.6780, 0.0593));
     float weight = 1.0 - smoothstep(0.0, 0.18, luminance);
-    float3 adjusted = container * (1.0 - shadow_depth * weight);
+    float attenuation = 1.0 - shadow_depth * weight;
+    float3 adjusted = container * attenuation;
+    // Grade linear BT.709 light (scRGB 1.0 = 80 cd/m²), never PQ code values.
+    // At zero, retain the original matrix and shadow operation order exactly.
+    if (native_grade > 0.0) {
+        float unit = max(paper_white_nits, 1.0) / 80.0;
+        adjusted = bt709_to_bt2020(DaytonaGrade(sceneLight * attenuation * unit, native_grade) / unit);
+    }
     return float4(hdr10_pq(adjusted.r), hdr10_pq(adjusted.g), hdr10_pq(adjusted.b), 1);
 }
 
@@ -94,7 +107,10 @@ float4 ps_hdr10(Quad i) : SV_Target {
 // sRGB display, so that it shows the light the chosen curve gives them.
 float4 ps_sdr_curve(Quad i) : SV_Target {
     const float4 texel = scene.Sample(source, i.uv);
-    const float3 light = min(saturate_light(
+    float3 light = min(saturate_light(
         float3(level_to_linear(texel.r), level_to_linear(texel.g), level_to_linear(texel.b))), 1.0);
+    // Match the default 200-nit HDR white in normalized SDR light.
+    if (native_grade > 0.0)
+        light = saturate(DaytonaGrade(light * 2.5, native_grade) / 2.5);
     return float4(linear_to_srgb(light.r), linear_to_srgb(light.g), linear_to_srgb(light.b), 1);
 }

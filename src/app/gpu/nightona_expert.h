@@ -80,6 +80,19 @@ inline const Uniforms &layout() {
 #include "nightona_expert_tower_banks.inc"
 #include "nightona_expert_palms.inc"
 #include "nightona_expert_streetlamps.inc"
+    {-841.690f, 70.430f, 917.380f, 8.21875f},
+    {-841.760f, 70.620f, 945.140f, 8.65625f},
+    {-793.810f, 63.510f, 917.380f, 8.21875f},
+    {-794.025f, 63.560f, 945.130f, 8.65625f},
+    {-745.650f, 51.780f, 917.380f, 8.21875f},
+    {-746.300f, 51.900f, 945.130f, 8.65625f},
+    {-697.250f, 39.630f, 917.380f, 8.21875f},
+    {-697.630f, 39.660f, 945.140f, 8.65625f},
+    {-650.110f, 29.310f, 945.130f, 8.65625f},
+    {-625.420f, 26.210f, 917.380f, 8.21875f},
+    {-626.240f, 25.390f, 945.140f, 8.65625f},
+
+
         };
         static_assert(std::size(mounts)+(std::size(rt::cherries::avenue)+2)/3<=std::size(u.decor));
         std::array<std::vector<uint8_t>,24*24> cells;
@@ -131,6 +144,23 @@ inline const rt::GeoPoly *camera(const std::vector<rt::GeoPoly> &polys) {
 inline int material(const rt::GeoPoly &p) {
     if (p.window!=1) return 0;
     const auto ob=p.object_oba, page=unsigned(p.texheader[2]);
+    if(ob==0xa61ca5 && ((page==0xa94 && p.texheader[3]==0xf0c0) ||
+                           (page==0xc10 && p.texheader[3]==0xf040))) return 57;
+    // Only the street-facing masonry sheets in the village. Keep the
+    // original black panes as cutouts and leave distinct rooms unlit.
+    if ((ob==0xa5fb6f || ob==0xa60d68 || ob==0xa61ca5 || ob==0xa5a3af ||
+         ob==0xa5a8ec || ob==0xa5c319 || ob==0xa56e9e || ob==0xa5733b)) {
+        switch((page<<16)|unsigned(p.texheader[3])) {
+        case 0x0810e900: case 0x0910f380: case 0x0910af40: case 0x0b908bc0:
+        case 0x0814e940: case 0x09148bc0: case 0x0a10ad80: return 58;
+        case 0x0a14e940: case 0x0a90aec0: case 0x0b908b80: case 0x0b1095c0:
+        case 0x0914b500: case 0x091098c0: case 0x08109800: return 59;
+        case 0x09109140: case 0x0a14aec0: case 0x0914f180: case 0x0914f100:
+        case 0x0814b0c0: case 0x0a14b640: case 0x0a10eac0: return 60;
+        }
+    }
+
+
     if(ob==0xa5fb6f && page==0xa20 && p.texheader[3]==0x9c00) return 50; // Virtua Inn artwork
     // Jeffry statue and its plinth, lit by ground floodlights (07/12).
     if(ob==0xa14c25 || (ob==0xa57f8a && page==0x1a08 && p.texheader[3]==0x9680)) return 52;
@@ -243,9 +273,27 @@ inline void pad_fixtures(std::vector<rt::GeoPoly> &out,const rt::GeoPoly &cam,
         if (p.texheader[2]==0xf0c && p.texheader[3]==0xe180) illuminate_cable(out,cam,p);
     for(const auto &mount:layout().decor){
         const int kind=int(mount[3]);
-        if(!kind || kind==5 || std::hypot(ex-mount[0],ez-mount[2])>(kind==7?285.f:190.f)) continue;
+        if(!kind || kind==3 || kind==5 || std::hypot(ex-mount[0],ez-mount[2])>(kind==7?285.f:190.f)) continue;
         float angle=(mount[3]-kind)*(6.2831853f/.875f);
         float x=std::cos(angle),z=std::sin(angle);
+        if(kind==8) {
+            // This bracket runs from the actual timber pole to a hood over the kerb.
+            float dir=mount[2]<931.f?1.f:-1.f;
+            auto arm=[&](float across,float up,float along)->Point {
+                return {mount[0]+across,mount[1]+up,mount[2]+along*dir};
+            };
+            constexpr uint16_t metal=0x318b;
+            quad(out,cam,{arm(0,-.24f,-3.85f),arm(0,-.065f,-3.85f),arm(0,.39f,0),arm(0,.215f,0)},metal);
+            quad(out,cam,{arm(-.085f,-.24f,-3.85f),arm(.085f,-.24f,-3.85f),arm(.085f,.215f,0),arm(-.085f,.215f,0)},metal);
+            quad(out,cam,{arm(0,-1.38f,-3.85f),arm(0,-1.18f,-3.85f),arm(0,.05f,-1.48f),arm(0,.05f,-1.24f)},metal);
+            for(float side:{-.52f,.52f}) {
+                quad(out,cam,{arm(side,.065f,-1.14f),arm(side,.065f,1.14f),arm(0,.39f,1.f),arm(0,.39f,-1.f)},metal);
+                quad(out,cam,{arm(side,.068f,-1.10f),arm(side,.068f,1.10f),arm(0,-.38f,1.03f),arm(0,-.38f,-1.03f)},0x76e4);
+            }
+            continue;
+        }
+
+
         if(kind==7) {
             // The old head is almost edge-on down the road. Model the two
             // sloped sides of its diffuser immediately below the metal hood.

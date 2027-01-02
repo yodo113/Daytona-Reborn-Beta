@@ -22,7 +22,7 @@ class HomeMenu {
 public:
     HomeMenu();
     ~HomeMenu();
-    enum Action { Stay, Play, Resume, Settings, Wheels, Quit, Cancel, DualScreen, Multiplayer, Day, Night, MusicChanged, Update };
+    enum Action { Stay, Play, Resume, Settings, Wheels, Quit, Cancel, DualScreen, Multiplayer, Day, Night, MusicChanged, Update, AdjustGrade };
     void init();
     void select(rt::StartRaceRequest request, unsigned layout = 0) {
         selected_ = courses::extra(layout) ? layout : unsigned(request.course);
@@ -65,7 +65,14 @@ public:
     // The quick switches at the bottom right: sun shadows, sky light, 120 fps
     // smoothing (the settings' own; null: not offered). `ready`: the rendering
     // they need (hardware, double buffering); else they are shown off.
-    struct Quick { bool *shadows = nullptr, *sky = nullptr, *smooth = nullptr; bool ready = false; };
+    struct Quick {
+        bool *shadows = nullptr, *sky = nullptr, *smooth = nullptr;
+        bool ready = false;
+        // The setting belongs to the current profile. A zero applied level
+        // with a positive request means the native pass is on hold.
+        int *native_level = nullptr;
+        int applied_level = -1;
+    };
     void set_quick(const Quick &q) { quick_ = q; }
     // the channel's logo (Retro Upgrade Atelier), a round mark in the corner:
     // the billboard's animation, `frames` square frames in a grid of

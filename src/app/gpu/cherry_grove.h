@@ -140,7 +140,9 @@ class CherryGrove {
             if(d)casters_.insert(casters_.end(),{verts[0],verts[2],verts[3]});
         }
         constexpr float near_z=0.1f;
-        Point clipped[5],coords[5]; unsigned n=0;
+        // A deformed quad may alternate front/back at all four corners.
+        // This gives four intersections and two retained input corners.
+        Point clipped[6],coords[6]; unsigned n=0;
         for(unsigned k=0;k<count;++k){
             unsigned last=k?k-1:count-1;
             Point v=verts[k],prev=verts[last];
@@ -152,6 +154,22 @@ class CherryGrove {
             if(v.z>=near_z){coords[n]=uv[k];clipped[n++]=v;}
         }
         if(n<3)return;
+        if(n==6 && d){
+            // Clip both halves on the original diagonal. Never draw a bridge
+            // between disconnected corners. The shadow caster is already recorded.
+            static bool reported=false;
+            if(!reported && std::getenv("M2_GARAGE_TRACE")){
+                reported=true;
+                if(auto *log=std::fopen("cherry-clip.log","w")){
+                    std::fprintf(log,"six corners at guest tick %llu, split on A-C, UV retained\\n",
+                        (unsigned long long)rt::cherries::tick);
+                    std::fclose(log);
+                }
+            }
+            face(a,b,c,color,light,false,tile,uv);
+            face(a,c,*d,color,light,false,tile,{uv[0],uv[2],uv[3],{}});
+            return;
+        }
         const float fx=camera_->object_focus_x,fy=camera_->object_focus_y;
         // Skip raster work for a triangle wholly beyond the widest supported
         // viewport. Its full silhouette is still available to the sun rays.

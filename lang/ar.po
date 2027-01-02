@@ -273,6 +273,85 @@ msgstr "كل الملفات"
 msgid "Jeu"
 msgstr "اللعبة"
 
+msgid "Original"
+msgstr "أصلي"
+
+msgid "Neuronal Performance"
+msgstr "عصبي للأداء"
+
+msgid "Neuronal Qualité"
+msgstr "عصبي للجودة"
+
+msgid "Stabiliser le débit (82 FPS avant Magpie)"
+msgstr "تثبيت معدل الإطارات (82 إطارًا/ث قبل Magpie)"
+
+msgid "Préserver les couleurs de Daytona"
+msgstr "الحفاظ على ألوان Daytona"
+
+msgid "Magpie conserve les couleurs natives et limite les variations de luminosité sur les grandes surfaces. Ce choix relance Magpie."
+msgstr "يحافظ Magpie على الألوان الأصلية ويحد من تغير السطوع على المساحات الكبيرة. يؤدي تغيير الخيار إلى إعادة تشغيل Magpie."
+
+msgid "Éclat color natif"
+msgstr "حيوية الألوان الأصلية"
+
+msgid "Ajuster"
+msgstr "ضبط"
+
+msgid "Indisponible"
+msgstr "غير متاح"
+
+msgid "Réglages enregistrés"
+msgstr "تم حفظ الإعدادات"
+
+msgid "Réglages non enregistrés. Vérifiez l’accès au profil."
+msgstr "تعذر حفظ الإعدادات. تحقق من صلاحية الوصول إلى الملف الشخصي."
+
+msgid "Dans Daytona, avant Magpie. 0 désactive l’effet. 60 conseillé. Direct3D 12."
+msgstr "يطبّق Daytona التأثير قبل Magpie. القيمة 0 تعطل التأثير. نوصي بالقيمة 60. Direct3D 12."
+
+msgid "Filtre NVIDIA actif. Éclat natif en pause."
+msgstr "مرشح NVIDIA نشط. تأثير الألوان المدمج متوقف مؤقتًا."
+
+msgid "Éclat natif indisponible dans ce mode."
+msgstr "تأثير الألوان المدمج غير متاح في هذا الوضع."
+
+msgid "J’ai vérifié que l’éclat Alt + F3 est coupé pour cette session."
+msgstr "تحقّقت من إيقاف حيوية الألوان عبر Alt + F3 لهذه الجلسة."
+
+msgid "Rendu neuronal Magpie"
+msgstr "العرض العصبي Magpie"
+
+msgid ""
+"Option expérimentale pour PC puissants. Module externe Magpie non signé.\n"
+"Performance traite la moitié de chaque dimension. Qualité traite toute l’image."
+msgstr ""
+"ميزة تجريبية للأجهزة القوية. وحدة Magpie خارجية غير موقعة.\n"
+"يخفض وضع الأداء العرض والارتفاع للنصف. تعالج الجودة الصورة كاملة."
+
+msgid "Forte charge GPU. 60 FPS non garantis. Le compteur du jeu précède le filtre."
+msgstr "حمل مرتفع على المعالج الرسومي. لا ضمان لمعدل 60 إطارًا. العداد قبل المرشح."
+
+msgid "Rendu original actif."
+msgstr "العرض الأصلي نشط."
+
+msgid "Module Magpie-Daytona absent ou incomplet. Rendu original."
+msgstr "وحدة Magpie-Daytona مفقودة أو ناقصة. العرض الأصلي نشط."
+
+msgid "Ce mode nécessite Direct3D 12 et un GPU RTX compatible. Rendu original."
+msgstr "يلزم Direct3D 12 وبطاقة RTX متوافقة. العرض الأصلي نشط."
+
+msgid "Magpie est déjà ouvert. Rendu original."
+msgstr "يعمل Magpie بالفعل. العرض الأصلي نشط."
+
+msgid "Démarrage de Magpie…"
+msgstr "جارٍ تشغيل Magpie…"
+
+msgid "Sortie Magpie détectée. Choisissez Original pour arrêter le filtre."
+msgstr "تم رصد خرج Magpie. اختر أصلي لإيقاف المرشح."
+
+msgid "Magpie indisponible. Sélectionnez Original pour désactiver le filtre."
+msgstr "يتعذر تشغيل Magpie. اختر أصلي لتعطيل المرشح."
+
 msgid "Image et HUD"
 msgstr "الصورة وواجهة HUD"
 

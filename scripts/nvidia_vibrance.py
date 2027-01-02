@@ -136,7 +136,7 @@ class Overlay:
 
     def ready(self):
         self.rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
-                                "clientInfo": {"name": "DaytonaReborn", "version": "0.18.4"}})
+                                "clientInfo": {"name": "DaytonaReborn", "version": "0.18.5"}})
         self.rpc("notifications/initialized", {}, True)
         tools = {t["name"]: t for t in self.rpc("tools/list", {})["tools"]}
         config = tools.get("nvapp_overlay_configure_filters", {}).get("inputSchema", {})
@@ -202,21 +202,42 @@ def request(api, pid, action, focused=foreground, wait=time.sleep):
     return UNCERTAIN
 
 
+def hdr_status(api, pid):
+    """Read-only assistance probe. Require the same process on both sides."""
+    if not api.ready():
+        return UNSUPPORTED
+    def matches():
+        active = api.call("get_current_game_info")
+        return active.get("running") is True and str(active.get("processId")) == str(pid)
+    if not matches():
+        return FOCUS
+    result = api.call("get_status").get("rtxHdr")
+    if not matches():
+        return FOCUS
+    if type(result) is not bool:
+        return UNSUPPORTED
+    return ON if result else OFF
+
+
 def main(argv):
-    if sys.platform != "win32" or len(argv) != 2 or argv[0] not in ("status", "on", "off"):
+    if sys.platform != "win32" or len(argv) != 2 or argv[0] not in ("status", "hdr-status", "on", "off"):
         return UNSUPPORTED
     try:
         pid = int(argv[1])
-        if pid <= 0 or pid != os.getppid() or (argv[0] != "status" and not foreground(pid)):
+        if pid <= 0 or (argv[0] != "hdr-status" and pid != os.getppid()):
+            return FOCUS
+        if argv[0] in ("on", "off") and not foreground(pid):
             return FOCUS
         path = installed_server()
         if path is None:
             return ABSENT
         if not signed(path):
             return UNTRUSTED
-        if argv[0] != "status" and not foreground(pid):
+        if argv[0] in ("on", "off") and not foreground(pid):
             return FOCUS
         with Overlay(path) as api:
+            if argv[0] == "hdr-status":
+                return hdr_status(api, pid)
             return request(api, pid, argv[0])
     except Throttled as limit:
         return WAIT_BASE + limit.seconds

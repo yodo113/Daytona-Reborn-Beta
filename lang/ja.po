@@ -273,6 +273,85 @@ msgstr "すべてのファイル"
 msgid "Jeu"
 msgstr "ゲーム"
 
+msgid "Original"
+msgstr "オリジナル"
+
+msgid "Neuronal Performance"
+msgstr "ニューラル・性能"
+
+msgid "Neuronal Qualité"
+msgstr "ニューラル・品質"
+
+msgid "Stabiliser le débit (82 FPS avant Magpie)"
+msgstr "フレームレート安定化（Magpie 処理前に 82 FPS）"
+
+msgid "Préserver les couleurs de Daytona"
+msgstr "Daytona の色を維持"
+
+msgid "Magpie conserve les couleurs natives et limite les variations de luminosité sur les grandes surfaces. Ce choix relance Magpie."
+msgstr "元の色を保ち、広い面での明るさの変化を抑えます。設定を変更すると Magpie が再起動します。"
+
+msgid "Éclat color natif"
+msgstr "標準の色鮮やかさ"
+
+msgid "Ajuster"
+msgstr "調整"
+
+msgid "Indisponible"
+msgstr "利用不可"
+
+msgid "Réglages enregistrés"
+msgstr "設定を保存しました"
+
+msgid "Réglages non enregistrés. Vérifiez l’accès au profil."
+msgstr "設定を保存できませんでした。プロファイルのアクセス権を確認してください。"
+
+msgid "Dans Daytona, avant Magpie. 0 désactive l’effet. 60 conseillé. Direct3D 12."
+msgstr "Magpie の処理前に Daytona で適用します。0 で無効、推奨値は 60 です。Direct3D 12 専用です。"
+
+msgid "Filtre NVIDIA actif. Éclat natif en pause."
+msgstr "NVIDIA フィルターが有効なため、標準の効果を一時停止しています。"
+
+msgid "Éclat natif indisponible dans ce mode."
+msgstr "このモードでは標準の効果を使用できません。"
+
+msgid "J’ai vérifié que l’éclat Alt + F3 est coupé pour cette session."
+msgstr "今回のセッションでは Alt + F3 の鮮やかさがオフであることを確認しました。"
+
+msgid "Rendu neuronal Magpie"
+msgstr "Magpie ニューラル描画"
+
+msgid ""
+"Option expérimentale pour PC puissants. Module externe Magpie non signé.\n"
+"Performance traite la moitié de chaque dimension. Qualité traite toute l’image."
+msgstr ""
+"高性能 PC 向けの試験機能です。外部モジュール Magpie は未署名です。\n"
+"性能は縦横を半分にして処理し、品質は原寸で処理します。"
+
+msgid "Forte charge GPU. 60 FPS non garantis. Le compteur du jeu précède le filtre."
+msgstr "GPU 負荷が高く、60 FPS は保証されません。ゲーム内の値は処理前の FPS です。"
+
+msgid "Rendu original actif."
+msgstr "オリジナル描画中です。"
+
+msgid "Module Magpie-Daytona absent ou incomplet. Rendu original."
+msgstr "Magpie-Daytona が見つからないか不完全です。オリジナル描画を使用します。"
+
+msgid "Ce mode nécessite Direct3D 12 et un GPU RTX compatible. Rendu original."
+msgstr "Direct3D 12 と対応 RTX が必要です。オリジナル描画を使用します。"
+
+msgid "Magpie est déjà ouvert. Rendu original."
+msgstr "Magpie は起動済みです。オリジナル描画を使用します。"
+
+msgid "Démarrage de Magpie…"
+msgstr "Magpie を起動中…"
+
+msgid "Sortie Magpie détectée. Choisissez Original pour arrêter le filtre."
+msgstr "Magpie の出力を検出しました。停止するにはオリジナルを選択してください。"
+
+msgid "Magpie indisponible. Sélectionnez Original pour désactiver le filtre."
+msgstr "Magpie は利用できません。オリジナルを選択して無効にしてください。"
+
 msgid "Image et HUD"
 msgstr "画面と HUD"
 

@@ -6,6 +6,9 @@
 #include "app/hud_editor.h"
 #include "app/music_labels.h"
 #include "app/hdr_shadow.h"
+#ifdef M2_MAGPIE
+#include "app/magpie.h"
+#endif
 #include "app/i18n.h"
 #include "app/rom_file.h"
 #include "app/update_button.h"
@@ -695,6 +698,58 @@ void Launcher::page_game(bool game_running, bool from_home, float u) {
 
 void Launcher::page_display(float) {
     heading(TX("Image et HUD"));
+#ifdef M2_MAGPIE
+    {
+        if (focus_native_grade_) {
+            ImGui::SetKeyboardFocusHere();
+            focus_native_grade_ = false;
+        }
+        if (arcade::SliderInt(TX("Éclat color natif"), &cfg_.native_vibrance, 0, 100,
+                              "%d %%", ImGuiSliderFlags_AlwaysClamp)) cfg_.save();
+        arcade::explain("%s", TX("Dans Daytona, avant Magpie. 0 désactive l’effet. 60 conseillé. Direct3D 12."));
+        if (cfg_.native_vibrance>0) {
+            ImGui::PushTextWrapPos(0.f);
+            if (native_grade_<0)
+                ImGui::TextDisabled("%s",TX("Éclat natif indisponible dans ce mode."));
+            else if (nvfilter::ui.observed==nvfilter::On)
+                ImGui::TextDisabled("%s",TX("Filtre NVIDIA actif. Éclat natif en pause."));
+            else if (native_grade_>0)
+                ImGui::TextColored(ImVec4(.5f,1.f,.8f,1.f),"%s · %d %%",TX("Éclat color natif"),native_grade_);
+            else if (!nvfilter::ui.child && nvfilter::ui.observed!=nvfilter::Off && nvfilter::ui.observed!=nvfilter::Absent)
+                ImGui::TextDisabled("%s",nvfilter::notice(nvfilter::ui.observed));
+            if (native_grade_>=0 && !nvfilter::ui.child && nvfilter::can_confirm(nvfilter::ui.observed))
+                ImGui::Checkbox(TX("J’ai vérifié que l’éclat Alt + F3 est coupé pour cette session."), &nvfilter::local_confirmed);
+            ImGui::PopTextWrapPos();
+        }
+        const char *modes[] = {TX("Original"), TX("Neuronal Performance"), TX("Neuronal Qualité")};
+        if (arcade::Combo(TX("Rendu neuronal Magpie"), &cfg_.magpie_mode, modes, IM_ARRAYSIZE(modes)))
+            cfg_.save();
+        arcade::explain("%s", TX("Option expérimentale pour PC puissants. Module externe Magpie non signé.\n"
+                                 "Performance traite la moitié de chaque dimension. Qualité traite toute l’image."));
+        if (cfg_.magpie_mode) {
+            ImGui::PushTextWrapPos(0.f);
+            ImGui::TextColored(ImVec4(1.f, .79f, .35f, 1.f), "%s",
+                TX("Forte charge GPU. 60 FPS non garantis. Le compteur du jeu précède le filtre."));
+            const char *info = nullptr;
+            switch (magpie::status()) {
+            case magpie::Status::Original: info = TX("Rendu original actif."); break;
+            case magpie::Status::Missing: info = TX("Module Magpie-Daytona absent ou incomplet. Rendu original."); break;
+            case magpie::Status::Unsupported: info = TX("Ce mode nécessite Direct3D 12 et un GPU RTX compatible. Rendu original."); break;
+            case magpie::Status::Busy: info = TX("Magpie est déjà ouvert. Rendu original."); break;
+            case magpie::Status::Starting: info = TX("Démarrage de Magpie…"); break;
+            case magpie::Status::Output: info = TX("Sortie Magpie détectée. Choisissez Original pour arrêter le filtre."); break;
+            case magpie::Status::Failed: info = TX("Magpie indisponible. Sélectionnez Original pour désactiver le filtre."); break;
+            }
+            if (info) ImGui::TextDisabled("%s", info);
+            ImGui::PopTextWrapPos();
+            if (cfg_.magpie_mode == 1 && arcade::Checkbox(TX("Stabiliser le débit (82 FPS avant Magpie)"), &cfg_.magpie_pacing))
+                cfg_.save();
+            if (arcade::Checkbox(TX("Préserver les couleurs de Daytona"), &cfg_.magpie_preserve_color))
+                cfg_.save();
+            arcade::explain("%s", TX("Magpie conserve les couleurs natives et limite les variations de luminosité sur les grandes surfaces. Ce choix relance Magpie."));
+        }
+    }
+#endif
 #ifndef M2_MOBILE
     if (arcade::Checkbox(TX("Images par seconde en course (touche F4)"), &cfg_.show_fps)) cfg_.save();
     arcade::explain("%s", TX("Affiche en course le nombre d'images par seconde."));
@@ -892,7 +947,7 @@ void Launcher::page_enhancements(float u) {
             arcade::explain("%s", TX("Avec le HDR10 du jeu, gardez le HDR de Windows actif. Désactivez HDR automatique et RTX HDR pour ce jeu."));
             if (!hdr_status_.empty()) {
                 std::string output = TXF("Sortie actuelle : %s", hdr_status_.c_str());
-                if (vibrance::active()) output += " / RTX Dynamic Vibrance " + std::to_string(vibrance::applied_intensity) + " %";
+                if (vibrance::active()) output += " / RTX Dynamic Vibrance " + std::to_string(vibrance::intensity) + " %";
                 arcade::explain("%s.", output.c_str());
             }
             arcade::explain(TX("Pour un écran réglé en HDR dans Windows (rendu Matériel). Le jeu passe en Direct3D 12 si l'API est automatique.\n"

@@ -480,6 +480,85 @@ msgstr "모든 파일"
 msgid "Jeu"
 msgstr "게임"
 
+msgid "Original"
+msgstr "원본"
+
+msgid "Neuronal Performance"
+msgstr "신경망 성능"
+
+msgid "Neuronal Qualité"
+msgstr "신경망 품질"
+
+msgid "Stabiliser le débit (82 FPS avant Magpie)"
+msgstr "프레임 속도 안정화 (Magpie 적용 전 82 FPS)"
+
+msgid "Préserver les couleurs de Daytona"
+msgstr "Daytona 색상 유지"
+
+msgid "Magpie conserve les couleurs natives et limite les variations de luminosité sur les grandes surfaces. Ce choix relance Magpie."
+msgstr "Magpie가 원래 색상을 유지하고 넓은 영역의 밝기 변화를 제한합니다. 변경하면 Magpie가 다시 시작됩니다."
+
+msgid "Éclat color natif"
+msgstr "기본 색상 선명도"
+
+msgid "Ajuster"
+msgstr "조정"
+
+msgid "Indisponible"
+msgstr "사용 불가"
+
+msgid "Réglages enregistrés"
+msgstr "설정 저장됨"
+
+msgid "Réglages non enregistrés. Vérifiez l’accès au profil."
+msgstr "설정을 저장하지 못했습니다. 프로필 접근 권한을 확인하세요."
+
+msgid "Dans Daytona, avant Magpie. 0 désactive l’effet. 60 conseillé. Direct3D 12."
+msgstr "Magpie 처리 전에 Daytona에서 적용합니다. 0은 끄기이며 60을 권장합니다. Direct3D 12."
+
+msgid "Filtre NVIDIA actif. Éclat natif en pause."
+msgstr "NVIDIA 필터가 켜져 있어 내장 효과를 일시 중지했습니다."
+
+msgid "Éclat natif indisponible dans ce mode."
+msgstr "이 모드에서는 내장 효과를 사용할 수 없습니다."
+
+msgid "J’ai vérifié que l’éclat Alt + F3 est coupé pour cette session."
+msgstr "이번 세션에서 Alt + F3의 선명도 필터가 꺼져 있는지 확인했습니다."
+
+msgid "Rendu neuronal Magpie"
+msgstr "Magpie 신경망 렌더링"
+
+msgid ""
+"Option expérimentale pour PC puissants. Module externe Magpie non signé.\n"
+"Performance traite la moitié de chaque dimension. Qualité traite toute l’image."
+msgstr ""
+"고성능 PC용 실험 기능입니다. 외부 모듈 Magpie는 서명되지 않았습니다.\n"
+"성능은 가로와 세로를 절반으로, 품질은 원래 크기로 처리합니다."
+
+msgid "Forte charge GPU. 60 FPS non garantis. Le compteur du jeu précède le filtre."
+msgstr "GPU 부하가 높습니다. 60 FPS는 보장되지 않습니다. 게임 내 FPS는 필터 적용 전 수치입니다."
+
+msgid "Rendu original actif."
+msgstr "원본 렌더링 사용 중입니다."
+
+msgid "Module Magpie-Daytona absent ou incomplet. Rendu original."
+msgstr "Magpie-Daytona가 없거나 불완전합니다. 원본 렌더링을 사용합니다."
+
+msgid "Ce mode nécessite Direct3D 12 et un GPU RTX compatible. Rendu original."
+msgstr "Direct3D 12와 호환 RTX가 필요합니다. 원본 렌더링을 사용합니다."
+
+msgid "Magpie est déjà ouvert. Rendu original."
+msgstr "Magpie가 이미 실행 중입니다. 원본 렌더링을 사용합니다."
+
+msgid "Démarrage de Magpie…"
+msgstr "Magpie 시작 중…"
+
+msgid "Sortie Magpie détectée. Choisissez Original pour arrêter le filtre."
+msgstr "Magpie 출력이 감지되었습니다. 필터를 중지하려면 원본을 선택하세요."
+
+msgid "Magpie indisponible. Sélectionnez Original pour désactiver le filtre."
+msgstr "Magpie를 사용할 수 없습니다. 필터를 끄려면 원본을 선택하세요."
+
 msgid "Image et HUD"
 msgstr "화면 및 HUD"
 

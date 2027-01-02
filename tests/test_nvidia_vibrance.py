@@ -14,6 +14,30 @@ nv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(nv)
 
 
+class ReadHdr(TestCase):
+    def test_read_only_bound_to_pid(self):
+        class Reporting(App):
+            def call(self, name, **args):
+                if name == "get_status":
+                    return {"rtxHdr": self.active, "rtxDvc": not self.active}
+                return super().call(name, **args)
+        app = Reporting()
+        self.assertEqual(nv.hdr_status(app, 24), nv.OFF)
+        app.active = True
+        self.assertEqual(nv.hdr_status(app, 24), nv.ON)
+        app.sequence = [24, 25]
+        self.assertEqual(nv.hdr_status(app, 24), nv.FOCUS)
+        self.assertEqual(nv.hdr_status(app, 25), nv.FOCUS)
+        self.assertEqual(nv.hdr_status(App(), 24), nv.UNSUPPORTED)
+        self.assertEqual(app.writes, [])
+
+    def test_hdr_read_does_not_relax_write_guard(self):
+        with patch.object(nv.sys, "platform", "win32"), patch.object(nv.os, "getppid", return_value=25), patch.object(nv, "installed_server") as probe:
+            for op in ("on", "off", "status"):
+                self.assertEqual(nv.main([op, "24"]), nv.FOCUS)
+            probe.assert_not_called()
+
+
 class App:
     def __init__(self, active=False):
         self.active = active

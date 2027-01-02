@@ -1,0 +1,82 @@
+--- a/src/core/windows/SDL_hid.c
++++ b/src/core/windows/SDL_hid.c
+@@ -1,3 +1,4 @@
++/* Altered for Daytona only: suppress joystick rescans for virtual lighting. */
+ /*
+   Simple DirectMedia Layer
+   Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
+@@ -202,11 +203,16 @@
+     return 0;
+ }
+
++#include "rua_lighting_hid.h"
+ static DWORD CALLBACK SDL_DeviceNotificationFunc(HCMNOTIFICATION hNotify, PVOID context, CM_NOTIFY_ACTION action, PCM_NOTIFY_EVENT_DATA eventData, DWORD event_data_size)
+ {
+     if (action == CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL ||
+         action == CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL) {
+-        s_LastDeviceNotification = SDL_GetTicksNS();
++        const size_t header=offsetof(CM_NOTIFY_EVENT_DATA,u.DeviceInterface.SymbolicLink);
++        if (!eventData || event_data_size<=header ||
++            !rua_lamp_array(eventData->u.DeviceInterface.SymbolicLink,(event_data_size-header)/sizeof(WCHAR))) {
++            s_LastDeviceNotification = SDL_GetTicksNS();
++        }
+         SetEvent(s_HotplugEvent);
+     }
+     return ERROR_SUCCESS;
+--- a/src/joystick/windows/SDL_windowsjoystick.c
++++ b/src/joystick/windows/SDL_windowsjoystick.c
+@@ -1,3 +1,4 @@
++/* Altered for Daytona only: suppress joystick rescans for virtual lighting. */
+ /*
+   Simple DirectMedia Layer
+   Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
+@@ -93,6 +94,7 @@
+ #define IDT_SDL_DEVICE_CHANGE_TIMER_2 1201
+
+ // windowproc for our joystick detect thread message only window, to detect any USB device addition/removal
++#include "../../core/windows/rua_lighting_hid.h"
+ static LRESULT CALLBACK SDL_PrivateJoystickDetectProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+ {
+     switch (msg) {
+@@ -101,6 +103,9 @@
+         case DBT_DEVICEARRIVAL:
+         case DBT_DEVICEREMOVECOMPLETE:
+             if (((DEV_BROADCAST_HDR *)lParam)->dbch_devicetype == DBT_DEVTYP_DEVICEINTERFACE) {
++                const DEV_BROADCAST_DEVICEINTERFACE_W *event=(const DEV_BROADCAST_DEVICEINTERFACE_W*)lParam;
++                const size_t header=offsetof(DEV_BROADCAST_DEVICEINTERFACE_W,dbcc_name);
++                if (event->dbcc_size>header && rua_lamp_array(event->dbcc_name,(event->dbcc_size-header)/sizeof(WCHAR))) return true;
+                 // notify 300ms and 2 seconds later to ensure all APIs have updated status
+                 SetTimer(hwnd, IDT_SDL_DEVICE_CHANGE_TIMER_1, 300, NULL);
+                 SetTimer(hwnd, IDT_SDL_DEVICE_CHANGE_TIMER_2, 2000, NULL);
+--- /dev/null
++++ b/src/core/windows/rua_lighting_hid.h
+@@ -0,0 +1,29 @@
++/* Daytona Windows build: a lamp-array interface is not a gamepad.
++ * Filter only the matching joystick rescans. Never change a device, disable
++ * DirectInput, or drop the keyboard/mouse worker's hotplug notification. */
++#pragma once
++#include <stddef.h>
++static BOOL rua_lamp_array(const WCHAR *path, size_t chars)
++{
++    static const WCHAR prefix[]=L"\\\\?\\HID#HID_DEVICE_SYSTEM_VHF#";
++    static const WCHAR keyPrefix[]=L"SYSTEM\\CurrentControlSet\\Enum\\HID\\HID_DEVICE_SYSTEM_VHF\\";
++    static const WCHAR guid[]=L"#{4d1e55b2-f16f-11cf-88cb-001111000030}";
++    WCHAR key[256], ids[1024]={0};
++    size_t i=ARRAYSIZE(prefix)-1, k=ARRAYSIZE(keyPrefix)-1;
++    DWORD bytes=sizeof(ids)-2*sizeof(WCHAR), type=0;
++    if(!path || chars < i+ARRAYSIZE(guid)+1 || CompareStringOrdinal(path,(int)i,prefix,(int)i,TRUE)!=CSTR_EQUAL) return FALSE;
++    CopyMemory(key,keyPrefix,sizeof(keyPrefix));
++    for(; i<chars && path[i]!='#'; ++i){
++        WCHAR x=path[i];
++        if(k>=ARRAYSIZE(key)-1 || !(x=='&' || (x>='0'&&x<='9') || (x>='a'&&x<='f') || (x>='A'&&x<='F')))return FALSE;
++        key[k++]=x;
++    }
++    if(k==ARRAYSIZE(keyPrefix)-1 || i+ARRAYSIZE(guid)>chars || path[i+ARRAYSIZE(guid)-1]!=0 ||
++       CompareStringOrdinal(path+i,-1,guid,-1,TRUE)!=CSTR_EQUAL)return FALSE;
++    key[k]=0;
++    if(RegGetValueW(HKEY_LOCAL_MACHINE,key,L"HardwareID",RRF_RT_REG_MULTI_SZ,&type,ids,&bytes)!=ERROR_SUCCESS ||
++       type!=REG_MULTI_SZ || bytes%sizeof(WCHAR)) return FALSE;
++    for(i=0;i<bytes/sizeof(WCHAR) && ids[i];i+=lstrlenW(ids+i)+1)
++        if(CompareStringOrdinal(ids+i,-1,L"HID_DEVICE_UP:0059_U:0001",-1,TRUE)==CSTR_EQUAL)return TRUE;
++    return FALSE;
++}

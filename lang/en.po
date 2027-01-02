@@ -282,6 +282,85 @@ msgstr "All files"
 msgid "Jeu"
 msgstr "Game"
 
+msgid "Original"
+msgstr "Original"
+
+msgid "Neuronal Performance"
+msgstr "Neural Performance"
+
+msgid "Neuronal Qualité"
+msgstr "Neural Quality"
+
+msgid "Stabiliser le débit (82 FPS avant Magpie)"
+msgstr "Stabilize frame rate (82 FPS before Magpie)"
+
+msgid "Préserver les couleurs de Daytona"
+msgstr "Preserve Daytona colors"
+
+msgid "Magpie conserve les couleurs natives et limite les variations de luminosité sur les grandes surfaces. Ce choix relance Magpie."
+msgstr "Magpie keeps native colors and limits brightness changes across large surfaces. Changing this option restarts Magpie."
+
+msgid "Éclat color natif"
+msgstr "Native color vibrance"
+
+msgid "Ajuster"
+msgstr "Adjust"
+
+msgid "Indisponible"
+msgstr "Unavailable"
+
+msgid "Réglages enregistrés"
+msgstr "Settings saved"
+
+msgid "Réglages non enregistrés. Vérifiez l’accès au profil."
+msgstr "Settings not saved. Check profile access."
+
+msgid "Dans Daytona, avant Magpie. 0 désactive l’effet. 60 conseillé. Direct3D 12."
+msgstr "Applied in Daytona before Magpie. 0 turns it off. Try 60. Direct3D 12."
+
+msgid "Filtre NVIDIA actif. Éclat natif en pause."
+msgstr "NVIDIA filter active. Native vibrance paused."
+
+msgid "Éclat natif indisponible dans ce mode."
+msgstr "Native vibrance is unavailable in this mode."
+
+msgid "J’ai vérifié que l’éclat Alt + F3 est coupé pour cette session."
+msgstr "I checked that Alt + F3 vibrance is off for this session."
+
+msgid "Rendu neuronal Magpie"
+msgstr "Magpie neural rendering"
+
+msgid ""
+"Option expérimentale pour PC puissants. Module externe Magpie non signé.\n"
+"Performance traite la moitié de chaque dimension. Qualité traite toute l’image."
+msgstr ""
+"Experimental feature for high-end PCs. External, unsigned Magpie module.\n"
+"Performance halves both dimensions. Quality processes the full image."
+
+msgid "Forte charge GPU. 60 FPS non garantis. Le compteur du jeu précède le filtre."
+msgstr "High GPU load. 60 FPS is not guaranteed. In-game FPS are measured before filtering."
+
+msgid "Rendu original actif."
+msgstr "Original rendering active."
+
+msgid "Module Magpie-Daytona absent ou incomplet. Rendu original."
+msgstr "Magpie-Daytona missing or incomplete. Using original rendering."
+
+msgid "Ce mode nécessite Direct3D 12 et un GPU RTX compatible. Rendu original."
+msgstr "Requires Direct3D 12 and a compatible RTX GPU. Using original rendering."
+
+msgid "Magpie est déjà ouvert. Rendu original."
+msgstr "Magpie is already running. Using original rendering."
+
+msgid "Démarrage de Magpie…"
+msgstr "Starting Magpie…"
+
+msgid "Sortie Magpie détectée. Choisissez Original pour arrêter le filtre."
+msgstr "Magpie output detected. Select Original to stop the filter."
+
+msgid "Magpie indisponible. Sélectionnez Original pour désactiver le filtre."
+msgstr "Magpie unavailable. Select Original to disable the filter."
+
 msgid "Image et HUD"
 msgstr "Picture and HUD"
 

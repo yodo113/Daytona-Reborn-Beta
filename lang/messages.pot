@@ -274,6 +274,83 @@ msgstr ""
 msgid "Jeu"
 msgstr ""
 
+msgid "Original"
+msgstr ""
+
+msgid "Neuronal Performance"
+msgstr ""
+
+msgid "Neuronal Qualité"
+msgstr ""
+
+msgid "Stabiliser le débit (82 FPS avant Magpie)"
+msgstr ""
+
+msgid "Préserver les couleurs de Daytona"
+msgstr ""
+
+msgid "Magpie conserve les couleurs natives et limite les variations de luminosité sur les grandes surfaces. Ce choix relance Magpie."
+msgstr ""
+
+msgid "Éclat color natif"
+msgstr ""
+
+msgid "Ajuster"
+msgstr ""
+
+msgid "Indisponible"
+msgstr ""
+
+msgid "Réglages enregistrés"
+msgstr ""
+
+msgid "Réglages non enregistrés. Vérifiez l’accès au profil."
+msgstr ""
+
+msgid "Dans Daytona, avant Magpie. 0 désactive l’effet. 60 conseillé. Direct3D 12."
+msgstr ""
+
+msgid "Filtre NVIDIA actif. Éclat natif en pause."
+msgstr ""
+
+msgid "Éclat natif indisponible dans ce mode."
+msgstr ""
+
+msgid "J’ai vérifié que l’éclat Alt + F3 est coupé pour cette session."
+msgstr ""
+
+msgid "Rendu neuronal Magpie"
+msgstr ""
+
+msgid ""
+"Option expérimentale pour PC puissants. Module externe Magpie non signé.\n"
+"Performance traite la moitié de chaque dimension. Qualité traite toute l’image."
+msgstr ""
+
+msgid "Forte charge GPU. 60 FPS non garantis. Le compteur du jeu précède le filtre."
+msgstr ""
+
+msgid "Rendu original actif."
+msgstr ""
+
+msgid "Module Magpie-Daytona absent ou incomplet. Rendu original."
+msgstr ""
+
+msgid "Ce mode nécessite Direct3D 12 et un GPU RTX compatible. Rendu original."
+msgstr ""
+
+msgid "Magpie est déjà ouvert. Rendu original."
+msgstr ""
+
+msgid "Démarrage de Magpie…"
+msgstr ""
+
+msgid "Sortie Magpie détectée. Choisissez Original pour arrêter le filtre."
+msgstr ""
+
+msgid "Magpie indisponible. Sélectionnez Original pour désactiver le filtre."
+msgstr ""
+
 msgid "Image et HUD"
 msgstr ""
 
